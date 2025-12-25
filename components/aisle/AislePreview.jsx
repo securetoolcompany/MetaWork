@@ -44,22 +44,11 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
           width: fullscreen ? '100%' : '400px',
           backgroundColor: theme.bg,
           color: theme.text,
-          minHeight: fullscreen ? 'auto' : '600px'
+          minHeight: fullscreen ? 'auto' : '600px',
+          maxHeight: fullscreen ? 'none' : '700px',
+          overflowY: 'auto'
         }}
       >
-        {/* Header Ad Placeholder */}
-        {aisleSettings.adSettings?.header && (
-          <div 
-            className="h-16 flex items-center justify-center text-xs font-medium border-b"
-            style={{ backgroundColor: theme.card, color: theme.muted, borderColor: accentColor + '40' }}
-          >
-            <div className="text-center">
-              <div>📢 Advertisement</div>
-              <div className="text-[8px] opacity-60 mt-0.5">Header Banner</div>
-            </div>
-          </div>
-        )}
-
         {/* Aisle Header - Different Styles */}
         {aisleSettings.headerStyle === 'full-banner' && (
           <div className="relative">
