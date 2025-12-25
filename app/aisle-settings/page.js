@@ -136,7 +136,11 @@ export default function AisleSettings() {
   };
 
   const handleSave = () => {
-    // Mock save - would be API call
+    // Save to localStorage so changes persist when viewing aisle
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('aisleSettings', JSON.stringify(settings));
+    }
+    
     toast.success('Settings saved successfully!', {
       description: 'Your Aisle has been updated.'
     });
