@@ -12,6 +12,172 @@ import { userProducts } from '@/lib/mock-data';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { 
+  DndContext, 
+  closestCenter, 
+  KeyboardSensor, 
+  PointerSensor, 
+  useSensor, 
+  useSensors,
+  DragOverlay
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { toast } from 'sonner';
+
+function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded, updateCollectionField, handleDuplicateCollection, handleDeleteCollection, setAddProductsDialog }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({ id: collection.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const products = userProducts.filter(p => collection.productIds.includes(p.id));
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <Card data-tutorial={index === 0 ? "collection-card" : undefined}>
+        <CardHeader>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <div {...attributes} {...listeners} className="cursor-move touch-none">
+                <GripVertical className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
+              </div>
+              <div className="flex-1">
+                <Input
+                  value={collection.name}
+                  onChange={(e) => updateCollectionField(collection.id, 'name', e.target.value)}
+                  className="font-semibold text-lg h-auto p-0 border-0 focus-visible:ring-0"
+                />
+              </div>
+              <Badge variant="secondary">{products.length} products</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => toggleExpanded(collection.id)}
+              >
+                {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" data-tutorial={index === 0 ? "collection-actions" : undefined}>
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleDuplicateCollection(collection)}>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Duplicate Collection
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    className="text-destructive"
+                    onClick={() => handleDeleteCollection(collection.id)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete Collection
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </CardHeader>
+        {isExpanded && (
+          <CardContent className="space-y-4">
+            {/* Collection Settings */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Products Per Row</Label>
+                <div className="flex gap-2">
+                  {[2, 3, 4].map(num => (
+                    <Button
+                      key={num}
+                      variant={collection.columns === num ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => updateCollectionField(collection.id, 'columns', num)}
+                      className="flex-1"
+                    >
+                      {num}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Input
+                  value={collection.description || ''}
+                  onChange={(e) => updateCollectionField(collection.id, 'description', e.target.value)}
+                  placeholder="Collection description"
+                />
+              </div>
+            </div>
+
+            {/* Products in Collection */}
+            <div className="space-y-2">
+              <Label>Products ({products.length})</Label>
+              {products.length > 0 ? (
+                <div className="grid grid-cols-4 gap-2">
+                  {products.map(product => (
+                    <div key={product.id} className="relative group">
+                      <img
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="w-full aspect-square object-cover rounded-lg border border-border"
+                      />
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="absolute -top-2 -right-2 h-6 w-6 p-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => {
+                          const updatedProductIds = collection.productIds.filter(id => id !== product.id);
+                          updateCollectionField(collection.id, 'productIds', updatedProductIds);
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                      <div className="text-xs mt-1 truncate">{product.name}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground py-4 text-center border border-dashed rounded-lg">
+                  No products in this collection
+                </div>
+              )}
+            </div>
+
+            {/* Add Products Button */}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => setAddProductsDialog(collection.id)}
+              data-tutorial="add-products"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add Products
+            </Button>
+          </CardContent>
+        )}
+      </Card>
+    </div>
+  );
+}
 
 export default function CollectionsTab({ settings, updateSettings, tutorialActive = false, tutorialStep = 0, onTutorialAdvance = null }) {
   const [expandedCollections, setExpandedCollections] = useState(new Set([]));
@@ -19,24 +185,34 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
   const [newCollection, setNewCollection] = useState({ name: '', description: '', columns: 3 });
   const [addProductsDialog, setAddProductsDialog] = useState(null);
   const [selectedProducts, setSelectedProducts] = useState([]);
+  const [activeId, setActiveId] = useState(null);
 
   const collections = settings?.collections || [];
   
+  // Setup drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
   // Auto-advance tutorial when dialog opens on step 2
   useEffect(() => {
     if (tutorialActive && tutorialStep === 2 && createDialogOpen && onTutorialAdvance) {
-      // Small delay to let dialog render
       setTimeout(() => {
         onTutorialAdvance();
       }, 300);
     }
   }, [createDialogOpen, tutorialActive, tutorialStep, onTutorialAdvance]);
   
-  // Prevent dialog from closing during tutorial steps 2-5 (after clicking create button)
   const handleDialogOpenChange = (open) => {
-    // If tutorial is active and we're on steps 2-5, keep dialog open
     if (tutorialActive && tutorialStep >= 2 && tutorialStep <= 5) {
-      return; // Don't allow closing
+      return;
     }
     setCreateDialogOpen(open);
   };
@@ -65,10 +241,12 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
     updateSettings('collections', [...collections, newCol]);
     setNewCollection({ name: '', description: '', columns: 3 });
     setCreateDialogOpen(false);
+    toast.success('Collection created!');
   };
 
   const handleDeleteCollection = (collectionId) => {
     updateSettings('collections', collections.filter(c => c.id !== collectionId));
+    toast.success('Collection deleted');
   };
 
   const handleDuplicateCollection = (collection) => {
@@ -78,6 +256,7 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
       name: `${collection.name} (Copy)`
     };
     updateSettings('collections', [...collections, duplicate]);
+    toast.success('Collection duplicated');
   };
 
   const handleAddProducts = () => {
@@ -90,16 +269,8 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
       updateSettings('collections', updatedCollections);
       setAddProductsDialog(null);
       setSelectedProducts([]);
+      toast.success(`${selectedProducts.length} product(s) added`);
     }
-  };
-
-  const handleRemoveProduct = (collectionId, productId) => {
-    const updatedCollections = collections.map(c => 
-      c.id === collectionId
-        ? { ...c, productIds: c.productIds.filter(id => id !== productId) }
-        : c
-    );
-    updateSettings('collections', updatedCollections);
   };
 
   const updateCollectionField = (collectionId, field, value) => {
@@ -109,13 +280,38 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
     updateSettings('collections', updatedCollections);
   };
 
+  const handleDragStart = (event) => {
+    setActiveId(event.active.id);
+  };
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = collections.findIndex(c => c.id === active.id);
+      const newIndex = collections.findIndex(c => c.id === over.id);
+
+      const reorderedCollections = arrayMove(collections, oldIndex, newIndex);
+      updateSettings('collections', reorderedCollections);
+      toast.success('Collections reordered');
+    }
+
+    setActiveId(null);
+  };
+
+  const handleDragCancel = () => {
+    setActiveId(null);
+  };
+
+  const activeCollection = collections.find(c => c.id === activeId);
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold text-foreground">Organize Your Products</h3>
-          <p className="text-sm text-muted-foreground">Create collections to group related products</p>
+          <p className="text-sm text-muted-foreground">Create collections to group related products • Drag to reorder</p>
         </div>
         <Dialog open={createDialogOpen} onOpenChange={handleDialogOpenChange}>
           <DialogTrigger asChild>
@@ -189,134 +385,43 @@ export default function CollectionsTab({ settings, updateSettings, tutorialActiv
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-4">
-          {collections.map((collection, index) => {
-            const isExpanded = expandedCollections.has(collection.id);
-            const products = userProducts.filter(p => collection.productIds.includes(p.id));
-            
-            return (
-              <Card key={collection.id} data-tutorial={index === 0 ? "collection-card" : undefined}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
+        >
+          <SortableContext items={collections.map(c => c.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-4">
+              {collections.map((collection, index) => (
+                <SortableCollectionCard
+                  key={collection.id}
+                  collection={collection}
+                  index={index}
+                  isExpanded={expandedCollections.has(collection.id)}
+                  toggleExpanded={toggleExpanded}
+                  updateCollectionField={updateCollectionField}
+                  handleDuplicateCollection={handleDuplicateCollection}
+                  handleDeleteCollection={handleDeleteCollection}
+                  setAddProductsDialog={setAddProductsDialog}
+                />
+              ))}
+            </div>
+          </SortableContext>
+          <DragOverlay>
+            {activeCollection ? (
+              <Card className="opacity-80 cursor-grabbing">
                 <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3 flex-1">
-                      <GripVertical className="h-5 w-5 text-muted-foreground cursor-move" />
-                      <div className="flex-1">
-                        <Input
-                          value={collection.name}
-                          onChange={(e) => updateCollectionField(collection.id, 'name', e.target.value)}
-                          className="font-semibold text-lg h-auto p-0 border-0 focus-visible:ring-0"
-                        />
-                      </div>
-                      <Badge variant="secondary">{products.length} products</Badge>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleExpanded(collection.id)}
-                      >
-                        {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" data-tutorial={index === 0 ? "collection-actions" : undefined}>
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleDuplicateCollection(collection)}>
-                            <Copy className="mr-2 h-4 w-4" />
-                            Duplicate Collection
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            className="text-destructive"
-                            onClick={() => handleDeleteCollection(collection.id)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete Collection
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+                  <div className="flex items-center gap-3">
+                    <GripVertical className="h-5 w-5 text-muted-foreground" />
+                    <div className="font-semibold text-lg">{activeCollection.name}</div>
                   </div>
                 </CardHeader>
-                {isExpanded && (
-                  <CardContent className="space-y-4">
-                    {/* Collection Settings */}
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>Products Per Row</Label>
-                        <div className="flex gap-2">
-                          {[2, 3, 4].map(num => (
-                            <Button
-                              key={num}
-                              variant={collection.columns === num ? 'default' : 'outline'}
-                              size="sm"
-                              onClick={() => updateCollectionField(collection.id, 'columns', num)}
-                              className="flex-1"
-                            >
-                              {num}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Input
-                          value={collection.description || ''}
-                          onChange={(e) => updateCollectionField(collection.id, 'description', e.target.value)}
-                          placeholder="Collection description"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Products in Collection */}
-                    <div className="space-y-2">
-                      <Label>Products ({products.length})</Label>
-                      {products.length > 0 ? (
-                        <div className="grid grid-cols-4 gap-2">
-                          {products.map(product => (
-                            <div key={product.id} className="relative group">
-                              <img
-                                src={product.imageUrl}
-                                alt={product.name}
-                                className="w-full aspect-square object-cover rounded-lg border border-border"
-                              />
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                className="absolute -top-2 -right-2 h-6 w-6 p-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                                onClick={() => handleRemoveProduct(collection.id, product.id)}
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
-                              <div className="text-xs mt-1 truncate">{product.name}</div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="text-sm text-muted-foreground py-4 text-center border border-dashed rounded-lg">
-                          No products in this collection
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Add Products Button */}
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => setAddProductsDialog(collection.id)}
-                      data-tutorial="add-products"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      Add Products
-                    </Button>
-                  </CardContent>
-                )}
               </Card>
-            );
-          })}
-        </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       )}
 
       {/* Add Products Dialog */}
