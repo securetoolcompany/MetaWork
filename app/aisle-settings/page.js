@@ -37,11 +37,27 @@ export default function AisleSettings() {
   // Load creator settings (mock - would come from current user)
   useEffect(() => {
     const currentCreator = creatorProfiles[0]; // Mock current user
-    const initialSettings = {
+    
+    // Check for saved settings in localStorage
+    let savedSettings = null;
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('aisleSettings');
+      if (saved) {
+        try {
+          savedSettings = JSON.parse(saved);
+        } catch (e) {
+          console.error('Failed to parse saved settings:', e);
+        }
+      }
+    }
+    
+    // Use saved settings if available, otherwise use mock data
+    const initialSettings = savedSettings || {
       ...currentCreator,
       aisleSettings: { ...currentCreator.aisleSettings },
       collections: [...currentCreator.collections]
     };
+    
     setSettings(initialSettings);
     setOriginalSettings(JSON.parse(JSON.stringify(initialSettings)));
   }, []);
