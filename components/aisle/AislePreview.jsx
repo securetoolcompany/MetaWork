@@ -352,20 +352,6 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
               </div>
             )}
           </div>
-
-          {/* Sidebar Ad */}
-          {aisleSettings.adSettings?.sidebar && (
-            <div className="w-24 p-2 border-l" style={{ borderColor: theme.card }}>
-              <div 
-                className="rounded-md flex flex-col items-center justify-center text-xs h-full p-2"
-                style={{ backgroundColor: theme.card, color: theme.muted, minHeight: '200px' }}
-              >
-                <div className="writing-mode-vertical">📢</div>
-                <div className="text-[8px] opacity-60 mt-2 text-center">Sidebar</div>
-                <div className="text-[8px] opacity-60">Ad</div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Floating Tip Button */}
