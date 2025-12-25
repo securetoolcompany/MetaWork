@@ -354,9 +354,9 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
           </div>
         </div>
 
-        {/* Floating Tip Button */}
+        {/* Floating Tip Button - Sticky within preview */}
         {aisleSettings.tipJarEnabled && (aisleSettings.tipPlacement === 'floating' || aisleSettings.tipPlacement === 'both') && (
-          <div className="fixed bottom-4 right-4" style={{ zIndex: 50 }}>
+          <div className="sticky bottom-4 float-right mr-4 mb-4" style={{ zIndex: 50 }}>
             <button
               className="px-3 py-2 rounded-full shadow-lg text-xs font-medium text-white flex items-center gap-1.5"
               style={{ backgroundColor: accentColor }}
