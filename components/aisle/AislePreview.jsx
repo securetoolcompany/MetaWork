@@ -211,14 +211,41 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
           </div>
         )}
 
+        {/* Header Ad Placeholder - Below Hero */}
+        {aisleSettings.adSettings?.header && (
+          <div 
+            className="h-16 flex items-center justify-center text-xs font-medium border-b"
+            style={{ backgroundColor: theme.card, color: theme.muted, borderColor: accentColor + '40' }}
+          >
+            <div className="text-center">
+              <div>📢 Advertisement</div>
+              <div className="text-[8px] opacity-60 mt-0.5">Header Banner</div>
+            </div>
+          </div>
+        )}
+
         {/* Main Content Area with Sidebar */}
         <div className="flex">
+          {/* Sidebar Ad - LEFT SIDE */}
+          {aisleSettings.adSettings?.sidebar && (
+            <div className="w-24 p-2 border-r" style={{ borderColor: theme.card }}>
+              <div 
+                className="rounded-md flex flex-col items-center justify-center text-xs h-full p-2"
+                style={{ backgroundColor: theme.card, color: theme.muted, minHeight: '200px' }}
+              >
+                <div className="writing-mode-vertical">📢</div>
+                <div className="text-[8px] opacity-60 mt-2 text-center">Sidebar</div>
+                <div className="text-[8px] opacity-60">Ad</div>
+              </div>
+            </div>
+          )}
+
           {/* Main Products Area */}
-          <div className={cn("flex-1 p-4 space-y-4", aisleSettings.adSettings?.sidebar && "pr-2")}>
+          <div className={cn("flex-1 p-4 space-y-4")}>
             {/* Collections or Products Grid */}
             {showAsCollections ? (
-              // Show Collections
-              collections.slice(0, 2).map((collection, collectionIdx) => {
+              // Show ALL Collections (not just first 2)
+              collections.map((collection, collectionIdx) => {
                 const collectionProducts = userProducts.filter(p => collection.productIds.includes(p.id)).slice(0, 6);
                 let productIndex = 0;
                 
