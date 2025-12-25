@@ -243,41 +243,50 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
                         )}
                       </div>
                     )}
-                    <div className={cn(
-                      "grid gap-2",
-                      collection.columns === 2 ? 'grid-cols-2' : 
-                      collection.columns === 4 ? 'grid-cols-4' : 'grid-cols-3'
-                    )}>
-                      {collectionProducts.map((product) => {
-                        productIndex++;
-                        // Show in-grid ad in collections too
-                        const showAd = aisleSettings.adSettings?.inGrid && 
-                                     productIndex > 0 && 
-                                     productIndex % (aisleSettings.adSettings?.inGridFrequency || 8) === 0;
-                        
-                        return (
-                          <React.Fragment key={product.id}>
-                            <ProductCard 
-                              product={product} 
-                              theme={theme} 
-                              accentColor={accentColor}
-                              cardStyle={aisleSettings.cardStyle}
-                              showSalesCounter={aisleSettings.showSalesCounter}
-                              allowReviews={aisleSettings.allowReviews}
-                            />
-                            {showAd && (
-                              <div 
-                                className="rounded-md flex flex-col items-center justify-center text-xs p-2"
-                                style={{ backgroundColor: theme.card, color: theme.muted, minHeight: '120px' }}
-                              >
-                                <div>📢 Ad</div>
-                                <div className="text-[8px] opacity-60 mt-1">In-Grid</div>
-                              </div>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
+                    {collectionProducts.length > 0 ? (
+                      <div className={cn(
+                        "grid gap-2",
+                        collection.columns === 2 ? 'grid-cols-2' : 
+                        collection.columns === 4 ? 'grid-cols-4' : 'grid-cols-3'
+                      )}>
+                        {collectionProducts.map((product) => {
+                          productIndex++;
+                          // Show in-grid ad in collections too
+                          const showAd = aisleSettings.adSettings?.inGrid && 
+                                       productIndex > 0 && 
+                                       productIndex % (aisleSettings.adSettings?.inGridFrequency || 8) === 0;
+                          
+                          return (
+                            <React.Fragment key={product.id}>
+                              <ProductCard 
+                                product={product} 
+                                theme={theme} 
+                                accentColor={accentColor}
+                                cardStyle={aisleSettings.cardStyle}
+                                showSalesCounter={aisleSettings.showSalesCounter}
+                                allowReviews={aisleSettings.allowReviews}
+                              />
+                              {showAd && (
+                                <div 
+                                  className="rounded-md flex flex-col items-center justify-center text-xs p-2"
+                                  style={{ backgroundColor: theme.card, color: theme.muted, minHeight: '120px' }}
+                                >
+                                  <div>📢 Ad</div>
+                                  <div className="text-[8px] opacity-60 mt-1">In-Grid</div>
+                                </div>
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div 
+                        className="border-2 border-dashed rounded-lg p-6 text-center"
+                        style={{ borderColor: theme.muted + '40', color: theme.muted }}
+                      >
+                        <p className="text-xs">No products in this collection yet</p>
+                      </div>
+                    )}
                   </div>
                 );
               })
