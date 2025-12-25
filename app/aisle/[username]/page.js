@@ -25,7 +25,24 @@ export default function PublicAislePage() {
 
   useEffect(() => {
     // Fetch creator data
-    const creatorData = creatorProfiles.find(c => c.slug === username);
+    let creatorData = creatorProfiles.find(c => c.slug === username);
+    
+    // Check if there are saved settings in localStorage
+    if (typeof window !== 'undefined') {
+      const savedSettings = localStorage.getItem('aisleSettings');
+      if (savedSettings) {
+        try {
+          const parsed = JSON.parse(savedSettings);
+          // Merge saved settings with creator data
+          if (parsed.slug === username) {
+            creatorData = { ...creatorData, ...parsed };
+          }
+        } catch (e) {
+          console.error('Failed to parse saved settings:', e);
+        }
+      }
+    }
+    
     if (creatorData) {
       setCreator(creatorData);
       
