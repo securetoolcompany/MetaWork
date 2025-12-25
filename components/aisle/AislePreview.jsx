@@ -246,7 +246,7 @@ export default function AislePreview({ settings, zoom = 75, fullscreen, onCloseF
             {showAsCollections ? (
               // Show ALL Collections (not just first 2)
               collections.map((collection, collectionIdx) => {
-                const collectionProducts = userProducts.filter(p => collection.productIds.includes(p.id)).slice(0, 6);
+                const collectionProducts = userProducts.filter(p => collection.productIds.includes(p.id));
                 let productIndex = 0;
                 
                 return (
