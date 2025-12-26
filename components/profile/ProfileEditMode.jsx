@@ -530,50 +530,6 @@ export default function ProfileEditMode({ data, onUpdate }) {
                   </div>
                 </div>
               )}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      ) : (
-                        <video src={data.bioVideo.url} controls className="w-full rounded-lg" />
-                      )}
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100"
-                        onClick={() => onUpdate({ bioVideo: null })}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <label className="block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors">
-                        <Video className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
-                        <p className="text-sm font-medium">Upload Video</p>
-                        <p className="text-xs text-muted-foreground mt-1">MP4, MOV up to 100MB</p>
-                        <input
-                          type="file"
-                          accept="video/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files[0];
-                            if (file) handleVideoUpload(file);
-                          }}
-                        />
-                      </label>
-                      <div className="text-center text-sm text-muted-foreground">or</div>
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="Paste YouTube URL here"
-                          value={youtubeUrl}
-                          onChange={(e) => setYoutubeUrl(e.target.value)}
-                        />
-                        <Button onClick={handleYouTubeUrl}>Add</Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
 
             {/* Mission / Goal Statement */}
