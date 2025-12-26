@@ -244,8 +244,60 @@ export default function ProfileEditMode({ data, onUpdate }) {
         </label>
 
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent pointer-events-none" />
+        
+        {/* Profile Picture - Circular overlay on hero */}
+        <div className="absolute bottom-8 left-8">
+          <div className="relative group">
+            {data.profilePicture?.url ? (
+              <>
+                <img 
+                  src={data.profilePicture.url} 
+                  alt="Profile" 
+                  className="w-32 h-32 rounded-full border-4 border-background object-cover shadow-xl" 
+                />
+                <label className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors rounded-full flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100">
+                  <Upload className="w-6 h-6 text-white" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        handleImageUpload(file, (url) => {
+                          onUpdate({ profilePicture: { url } });
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="w-32 h-32 rounded-full border-4 border-background bg-muted flex items-center justify-center cursor-pointer hover:bg-muted-foreground/20 transition-colors shadow-xl">
+                <div className="text-center">
+                  <Upload className="w-8 h-8 mx-auto mb-1 text-muted-foreground" />
+                  <p className="text-xs text-muted-foreground">Add Photo</p>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      handleImageUpload(file, (url) => {
+                        onUpdate({ profilePicture: { url } });
+                      });
+                    }
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        </div>
+        
         <div className="absolute bottom-0 left-0 right-0 p-8">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl mx-auto pl-44">
             <div className="flex items-end gap-2 mb-2">
               <span className="text-4xl">{countryFlags[data.country]}</span>
               
