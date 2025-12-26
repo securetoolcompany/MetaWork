@@ -362,7 +362,25 @@ export default function ProfileEditMode({ data, onUpdate }) {
             {/* Biography / My Story Section */}
             <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Biography / My Story</h2>
+                {editingField === 'bioSectionTitle' ? (
+                  <Input
+                    value={data.bioSectionTitle || 'Biography / My Story'}
+                    onChange={(e) => onUpdate({ bioSectionTitle: e.target.value })}
+                    onBlur={() => setEditingField(null)}
+                    className="text-2xl font-bold"
+                    style={{ color: data.accentColor }}
+                    autoFocus
+                  />
+                ) : (
+                  <h2 
+                    className="text-2xl font-bold cursor-pointer hover:opacity-80 transition-opacity border-2 border-dashed border-transparent hover:border-primary/50 px-2 py-1 rounded"
+                    style={{ color: data.accentColor }}
+                    onClick={() => setEditingField('bioSectionTitle')}
+                    title="Click to edit section title"
+                  >
+                    {data.bioSectionTitle || 'Biography / My Story'}
+                  </h2>
+                )}
                 <div className="flex gap-2">
                   <Button
                     size="sm"
@@ -384,7 +402,7 @@ export default function ProfileEditMode({ data, onUpdate }) {
                     }}
                   >
                     <Video className="w-4 h-4 mr-2" />
-                    Video
+                    Video + Text
                   </Button>
                 </div>
               </div>
