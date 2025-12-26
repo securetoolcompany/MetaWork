@@ -79,6 +79,15 @@ function SortableStorySection({ section, updateStorySection, deleteStorySection,
           </Button>
         </div>
 
+        {/* Chapter Description */}
+        <Textarea
+          value={section.description || ''}
+          onChange={(e) => updateStorySection(section.id, 'description', e.target.value)}
+          className="mb-4"
+          placeholder="Describe this chapter of your story..."
+          rows={2}
+        />
+
         <MediaGrid
           title=""
           description="Add photos, videos, or audio to this chapter"
