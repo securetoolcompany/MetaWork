@@ -193,17 +193,6 @@ export default function ProfilePageWYSIWYG() {
       ) : (
         <ProfileViewMode data={profileData} />
       )}
-
-      {/* Theme Picker Dialog */}
-      <ThemePicker
-        open={showThemePicker}
-        onClose={() => setShowThemePicker(false)}
-        onSelect={(themeId, color) => {
-          updateDraft({ theme: themeId, accentColor: color });
-          setShowThemePicker(false);
-          toast.success('Theme changed!');
-        }}
-      />
     </div>
   );
 }
