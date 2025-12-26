@@ -48,8 +48,40 @@ export default function ProfilePageWYSIWYG() {
         setProfileData(data);
         setDraftData(data);
       } else {
-        // First time - show theme picker
-        setShowThemePicker(true);
+        // Initialize with default data (no theme picker needed)
+        const defaultData = {
+          accentColor: '#3b82f6',
+          displayName: 'My Creator Name',
+          tagline: 'Your tagline here',
+          bio: '',
+          bioMode: 'image',
+          bioImage: null,
+          bioVideo: null,
+          mission: '',
+          storySections: [],
+          country: 'US',
+          location: '',
+          email: '',
+          phone: '',
+          website: '',
+          socials: {
+            twitter: '',
+            instagram: '',
+            youtube: '',
+            tiktok: '',
+            linkedin: ''
+          },
+          heroMedia: { type: 'image', url: '' },
+          tipJar: {
+            enabled: true,
+            title: 'Support My Work',
+            description: 'Buy me a coffee!'
+          }
+        };
+        setProfileData(defaultData);
+        setDraftData(defaultData);
+        // Auto-enter edit mode for first-time users
+        setIsEditMode(true);
       }
     }
   }, []);
