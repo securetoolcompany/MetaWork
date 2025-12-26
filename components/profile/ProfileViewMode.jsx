@@ -238,7 +238,13 @@ export default function ProfileViewMode({ data }) {
                   {data.tipJar.description && (
                     <p className="text-sm text-muted-foreground mb-4">{data.tipJar.description}</p>
                   )}
-                  <Button className="w-full" style={{ backgroundColor: data.accentColor || '#3b82f6' }}>
+                  <Button 
+                    className="w-full" 
+                    style={{ backgroundColor: data.accentColor || '#3b82f6' }}
+                    onClick={() => {
+                      alert(`Support ${data.displayName}!\n\n${data.tipJar.description || 'Show your support with a tip.'}\n\n(Tip jar integration coming soon)`);
+                    }}
+                  >
                     Support
                   </Button>
                 </div>
