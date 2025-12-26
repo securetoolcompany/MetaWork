@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Trash2, Upload, Video, Music, Image as ImageIcon } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Plus, Trash2, Upload, Video, Music, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function MediaGrid({ 
@@ -16,12 +19,15 @@ export default function MediaGrid({
   maxItems = null 
 }) {
   const currentGallery = data[galleryKey] || [];
+  const [addMediaDialog, setAddMediaDialog] = useState(false);
+  const [selectedMediaType, setSelectedMediaType] = useState('image');
+  const [videoUrl, setVideoUrl] = useState('');
 
   const handleFileUpload = (file, itemId) => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const updatedGallery = currentGallery.map(item =>
-        item.id === itemId ? { ...item, url: reader.result } : item
+        item.id === itemId ? { ...item, url: reader.result, urlType: 'file' } : item
       );
       onUpdate({ [galleryKey]: updatedGallery });
       toast.success('Media uploaded!');
@@ -29,18 +35,48 @@ export default function MediaGrid({
     reader.readAsDataURL(file);
   };
 
-  const addMediaSlot = () => {
+  const addMediaSlot = (type) => {
     if (maxItems && currentGallery.length >= maxItems) {
       toast.error(`Maximum ${maxItems} items allowed`);
       return;
     }
     const newItem = { 
       id: Date.now(), 
-      type: allowTypes[0], 
+      type: type || selectedMediaType, 
       url: '', 
+      urlType: 'file',
       caption: '' 
     };
     onUpdate({ [galleryKey]: [...currentGallery, newItem] });
+    setAddMediaDialog(false);
+    toast.success('Media slot added');
+  };
+
+  const addVideoUrl = () => {
+    if (!videoUrl) return;
+    
+    // Check if it's a YouTube URL
+    const videoId = videoUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&]+)/)?.[1];
+    let finalUrl = videoUrl;
+    let urlType = 'direct';
+    
+    if (videoId) {
+      finalUrl = `https://www.youtube.com/embed/${videoId}`;
+      urlType = 'youtube';
+    }
+    
+    const newItem = {
+      id: Date.now(),
+      type: 'video',
+      url: finalUrl,
+      urlType: urlType,
+      caption: ''
+    };
+    
+    onUpdate({ [galleryKey]: [...currentGallery, newItem] });
+    setVideoUrl('');
+    setAddMediaDialog(false);
+    toast.success('Video added!');
   };
 
   const removeMediaItem = (itemId) => {
@@ -56,15 +92,22 @@ export default function MediaGrid({
     onUpdate({ [galleryKey]: updatedGallery });
   };
 
+  const changeMediaType = (itemId, newType) => {
+    const updatedGallery = currentGallery.map(item =>
+      item.id === itemId ? { ...item, type: newType, url: '', urlType: 'file' } : item
+    );
+    onUpdate({ [galleryKey]: updatedGallery });
+  };
+
   return (
-    <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
-      <div className="flex items-center justify-between mb-4">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold" style={{ color: accentColor }}>{title}</h2>
+          {title && <h3 className="text-lg font-semibold" style={{ color: accentColor }}>{title}</h3>}
           {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
         </div>
         {(!maxItems || currentGallery.length < maxItems) && (
-          <Button size="sm" variant="outline" onClick={addMediaSlot}>
+          <Button size="sm" variant="outline" onClick={() => setAddMediaDialog(true)}>
             <Plus className="w-4 h-4 mr-2" />
             Add Media
           </Button>
@@ -75,6 +118,40 @@ export default function MediaGrid({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {currentGallery.map((item) => (
             <div key={item.id} className="group relative">
+              {/* Media Type Selector */}
+              <div className="absolute top-2 left-2 z-10 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                {allowTypes.includes('image') && (
+                  <Button
+                    size="icon"
+                    variant={item.type === 'image' ? 'default' : 'secondary'}
+                    className="h-7 w-7"
+                    onClick={() => changeMediaType(item.id, 'image')}
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                  </Button>
+                )}
+                {allowTypes.includes('video') && (
+                  <Button
+                    size="icon"
+                    variant={item.type === 'video' ? 'default' : 'secondary'}
+                    className="h-7 w-7"
+                    onClick={() => changeMediaType(item.id, 'video')}
+                  >
+                    <Video className="w-4 h-4" />
+                  </Button>
+                )}
+                {allowTypes.includes('audio') && (
+                  <Button
+                    size="icon"
+                    variant={item.type === 'audio' ? 'default' : 'secondary'}
+                    className="h-7 w-7"
+                    onClick={() => changeMediaType(item.id, 'audio')}
+                  >
+                    <Music className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+
               <div className="aspect-square border-2 border-dashed rounded-lg overflow-hidden bg-muted">
                 {item.url ? (
                   <>
@@ -82,7 +159,18 @@ export default function MediaGrid({
                       <img src={item.url} alt={item.caption} className="w-full h-full object-cover" />
                     )}
                     {item.type === 'video' && (
-                      <video src={item.url} controls className="w-full h-full object-cover" />
+                      <>
+                        {item.urlType === 'youtube' ? (
+                          <iframe
+                            src={item.url}
+                            className="w-full h-full"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        ) : (
+                          <video src={item.url} controls className="w-full h-full object-cover" />
+                        )}
+                      </>
                     )}
                     {item.type === 'audio' && (
                       <div className="w-full h-full flex flex-col items-center justify-center p-4">
@@ -92,25 +180,78 @@ export default function MediaGrid({
                     )}
                   </>
                 ) : (
-                  <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer hover:bg-muted-foreground/10 transition-colors">
-                    {item.type === 'image' && <ImageIcon className="w-10 h-10 text-muted-foreground mb-2" />}
-                    {item.type === 'video' && <Video className="w-10 h-10 text-muted-foreground mb-2" />}
-                    {item.type === 'audio' && <Music className="w-10 h-10 text-muted-foreground mb-2" />}
-                    <p className="text-xs text-muted-foreground">Click to upload</p>
-                    <input
-                      type="file"
-                      accept={
-                        item.type === 'image' ? 'image/*' :
-                        item.type === 'video' ? 'video/*' :
-                        'audio/*'
-                      }
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) handleFileUpload(file, item.id);
-                      }}
-                    />
-                  </label>
+                  <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                    {item.type === 'image' && (
+                      <>
+                        <label className="cursor-pointer flex flex-col items-center hover:bg-muted-foreground/10 transition-colors p-4 rounded-lg w-full h-full justify-center">
+                          <ImageIcon className="w-10 h-10 text-muted-foreground mb-2" />
+                          <p className="text-xs text-muted-foreground text-center">Click to upload image</p>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files[0];
+                              if (file) handleFileUpload(file, item.id);
+                            }}
+                          />
+                        </label>
+                      </>
+                    )}
+                    {item.type === 'video' && (
+                      <div className="space-y-2 w-full">
+                        <label className="cursor-pointer flex flex-col items-center hover:bg-muted-foreground/10 transition-colors p-3 rounded-lg">
+                          <Video className="w-8 h-8 text-muted-foreground mb-1" />
+                          <p className="text-xs text-muted-foreground text-center">Upload video</p>
+                          <input
+                            type="file"
+                            accept="video/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files[0];
+                              if (file) handleFileUpload(file, item.id);
+                            }}
+                          />
+                        </label>
+                        <div className="text-center text-[10px] text-muted-foreground">or</div>
+                        <Input
+                          placeholder="YouTube URL"
+                          className="text-xs h-7"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              const url = e.target.value;
+                              if (url) {
+                                const videoId = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&]+)/)?.[1];
+                                if (videoId) {
+                                  const updatedGallery = currentGallery.map(i =>
+                                    i.id === item.id ? { ...i, url: `https://www.youtube.com/embed/${videoId}`, urlType: 'youtube' } : i
+                                  );
+                                  onUpdate({ [galleryKey]: updatedGallery });
+                                  toast.success('Video added!');
+                                  e.target.value = '';
+                                }
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                    )}
+                    {item.type === 'audio' && (
+                      <label className="cursor-pointer flex flex-col items-center hover:bg-muted-foreground/10 transition-colors p-4 rounded-lg w-full h-full justify-center">
+                        <Music className="w-10 h-10 text-muted-foreground mb-2" />
+                        <p className="text-xs text-muted-foreground text-center">Click to upload audio</p>
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) handleFileUpload(file, item.id);
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -126,7 +267,7 @@ export default function MediaGrid({
               <Button
                 size="icon"
                 variant="destructive"
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8"
+                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 z-10"
                 onClick={() => removeMediaItem(item.id)}
               >
                 <Trash2 className="w-4 h-4" />
@@ -138,12 +279,86 @@ export default function MediaGrid({
         <div className="text-center py-12 border-2 border-dashed rounded-lg">
           <Upload className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
           <p className="text-muted-foreground mb-2">No media added yet</p>
-          <Button size="sm" variant="outline" onClick={addMediaSlot}>
+          <Button size="sm" variant="outline" onClick={() => setAddMediaDialog(true)}>
             <Plus className="w-4 h-4 mr-2" />
             Add First Item
           </Button>
         </div>
       )}
+
+      {/* Add Media Dialog */}
+      <Dialog open={addMediaDialog} onOpenChange={setAddMediaDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Media</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <Label className="mb-3 block">Select media type:</Label>
+              <div className="grid grid-cols-3 gap-3">
+                {allowTypes.includes('image') && (
+                  <button
+                    className={`p-4 border-2 rounded-lg flex flex-col items-center gap-2 hover:border-primary transition-colors ${
+                      selectedMediaType === 'image' ? 'border-primary bg-primary/5' : 'border-border'
+                    }`}
+                    onClick={() => setSelectedMediaType('image')}
+                  >
+                    <ImageIcon className="w-8 h-8" />
+                    <span className="text-sm font-medium">Image</span>
+                  </button>
+                )}
+                {allowTypes.includes('video') && (
+                  <button
+                    className={`p-4 border-2 rounded-lg flex flex-col items-center gap-2 hover:border-primary transition-colors ${
+                      selectedMediaType === 'video' ? 'border-primary bg-primary/5' : 'border-border'
+                    }`}
+                    onClick={() => setSelectedMediaType('video')}
+                  >
+                    <Video className="w-8 h-8" />
+                    <span className="text-sm font-medium">Video</span>
+                  </button>
+                )}
+                {allowTypes.includes('audio') && (
+                  <button
+                    className={`p-4 border-2 rounded-lg flex flex-col items-center gap-2 hover:border-primary transition-colors ${
+                      selectedMediaType === 'audio' ? 'border-primary bg-primary/5' : 'border-border'
+                    }`}
+                    onClick={() => setSelectedMediaType('audio')}
+                  >
+                    <Music className="w-8 h-8" />
+                    <span className="text-sm font-medium">Audio</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {selectedMediaType === 'video' && (
+              <div className="space-y-3 pt-4 border-t">
+                <Label>Or add from YouTube:</Label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Paste YouTube URL"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                  />
+                  <Button onClick={addVideoUrl}>
+                    <LinkIcon className="w-4 h-4 mr-2" />
+                    Add
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setAddMediaDialog(false)} className="flex-1">
+              Cancel
+            </Button>
+            <Button onClick={() => addMediaSlot(selectedMediaType)} className="flex-1">
+              Add {selectedMediaType}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
