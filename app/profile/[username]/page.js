@@ -166,14 +166,6 @@ export default function ProfilePageWYSIWYG() {
                     <Eye className="w-4 h-4 mr-2" />
                     {previewMode ? 'Exit Preview' : 'Preview as Visitor'}
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowThemePicker(true)}
-                  >
-                    <Settings className="w-4 h-4 mr-2" />
-                    Change Theme
-                  </Button>
                   <Button variant="outline" size="sm" onClick={handleCancel}>
                     <X className="w-4 h-4 mr-2" />
                     Cancel
