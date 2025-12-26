@@ -246,7 +246,7 @@ export default function ProfileEditMode({ data, onUpdate }) {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent pointer-events-none" />
         
         {/* Profile Picture - Circular overlay on hero */}
-        <div className="absolute bottom-8 left-8">
+        <div className="absolute bottom-8 left-8 pointer-events-auto z-10">
           <div className="relative group">
             {data.profilePicture?.url ? (
               <>
