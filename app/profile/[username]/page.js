@@ -114,39 +114,7 @@ export default function ProfilePageWYSIWYG() {
   };
 
   const handleThemeSelect = (themeId, color) => {
-    // Not used anymore - keeping for compatibility
-  };
-        facebook: '',
-        linkedin: '',
-      },
-      heroMedia: {
-        type: 'none',
-        url: '',
-        videoUrl: '',
-      },
-      gallery: [],
-      milestones: [{ year: '', title: '', description: '' }],
-      stats: [{ label: '', value: '' }],
-      achievements: [''],
-      profileAds: {
-        enabled: false,
-        headerAd: false,
-        sidebarAd: false,
-        inContentAd: false,
-      },
-      tipJar: {
-        enabled: true,
-        title: 'Support My Work',
-        description: '',
-        presets: [5, 10, 25, 50],
-        wallet: '',
-      },
-    };
-    setProfileData(newData);
-    setDraftData(newData);
-    setShowThemePicker(false);
-    setIsEditMode(true); // Enter edit mode immediately
-    toast.success('Theme selected! Start customizing your profile.');
+    // Not used anymore - single template system
   };
 
   const updateDraft = (updates) => {
