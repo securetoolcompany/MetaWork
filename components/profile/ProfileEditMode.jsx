@@ -462,9 +462,9 @@ export default function ProfileEditMode({ data, onUpdate }) {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {/* Video Upload/URL */}
+                  {/* Video Link Only - No Upload */}
                   <div>
-                    <Label>Video</Label>
+                    <Label>Video Link</Label>
                     {data.bioVideo?.url ? (
                       <div className="relative group mt-2">
                         {data.bioVideo.type === 'youtube' ? (
@@ -487,25 +487,16 @@ export default function ProfileEditMode({ data, onUpdate }) {
                         </Button>
                       </div>
                     ) : (
-                      <div className="space-y-3 mt-2">
-                        <label className="block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors">
-                          <Video className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
-                          <p className="text-sm font-medium">Upload Video</p>
-                          <p className="text-xs text-muted-foreground mt-1">MP4, MOV up to 100MB</p>
-                          <input
-                            type="file"
-                            accept="video/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files[0];
-                              if (file) handleVideoUpload(file);
-                            }}
-                          />
-                        </label>
-                        <div className="text-center text-sm text-muted-foreground">or</div>
+                      <div className="border-2 border-dashed rounded-lg p-8 mt-2">
+                        <Video className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+                        <p className="text-sm font-medium text-center mb-2">Add Video from YouTube</p>
+                        <p className="text-xs text-muted-foreground text-center mb-4">
+                          Upload to <a href="https://youtube.com" target="_blank" className="text-primary hover:underline">YouTube</a> for free, 
+                          or <span className="font-medium">mint with MetaWork</span>, then paste the link below
+                        </p>
                         <div className="flex gap-2">
                           <Input
-                            placeholder="Paste YouTube URL here"
+                            placeholder="Paste YouTube URL or video link"
                             value={youtubeUrl}
                             onChange={(e) => setYoutubeUrl(e.target.value)}
                           />
