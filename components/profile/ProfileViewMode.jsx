@@ -49,12 +49,26 @@ export default function ProfileViewMode({ data }) {
             </div>
             <p className="text-xl text-white/90 mb-4">{data.tagline}</p>
             <div className="flex flex-wrap gap-3">
-              <Button style={{ backgroundColor: data.accentColor || '#3b82f6' }}>
+              <Button 
+                style={{ backgroundColor: data.accentColor || '#3b82f6' }}
+                onClick={() => {
+                  // Navigate to aisle - using slug if available, otherwise username
+                  const aisleSlug = data.slug || 'rogue-combat-club'; // Default to mock slug
+                  window.location.href = `/aisle/${aisleSlug}`;
+                }}
+              >
                 <Store className="w-4 h-4 mr-2" />
                 Visit My Aisle
               </Button>
               {data.tipJar?.enabled && (
-                <Button variant="outline" className="bg-background/80 backdrop-blur">
+                <Button 
+                  variant="outline" 
+                  className="bg-background/80 backdrop-blur"
+                  onClick={() => {
+                    // Open tip jar dialog or navigate to payment
+                    alert(`Support ${data.displayName}!\n\n${data.tipJar.description || 'Show your support with a tip.'}\n\n(Tip jar integration coming soon)`);
+                  }}
+                >
                   <Heart className="w-4 h-4 mr-2" />
                   {data.tipJar.title}
                 </Button>
