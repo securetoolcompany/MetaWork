@@ -22,7 +22,6 @@ import {
 import { toast } from 'sonner';
 import ProfileViewMode from '@/components/profile/ProfileViewMode';
 import ProfileEditMode from '@/components/profile/ProfileEditMode';
-import ThemePicker from '@/components/profile/ThemePicker';
 
 export default function ProfilePageWYSIWYG() {
   const params = useParams();
