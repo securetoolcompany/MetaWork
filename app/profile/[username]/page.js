@@ -16,7 +16,6 @@ import {
   Save,
   X,
   Eye,
-  Settings,
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
