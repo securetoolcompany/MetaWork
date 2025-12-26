@@ -179,6 +179,32 @@ export default function ProfileEditMode({ data, onUpdate }) {
     toast.success('Section removed');
   };
 
+  const handleDragStart = (event) => {
+    setActiveId(event.active.id);
+  };
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const sections = data.storySections || [];
+      const oldIndex = sections.findIndex(s => s.id === active.id);
+      const newIndex = sections.findIndex(s => s.id === over.id);
+
+      const reorderedSections = arrayMove(sections, oldIndex, newIndex);
+      onUpdate({ storySections: reorderedSections });
+      toast.success('Chapters reordered');
+    }
+
+    setActiveId(null);
+  };
+
+  const handleDragCancel = () => {
+    setActiveId(null);
+  };
+
+  const activeSection = (data.storySections || []).find(s => s.id === activeId);
+
   return (
     <div className="min-h-screen">
       {/* Hero Section - Editable */}
