@@ -114,22 +114,8 @@ export default function ProfilePageWYSIWYG() {
   };
 
   const handleThemeSelect = (themeId, color) => {
-    const newData = {
-      theme: themeId,
-      accentColor: color,
-      displayName: 'My Creator Name',
-      tagline: 'Your tagline here',
-      bio: '',
-      country: 'US',
-      location: '',
-      email: '',
-      phone: '',
-      website: '',
-      socials: {
-        twitter: '',
-        instagram: '',
-        youtube: '',
-        tiktok: '',
+    // Not used anymore - keeping for compatibility
+  };
         facebook: '',
         linkedin: '',
       },
