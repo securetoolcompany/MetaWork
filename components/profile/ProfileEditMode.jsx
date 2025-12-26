@@ -485,36 +485,42 @@ export default function ProfileEditMode({ data, onUpdate }) {
                   </Button>
                 </Card>
               ) : (
-                (data.storySections || []).map((section, idx) => (
-                  <div key={section.id} className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
-                    <div className="flex items-center gap-3 mb-4">
-                      <GripVertical className="w-5 h-5 text-muted-foreground cursor-move" />
-                      <Input
-                        value={section.title}
-                        onChange={(e) => updateStorySection(section.id, 'title', e.target.value)}
-                        className="text-xl font-bold flex-1"
-                        placeholder="Chapter title..."
-                      />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => deleteStorySection(section.id)}
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={handleDragCancel}
+                >
+                  <SortableContext 
+                    items={(data.storySections || []).map(s => s.id)} 
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-4">
+                      {(data.storySections || []).map((section) => (
+                        <SortableStorySection
+                          key={section.id}
+                          section={section}
+                          updateStorySection={updateStorySection}
+                          deleteStorySection={deleteStorySection}
+                          data={data}
+                          onUpdate={onUpdate}
+                          accentColor={data.accentColor}
+                        />
+                      ))}
                     </div>
-
-                    <MediaGrid
-                      title=""
-                      description="Add photos, videos, or audio to this chapter"
-                      galleryKey={`storySection_${section.id}`}
-                      data={data}
-                      onUpdate={onUpdate}
-                      accentColor={data.accentColor}
-                      allowTypes={['image', 'video', 'audio']}
-                    />
-                  </div>
-                ))
+                  </SortableContext>
+                  <DragOverlay>
+                    {activeSection ? (
+                      <div className="border-2 border-primary rounded-lg p-6 bg-background opacity-80 cursor-grabbing">
+                        <div className="flex items-center gap-3">
+                          <GripVertical className="w-5 h-5 text-muted-foreground" />
+                          <div className="text-xl font-bold">{activeSection.title}</div>
+                        </div>
+                      </div>
+                    ) : null}
+                  </DragOverlay>
+                </DndContext>
               )}
             </div>
 
