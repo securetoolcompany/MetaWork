@@ -579,7 +579,25 @@ export default function ProfileEditMode({ data, onUpdate }) {
             {/* Mission / Goal Statement */}
             <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Mission / Goal</h2>
+                {editingField === 'missionSectionTitle' ? (
+                  <Input
+                    value={data.missionSectionTitle || 'Mission / Goal'}
+                    onChange={(e) => onUpdate({ missionSectionTitle: e.target.value })}
+                    onBlur={() => setEditingField(null)}
+                    className="text-2xl font-bold"
+                    style={{ color: data.accentColor }}
+                    autoFocus
+                  />
+                ) : (
+                  <h2 
+                    className="text-2xl font-bold cursor-pointer hover:opacity-80 transition-opacity border-2 border-dashed border-transparent hover:border-primary/50 px-2 py-1 rounded"
+                    style={{ color: data.accentColor }}
+                    onClick={() => setEditingField('missionSectionTitle')}
+                    title="Click to edit section title"
+                  >
+                    {data.missionSectionTitle || 'Mission / Goal'}
+                  </h2>
+                )}
                 <Pencil className="w-4 h-4 text-muted-foreground" />
               </div>
               <Label className="text-sm text-muted-foreground mb-2 block">
@@ -599,7 +617,25 @@ export default function ProfileEditMode({ data, onUpdate }) {
             {/* Story Sections / Chapters */}
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Story Chapters</h2>
+                {editingField === 'chaptersSectionTitle' ? (
+                  <Input
+                    value={data.chaptersSectionTitle || 'Story Chapters'}
+                    onChange={(e) => onUpdate({ chaptersSectionTitle: e.target.value })}
+                    onBlur={() => setEditingField(null)}
+                    className="text-2xl font-bold"
+                    style={{ color: data.accentColor }}
+                    autoFocus
+                  />
+                ) : (
+                  <h2 
+                    className="text-2xl font-bold cursor-pointer hover:opacity-80 transition-opacity border-2 border-dashed border-transparent hover:border-primary/50 px-2 py-1 rounded"
+                    style={{ color: data.accentColor }}
+                    onClick={() => setEditingField('chaptersSectionTitle')}
+                    title="Click to edit section title"
+                  >
+                    {data.chaptersSectionTitle || 'Story Chapters'}
+                  </h2>
+                )}
                 <Button onClick={addStorySection} size="sm">
                   <Plus className="w-4 h-4 mr-2" />
                   Add Chapter
