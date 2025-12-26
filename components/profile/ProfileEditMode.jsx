@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { 
   Heart, 
   Store, 
@@ -14,18 +15,19 @@ import {
   Globe,
   Upload,
   Pencil,
+  Image as ImageIcon,
+  Video,
+  Plus,
+  Trash2,
+  GripVertical
 } from 'lucide-react';
 import { toast } from 'sonner';
-
-// Import theme components
-import TellMyStoryTheme from '@/components/profile/themes/TellMyStoryTheme';
-import ShowMyCauseTheme from '@/components/profile/themes/ShowMyCauseTheme';
-import OpenForWorkTheme from '@/components/profile/themes/OpenForWorkTheme';
-import ShowcaseGalleryTheme from '@/components/profile/themes/ShowcaseGalleryTheme';
-import BrandAmbassadorTheme from '@/components/profile/themes/BrandAmbassadorTheme';
+import MediaGrid from '@/components/profile/MediaGrid';
 
 export default function ProfileEditMode({ data, onUpdate }) {
   const [editingField, setEditingField] = useState(null);
+  const [bioMode, setBioMode] = useState(data.bioMode || 'image'); // 'image' or 'video'
+  const [youtubeUrl, setYoutubeUrl] = useState('');
   
   const countryFlags = {
     US: '🇺🇸', GB: '🇬🇧', CA: '🇨🇦', AU: '🇦🇺',
@@ -39,6 +41,60 @@ export default function ProfileEditMode({ data, onUpdate }) {
       toast.success('Image uploaded!');
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleVideoUpload = (file) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      onUpdate({ 
+        bioVideo: { type: 'video', url: reader.result },
+        bioMode: 'video'
+      });
+      setBioMode('video');
+      toast.success('Video uploaded!');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleYouTubeUrl = () => {
+    if (youtubeUrl) {
+      const videoId = youtubeUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&]+)/)?.[1];
+      if (videoId) {
+        onUpdate({ 
+          bioVideo: { type: 'youtube', url: `https://www.youtube.com/embed/${videoId}` },
+          bioMode: 'video'
+        });
+        setBioMode('video');
+        setYoutubeUrl('');
+        toast.success('YouTube video added!');
+      } else {
+        toast.error('Invalid YouTube URL');
+      }
+    }
+  };
+
+  const addStorySection = () => {
+    const currentSections = data.storySections || [];
+    const newSection = {
+      id: Date.now(),
+      title: `Chapter ${currentSections.length + 1}`,
+      media: []
+    };
+    onUpdate({ storySections: [...currentSections, newSection] });
+    toast.success('New story section added!');
+  };
+
+  const updateStorySection = (sectionId, field, value) => {
+    const updatedSections = (data.storySections || []).map(section =>
+      section.id === sectionId ? { ...section, [field]: value } : section
+    );
+    onUpdate({ storySections: updatedSections });
+  };
+
+  const deleteStorySection = (sectionId) => {
+    const updatedSections = (data.storySections || []).filter(s => s.id !== sectionId);
+    onUpdate({ storySections: updatedSections });
+    toast.success('Section removed');
   };
 
   return (
@@ -56,14 +112,13 @@ export default function ProfileEditMode({ data, onUpdate }) {
           />
         )}
 
-        {/* Edit Overlay - Using label for click handling */}
         <label className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors flex items-center justify-center group cursor-pointer">
           <div className="text-center opacity-0 group-hover:opacity-100 transition-opacity">
             <div className="bg-white text-black px-6 py-3 rounded-lg font-semibold flex items-center gap-2 mx-auto w-fit mb-2">
               <Upload className="w-5 h-5" />
               Change Hero Image
             </div>
-            <p className="text-white text-sm">Click to upload or paste URL below</p>
+            <p className="text-white text-sm">Click to upload</p>
           </div>
           <input
             type="file"
@@ -86,7 +141,6 @@ export default function ProfileEditMode({ data, onUpdate }) {
             <div className="flex items-end gap-2 mb-2">
               <span className="text-4xl">{countryFlags[data.country]}</span>
               
-              {/* Editable Name */}
               {editingField === 'displayName' ? (
                 <Input
                   value={data.displayName}
@@ -106,7 +160,6 @@ export default function ProfileEditMode({ data, onUpdate }) {
               )}
             </div>
 
-            {/* Editable Tagline */}
             {editingField === 'tagline' ? (
               <Input
                 value={data.tagline}
@@ -145,49 +198,244 @@ export default function ProfileEditMode({ data, onUpdate }) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-8">
-            {/* Universal Bio Section */}
+            
+            {/* Biography / My Story Section */}
             <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>About / Bio</h2>
+                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Biography / My Story</h2>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={bioMode === 'image' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setBioMode('image');
+                      onUpdate({ bioMode: 'image' });
+                    }}
+                  >
+                    <ImageIcon className="w-4 h-4 mr-2" />
+                    Image + Text
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={bioMode === 'video' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setBioMode('video');
+                      onUpdate({ bioMode: 'video' });
+                    }}
+                  >
+                    <Video className="w-4 h-4 mr-2" />
+                    Video
+                  </Button>
+                </div>
+              </div>
+
+              {bioMode === 'image' ? (
+                <div className="space-y-4">
+                  {/* Image Upload */}
+                  <div>
+                    <Label>Profile Image</Label>
+                    {data.bioImage?.url ? (
+                      <div className="relative group mt-2">
+                        <img src={data.bioImage.url} alt="Bio" className="w-full max-w-md rounded-lg" />
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100"
+                          onClick={() => onUpdate({ bioImage: null })}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <label className="mt-2 block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors">
+                        <ImageIcon className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+                        <p className="text-sm font-medium">Upload Profile Picture</p>
+                        <p className="text-xs text-muted-foreground mt-1">JPG, PNG up to 10MB</p>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              handleImageUpload(file, (url) => {
+                                onUpdate({ bioImage: { type: 'image', url } });
+                              });
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Bio Text */}
+                  <div>
+                    <Label>Your Story</Label>
+                    <Textarea
+                      value={data.bio || ''}
+                      onChange={(e) => onUpdate({ bio: e.target.value })}
+                      className="min-h-[150px] mt-2"
+                      placeholder="Tell your story... Who are you? What's your journey?"
+                    />
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {(data.bio || '').length} characters
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {data.bioVideo?.url ? (
+                    <div className="relative group">
+                      {data.bioVideo.type === 'youtube' ? (
+                        <iframe
+                          src={data.bioVideo.url}
+                          className="w-full aspect-video rounded-lg"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <video src={data.bioVideo.url} controls className="w-full rounded-lg" />
+                      )}
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100"
+                        onClick={() => onUpdate({ bioVideo: null })}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <label className="block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors">
+                        <Video className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+                        <p className="text-sm font-medium">Upload Video</p>
+                        <p className="text-xs text-muted-foreground mt-1">MP4, MOV up to 100MB</p>
+                        <input
+                          type="file"
+                          accept="video/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) handleVideoUpload(file);
+                          }}
+                        />
+                      </label>
+                      <div className="text-center text-sm text-muted-foreground">or</div>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Paste YouTube URL here"
+                          value={youtubeUrl}
+                          onChange={(e) => setYoutubeUrl(e.target.value)}
+                        />
+                        <Button onClick={handleYouTubeUrl}>Add</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Mission / Goal Statement */}
+            <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Mission / Goal</h2>
                 <Pencil className="w-4 h-4 text-muted-foreground" />
               </div>
-              
+              <Label className="text-sm text-muted-foreground mb-2 block">
+                What gets you up in the morning? Why are you on MetaWork?
+              </Label>
               <Textarea
-                value={data.bio || ''}
-                onChange={(e) => onUpdate({ bio: e.target.value })}
-                className="min-h-[150px]"
-                placeholder="Tell your story... Click here to start writing."
+                value={data.mission || ''}
+                onChange={(e) => onUpdate({ mission: e.target.value })}
+                className="min-h-[120px]"
+                placeholder="Share your mission, goals, and what drives you..."
               />
               <p className="text-xs text-muted-foreground mt-2">
-                {(data.bio || '').length} characters
+                {(data.mission || '').length} characters
               </p>
             </div>
 
-            {/* Theme-Specific Sections */}
-            {data.theme === 'tell-my-story' && (
-              <TellMyStoryTheme data={data} onUpdate={onUpdate} accentColor={data.accentColor} />
-            )}
+            {/* Story Sections / Chapters */}
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold" style={{ color: data.accentColor }}>Story Chapters</h2>
+                <Button onClick={addStorySection} size="sm">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Chapter
+                </Button>
+              </div>
 
-            {data.theme === 'show-my-cause' && (
-              <ShowMyCauseTheme data={data} onUpdate={onUpdate} accentColor={data.accentColor} />
-            )}
+              {(data.storySections || []).length === 0 ? (
+                <Card className="p-8 text-center border-2 border-dashed">
+                  <p className="text-muted-foreground mb-4">
+                    Add chapters to tell your story through media
+                  </p>
+                  <Button onClick={addStorySection}>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Your First Chapter
+                  </Button>
+                </Card>
+              ) : (
+                (data.storySections || []).map((section, idx) => (
+                  <div key={section.id} className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
+                    <div className="flex items-center gap-3 mb-4">
+                      <GripVertical className="w-5 h-5 text-muted-foreground cursor-move" />
+                      <Input
+                        value={section.title}
+                        onChange={(e) => updateStorySection(section.id, 'title', e.target.value)}
+                        className="text-xl font-bold flex-1"
+                        placeholder="Chapter title..."
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => deleteStorySection(section.id)}
+                      >
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </div>
 
-            {data.theme === 'open-for-work' && (
-              <OpenForWorkTheme data={data} onUpdate={onUpdate} accentColor={data.accentColor} />
-            )}
+                    <MediaGrid
+                      title=""
+                      description="Add photos, videos, or audio to this chapter"
+                      galleryKey={`storySection_${section.id}`}
+                      data={data}
+                      onUpdate={onUpdate}
+                      accentColor={data.accentColor}
+                      allowTypes={['image', 'video', 'audio']}
+                    />
+                  </div>
+                ))
+              )}
+            </div>
 
-            {data.theme === 'showcase-gallery' && (
-              <ShowcaseGalleryTheme data={data} onUpdate={onUpdate} accentColor={data.accentColor} />
-            )}
-
-            {data.theme === 'brand-ambassador' && (
-              <BrandAmbassadorTheme data={data} onUpdate={onUpdate} accentColor={data.accentColor} />
-            )}
           </div>
 
           {/* Sidebar */}
           <div className="space-y-6">
-            {/* Editable Contact */}
+            {/* Color Picker */}
+            <Card className="border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 transition-colors">
+              <div className="p-6">
+                <h3 className="font-semibold mb-4">Theme Color</h3>
+                <div className="flex flex-wrap gap-2">
+                  {['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#06b6d4'].map(color => (
+                    <button
+                      key={color}
+                      className="w-10 h-10 rounded-full border-2 border-background shadow-md hover:scale-110 transition-transform"
+                      style={{ backgroundColor: color }}
+                      onClick={() => onUpdate({ accentColor: color })}
+                    >
+                      {data.accentColor === color && (
+                        <div className="w-full h-full rounded-full border-2 border-white flex items-center justify-center text-white text-xs">✓</div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Contact Information */}
             <Card className="border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 transition-colors">
               <div className="p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -274,8 +522,8 @@ export default function ProfileEditMode({ data, onUpdate }) {
       </div>
 
       {/* Helper Text */}
-      <div className="fixed bottom-4 right-4 bg-primary text-primary-foreground px-4 py-2 rounded-lg shadow-lg">
-        <p className="text-sm font-medium">💡 Click any text to edit in place</p>
+      <div className="fixed bottom-4 right-4 bg-primary text-primary-foreground px-4 py-2 rounded-lg shadow-lg z-50">
+        <p className="text-sm font-medium">💡 Click fields to edit • Drag to reorder chapters</p>
       </div>
     </div>
   );
