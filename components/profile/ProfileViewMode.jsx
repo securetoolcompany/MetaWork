@@ -127,7 +127,10 @@ export default function ProfileViewMode({ data }) {
                   
                   return (
                     <div key={section.id} className="border-l-4 pl-6 py-2" style={{ borderColor: data.accentColor || '#3b82f6' }}>
-                      <h3 className="text-xl font-semibold mb-4">{section.title}</h3>
+                      <h3 className="text-xl font-semibold mb-2">{section.title}</h3>
+                      {section.description && (
+                        <p className="text-muted-foreground mb-4 whitespace-pre-wrap">{section.description}</p>
+                      )}
                       
                       {sectionMedia.length > 0 && (
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
