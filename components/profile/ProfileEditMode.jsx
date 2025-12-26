@@ -23,11 +23,93 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import MediaGrid from '@/components/profile/MediaGrid';
+import { 
+  DndContext, 
+  closestCenter, 
+  KeyboardSensor, 
+  PointerSensor, 
+  useSensor, 
+  useSensors,
+  DragOverlay
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
+function SortableStorySection({ section, updateStorySection, deleteStorySection, data, onUpdate, accentColor }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({ id: section.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-6 hover:border-primary/50 transition-colors">
+        <div className="flex items-center gap-3 mb-4">
+          <div {...attributes} {...listeners} className="cursor-move touch-none">
+            <GripVertical className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
+          </div>
+          <Input
+            value={section.title}
+            onChange={(e) => updateStorySection(section.id, 'title', e.target.value)}
+            className="text-xl font-bold flex-1"
+            placeholder="Chapter title..."
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => deleteStorySection(section.id)}
+          >
+            <Trash2 className="w-4 h-4 text-destructive" />
+          </Button>
+        </div>
+
+        <MediaGrid
+          title=""
+          description="Add photos, videos, or audio to this chapter"
+          galleryKey={`storySection_${section.id}`}
+          data={data}
+          onUpdate={onUpdate}
+          accentColor={accentColor}
+          allowTypes={['image', 'video', 'audio']}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function ProfileEditMode({ data, onUpdate }) {
   const [editingField, setEditingField] = useState(null);
   const [bioMode, setBioMode] = useState(data.bioMode || 'image'); // 'image' or 'video'
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [activeId, setActiveId] = useState(null);
+  
+  // Setup drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
   
   const countryFlags = {
     US: '🇺🇸', GB: '🇬🇧', CA: '🇨🇦', AU: '🇦🇺',
