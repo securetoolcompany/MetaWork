@@ -20,7 +20,7 @@ export default function RootLayout({ children }) {
           // Public aisle layout - no sidebar
           <>
             {children}
-            <Toaster position="top-right" />
+            <Toaster position="top-right" duration={2000} closeButton />
           </>
         ) : (
           // App layout - with sidebar
@@ -29,7 +29,7 @@ export default function RootLayout({ children }) {
             <main className="flex-1 overflow-auto">
               {children}
             </main>
-            <Toaster position="top-right" />
+            <Toaster position="top-right" duration={2000} closeButton />
           </div>
         )}
       </body>
