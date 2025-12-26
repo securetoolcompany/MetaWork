@@ -158,17 +158,9 @@ export default function ProfilePageWYSIWYG() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <Sparkles className="w-12 h-12 mx-auto mb-4 text-primary" />
-          <h2 className="text-2xl font-bold mb-2">Create Your Profile</h2>
-          <p className="text-muted-foreground mb-4">Choose a theme to get started</p>
-          <Button onClick={() => setShowThemePicker(true)}>Choose Theme</Button>
+          <Sparkles className="w-12 h-12 mx-auto mb-4 text-primary animate-pulse" />
+          <p className="text-muted-foreground">Loading your profile...</p>
         </div>
-        
-        <ThemePicker
-          open={showThemePicker}
-          onClose={() => setShowThemePicker(false)}
-          onSelect={handleThemeSelect}
-        />
       </div>
     );
   }
