@@ -199,24 +199,18 @@ export default function MediaGrid({
                       </>
                     )}
                     {item.type === 'video' && (
-                      <div className="space-y-2 w-full">
-                        <label className="cursor-pointer flex flex-col items-center hover:bg-muted-foreground/10 transition-colors p-3 rounded-lg">
-                          <Video className="w-8 h-8 text-muted-foreground mb-1" />
-                          <p className="text-xs text-muted-foreground text-center">Upload video</p>
-                          <input
-                            type="file"
-                            accept="video/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files[0];
-                              if (file) handleFileUpload(file, item.id);
-                            }}
-                          />
-                        </label>
-                        <div className="text-center text-[10px] text-muted-foreground">or</div>
+                      <div className="space-y-2 w-full p-3">
+                        <div className="flex flex-col items-center mb-3">
+                          <Video className="w-10 h-10 text-muted-foreground mb-2" />
+                          <p className="text-xs font-medium text-center mb-1">Link External Video</p>
+                          <p className="text-[10px] text-muted-foreground text-center">
+                            Upload to <span className="font-medium text-primary">YouTube</span> or 
+                            mint with <span className="font-medium">MetaWork</span>
+                          </p>
+                        </div>
                         <Input
-                          placeholder="YouTube URL"
-                          className="text-xs h-7"
+                          placeholder="Paste YouTube URL or video link"
+                          className="text-xs h-8"
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               const url = e.target.value;
@@ -229,11 +223,20 @@ export default function MediaGrid({
                                   onUpdate({ [galleryKey]: updatedGallery });
                                   toast.success('Video added!');
                                   e.target.value = '';
+                                } else {
+                                  // Assume direct video URL
+                                  const updatedGallery = currentGallery.map(i =>
+                                    i.id === item.id ? { ...i, url, urlType: 'direct' } : i
+                                  );
+                                  onUpdate({ [galleryKey]: updatedGallery });
+                                  toast.success('Video link added!');
+                                  e.target.value = '';
                                 }
                               }
                             }
                           }}
                         />
+                        <p className="text-[10px] text-muted-foreground text-center mt-1">Press Enter to add</p>
                       </div>
                     )}
                     {item.type === 'audio' && (
