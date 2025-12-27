@@ -10,6 +10,11 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+// BigInt-safe JSON replacer for serialization
+const bigintReplacer = (_key, value) =>
+  typeof value === 'bigint' ? value.toString() : value;
+
 import {
   Dialog,
   DialogContent,
@@ -98,9 +103,9 @@ const editTutorialSteps = [
 export default function MyIPPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user, isAuthenticated, getAuthHeader } = useAuth();
   const isTutorial = searchParams.get('tutorial') === 'true';
   
-  const { user, isAuthenticated } = useAuth();
   const { accountAddress, isConnected, signTransactionGroup, signTransaction, connect } = useWallet();
   
   const [ipAssets, setIpAssets] = useState([]);
@@ -115,6 +120,8 @@ export default function MyIPPage() {
   const [tutorialStep, setTutorialStep] = useState(0);
   const [platformTransferStatus, setPlatformTransferStatus] = useState(null);
   const [mintStep, setMintStep] = useState(1); // 1 = IP details, 2 = stakeholders
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [isCheckingBalance, setIsCheckingBalance] = useState(false);
   
   // Form state for creating new IP
   const [formData, setFormData] = useState({
@@ -149,7 +156,10 @@ export default function MyIPPage() {
     if (!isAuthenticated) return;
     
     try {
-      const response = await fetch('/api/ip');
+      const response = await fetch('/api/ip', {
+        credentials: 'include',
+        headers: getAuthHeader()
+      });
       if (response.ok) {
         const data = await response.json();
         setIpAssets(data.ipAssets || []);
@@ -159,7 +169,7 @@ export default function MyIPPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, getAuthHeader]);
 
   useEffect(() => {
     fetchIPAssets();
@@ -193,6 +203,39 @@ export default function MyIPPage() {
       setPlatformTransferStatus(null);
     }
   }, [selectedIP]);
+
+  // Check wallet balance for minting
+  const checkWalletBalance = useCallback(async (operation = 'mint') => {
+    if (!accountAddress) return null;
+    
+    console.log('=== Balance Check Debug ===');
+    console.log('Checking balance for address:', accountAddress);
+    console.log('Connected wallet address from context:', accountAddress);
+    
+    setIsCheckingBalance(true);
+    try {
+      const response = await fetch(`/api/wallet/check-balance?address=${accountAddress}&operation=${operation}`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Balance API response:', data);
+        console.log('Balance (ALGO):', data.balanceFormatted);
+        setWalletBalance(data);
+        return data;
+      }
+    } catch (error) {
+      console.error('Error checking wallet balance:', error);
+    } finally {
+      setIsCheckingBalance(false);
+    }
+    return null;
+  }, [accountAddress]);
+
+  // Check balance when wallet connects or dialog opens
+  useEffect(() => {
+    if (isConnected && accountAddress && showCreateDialog) {
+      checkWalletBalance('mint');
+    }
+  }, [isConnected, accountAddress, showCreateDialog, checkWalletBalance]);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
@@ -244,18 +287,48 @@ export default function MyIPPage() {
     // Ensure all stakeholders have valid addresses
     const validStakeholders = stakeholders.filter(
       stk => stk.address && stk.address.length === 58 && stk.allocationValue > 0
-    );
+    ).map(stk => ({
+      address: stk.address,
+      percentage: stk.allocationValue,
+      name: stk.name || 'Stakeholder'
+    }));
     
     if (validStakeholders.length === 0) {
       toast.error('At least one stakeholder with allocation is required');
       return;
     }
     
+    // ========================================
+    // CHECK WALLET BALANCE BEFORE MINTING
+    // ========================================
+    toast.loading('Checking wallet balance...', { id: 'mint-progress' });
+    
+    const balanceCheck = await checkWalletBalance('mint');
+    
+    if (!balanceCheck) {
+      toast.error('Unable to check wallet balance. Please try again.', { id: 'mint-progress' });
+      return;
+    }
+    
+    if (!balanceCheck.isEnough) {
+      toast.error('Insufficient ALGO Balance', { 
+        id: 'mint-progress',
+        description: `You need ${balanceCheck.shortfallFormatted} more ALGO to mint. Available: ${balanceCheck.availableFormatted} ALGO`,
+        duration: 15000
+      });
+      return;
+    }
+    
     setIsCreating(true);
+    const authHeaders = getAuthHeader();
     
     try {
-      // Step 1: Upload to IPFS and prepare transactions
-      toast.info('Uploading to IPFS...');
+      // ========================================
+      // V2 FLOW: Pool creates tokens directly
+      // ========================================
+      
+      // STEP 1: Upload to IPFS and get pool deploy transaction
+      toast.loading('Step 1/3: Uploading to IPFS...', { id: 'mint-progress' });
       
       const form = new FormData();
       form.append('name', formData.name);
@@ -266,41 +339,225 @@ export default function MyIPPage() {
       form.append('licenseFeeUsd', formData.licenseFeeUsd.toString());
       form.append('isPublic', formData.isPublic.toString());
       form.append('image', formData.image);
-      // Include stakeholder configuration
       form.append('stakeholders', JSON.stringify(validStakeholders));
       
-      const response = await fetch('/api/ip', {
+      const response = await fetch('/api/ip/mint-v2', {
         method: 'POST',
-        body: form
+        body: form,
+        credentials: 'include',
+        headers: authHeaders
       });
       
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || 'Failed to create IP');
+        throw new Error(error.error || 'Failed to start minting');
       }
       
       const data = await response.json();
+      const ipAssetId = data.ipAssetId;
       
-      // Check if minting transactions are available
-      if (data.minting && data.minting.transactions) {
-        toast.success('IPFS upload complete! Now sign the minting transactions in Pera Wallet.');
-        
-        // Store stakeholders for vault creation after minting
-        const mintingStakeholders = validStakeholders;
-        
-        // Step 2: Sign the transactions with Pera Wallet
-        await handleSignAndMint(data.ipAsset.id, data.minting.transactions, mintingStakeholders);
-      } else {
-        // IP created but not minted (shouldn't happen with current flow)
-        toast.success('IP created successfully!');
-        setIpAssets(prev => [data.ipAsset, ...prev]);
-        resetCreateForm();
-        setShowCreateDialog(false);
+      console.log('V2 Mint - Step 1 complete:', data);
+      
+      // STEP 2: Sign pool deploy transaction
+      toast.loading('Step 1/3: Sign to deploy Revenue Pool...', { id: 'mint-progress' });
+      
+      console.log('=== Attempting to sign deploy transaction ===');
+      console.log('Transaction base64 length:', data.transaction?.length);
+      console.log('Wallet connected:', isConnected);
+      console.log('Account address:', accountAddress);
+      
+      const deployTxnBytes = new Uint8Array(Buffer.from(data.transaction, 'base64'));
+      console.log('Deploy txn bytes length:', deployTxnBytes.length);
+      
+      // Use signTransactionGroup even for single transaction (it properly decodes for Pera)
+      let signedDeployTxns;
+      try {
+        signedDeployTxns = await signTransactionGroup([deployTxnBytes]);
+        console.log('Signed deploy txns result:', signedDeployTxns);
+      } catch (signError) {
+        console.error('Sign error details:', signError);
+        console.error('Sign error message:', signError.message);
+        console.error('Sign error data:', signError.data);
+        throw signError;
       }
       
+      if (!signedDeployTxns || signedDeployTxns.length === 0) {
+        throw new Error('Pool deploy signing was cancelled');
+      }
+      
+      const signedDeployTxn = signedDeployTxns[0];
+      
+      // Submit deploy and get init transactions
+      toast.loading('Deploying Revenue Pool contract...', { id: 'mint-progress' });
+      
+      const deployConfirmResponse = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify(
+          {
+            step: 'confirm_deploy',
+            ipAssetId,
+            signedTxn: Buffer.from(signedDeployTxn).toString('base64'),
+          },
+          bigintReplacer
+        ),
+      });
+      
+      if (!deployConfirmResponse.ok) {
+        const error = await deployConfirmResponse.json();
+        throw new Error(error.error || 'Failed to deploy pool');
+      }
+      
+      const initData = await deployConfirmResponse.json();
+      console.log('V2 Mint - Pool deployed:', initData);
+      
+      // STEP 3: Sign init transactions (fund, init, create tokens, set stakeholders)
+      toast.loading(`Step 2/3: Sign ${initData.transactionCount} transactions to initialize pool...`, { id: 'mint-progress' });
+      
+      const initTxnBytes = initData.transactions.map(txn => 
+        new Uint8Array(Buffer.from(txn, 'base64'))
+      );
+      
+      const signedInitTxns = await signTransactionGroup(initTxnBytes);
+      
+      if (!signedInitTxns || signedInitTxns.length === 0) {
+        throw new Error('Pool init signing was cancelled');
+      }
+      
+      // Submit init and get NFT transaction
+      toast.loading('Creating tokens in Revenue Pool...', { id: 'mint-progress' });
+      
+      const initConfirmResponse = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify(
+          {
+            step: 'confirm_init',
+            ipAssetId,
+            signedTxns: signedInitTxns.map((txn) =>
+              Buffer.from(txn).toString('base64')
+            ),
+          },
+          bigintReplacer
+        ),
+      });
+      
+      if (!initConfirmResponse.ok) {
+        const error = await initConfirmResponse.json();
+        throw new Error(error.error || 'Failed to initialize pool');
+      }
+      
+      const nftData = await initConfirmResponse.json();
+      console.log('V2 Mint - Pool initialized, token created:', nftData);
+      
+      // STEP 4: Sign NFT mint transaction
+      toast.loading('Step 3/3: Sign to mint your IP NFT...', { id: 'mint-progress' });
+      
+      const nftTxnBytes = new Uint8Array(Buffer.from(nftData.transaction, 'base64'));
+      // Use signTransactionGroup even for single transaction
+      const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
+      
+      if (!signedNftTxns || signedNftTxns.length === 0) {
+        throw new Error('NFT mint signing was cancelled');
+      }
+      
+      const signedNftTxn = signedNftTxns[0];
+      
+      // Submit NFT mint
+      toast.loading('Minting IP NFT...', { id: 'mint-progress' });
+      
+      const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify(
+          {
+            step: 'confirm_nft',
+            ipAssetId,
+            signedTxn: Buffer.from(signedNftTxn).toString('base64'),
+          },
+          bigintReplacer
+        ),
+      });
+      
+      if (!nftConfirmResponse.ok) {
+        const error = await nftConfirmResponse.json();
+        throw new Error(error.error || 'Failed to mint NFT');
+      }
+      
+      const finalResult = await nftConfirmResponse.json();
+      console.log('V2 Mint - Complete:', finalResult);
+      
+      // SUCCESS!
+      toast.success('IP Minted Successfully! 🎉', {
+        id: 'mint-progress',
+        description: `NFT: ${finalResult.nftAssetId} | Pool: ${finalResult.revenuePoolAppId} | 100 tokens in pool`,
+        duration: 15000
+      });
+      
+      // Reset form and refresh
+      resetCreateForm();
+      setShowCreateDialog(false);
+      setIpAssets(prev => {
+        const existing = prev.find(ip => ip.id === ipAssetId);
+        if (existing) {
+          return prev.map(ip => ip.id === ipAssetId ? finalResult.ipAsset : ip);
+        }
+        return [finalResult.ipAsset, ...prev];
+      });
+      
     } catch (error) {
-      console.error('Create IP error:', error);
-      toast.error(error.message || 'Failed to create IP');
+      console.error('V2 Mint error:', error);
+      
+      const errorMessage = error.message || 'Failed to mint IP';
+      
+      // Provide actionable error messages
+      if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
+        toast.error('Transaction Cancelled', {
+          id: 'mint-progress',
+          description: 'You cancelled the transaction in Pera Wallet. Try again when ready.'
+        });
+      } else if (errorMessage.includes('balance') || errorMessage.includes('below min') || errorMessage.includes('overspend')) {
+        toast.error('Insufficient ALGO Balance', {
+          id: 'mint-progress',
+          description: 'Your wallet doesn\'t have enough ALGO. Please add at least 1 ALGO to your wallet and try again.',
+          duration: 15000
+        });
+        // Refresh balance check
+        checkWalletBalance('mint');
+      } else if (errorMessage.includes('pool app ID') || errorMessage.includes('Failed to get pool')) {
+        toast.error('Pool Deployment Issue', {
+          id: 'mint-progress',
+          description: 'The revenue pool failed to deploy. This may be due to network issues. Please wait a moment and try again.',
+          duration: 10000
+        });
+      } else if (errorMessage.includes('network') || errorMessage.includes('timeout') || errorMessage.includes('ECONNREFUSED')) {
+        toast.error('Network Error', {
+          id: 'mint-progress',
+          description: 'Unable to connect to the Algorand network. Please check your internet connection and try again.',
+          duration: 10000
+        });
+      } else if (errorMessage.includes('IPFS') || errorMessage.includes('upload')) {
+        toast.error('Upload Failed', {
+          id: 'mint-progress',
+          description: 'Failed to upload your image to IPFS. Please try again or use a smaller image file.',
+          duration: 10000
+        });
+      } else if (errorMessage.includes('session') || errorMessage.includes('expired') || errorMessage.includes('reconnect')) {
+        toast.error('Wallet Session Expired', {
+          id: 'mint-progress',
+          description: 'Please disconnect and reconnect your Pera Wallet, then try again.',
+          duration: 10000
+        });
+      } else {
+        toast.error('Minting Failed', {
+          id: 'mint-progress',
+          description: errorMessage,
+          duration: 10000
+        });
+      }
     } finally {
       setIsCreating(false);
     }
@@ -359,9 +616,14 @@ export default function MyIPPage() {
       );
       
       // Submit to blockchain via confirm endpoint (loading toast already showing)
+      const authHeaders = getAuthHeader();
       const confirmResponse = await fetch('/api/ip/confirm', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...authHeaders
+        },
+        credentials: 'include',
         body: JSON.stringify({
           ipAssetId,
           signedTransactions: signedTxnsBase64
@@ -395,7 +657,11 @@ export default function MyIPPage() {
           
           const vaultResponse = await fetch('/api/vault', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+              'Content-Type': 'application/json',
+              ...authHeaders
+            },
+            credentials: 'include',
             body: JSON.stringify({
               ipAssetId,
               totalSupply: 100,
@@ -412,7 +678,11 @@ export default function MyIPPage() {
             // Auto-finalize the vault
             const finalizeResponse = await fetch('/api/vault/finalize', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 
+                'Content-Type': 'application/json',
+                ...authHeaders
+              },
+              credentials: 'include',
               body: JSON.stringify({ vaultId: vaultData.vault.id })
             });
             
@@ -860,6 +1130,132 @@ export default function MyIPPage() {
     toast.success('Copied to clipboard');
   };
 
+  // Setup Revenue Pool for an IP
+  const [isSettingUpPool, setIsSettingUpPool] = useState(false);
+  
+  const handleSetupRevenuePool = async (ip) => {
+    if (!accountAddress || !isConnected) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+
+    if (!ip.revenueTokenAssetId) {
+      toast.error('IP has no revenue token. Please mint first.');
+      return;
+    }
+
+    if (ip.revenuePoolAppId) {
+      toast.info('Revenue Pool already exists for this IP');
+      return;
+    }
+
+    setIsSettingUpPool(true);
+    const authHeaders = getAuthHeader();
+
+    try {
+      // Step 1: Get deploy transaction
+      toast.loading('Preparing Revenue Pool deployment...', { id: 'pool-setup' });
+      
+      const deployResponse = await fetch('/api/revenue-pool/setup', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...authHeaders
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          ipAssetId: ip.id,
+          creatorAddress: accountAddress
+        })
+      });
+
+      const deployData = await deployResponse.json();
+      if (!deployResponse.ok) throw new Error(deployData.error);
+
+      toast.loading('Please sign the deploy transaction in Pera Wallet...', { id: 'pool-setup' });
+
+      // Sign deploy transaction
+      const algosdk = (await import('algosdk')).default;
+      const deployTxnBytes = new Uint8Array(Buffer.from(deployData.transaction, 'base64'));
+      const signedDeployTxns = await signTransaction(deployTxnBytes);
+      
+      if (!signedDeployTxns) {
+        throw new Error('Deploy transaction signing was cancelled');
+      }
+
+      // Step 2: Submit deploy and get finalization transactions
+      toast.loading('Deploying Revenue Pool contract...', { id: 'pool-setup' });
+
+      const finalizeResponse = await fetch('/api/revenue-pool/setup', {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...authHeaders
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          ipAssetId: ip.id,
+          creatorAddress: accountAddress,
+          signedDeployTxn: Buffer.from(signedDeployTxns).toString('base64'),
+          step: 'deploy'
+        })
+      });
+
+      const finalizeData = await finalizeResponse.json();
+      if (!finalizeResponse.ok) throw new Error(finalizeData.error);
+
+      toast.loading(`Please sign ${finalizeData.transactionCount} transactions to finalize...`, { id: 'pool-setup' });
+
+      // Sign finalization transactions
+      const finalizeTxnBytes = finalizeData.transactions.map(txn => 
+        new Uint8Array(Buffer.from(txn, 'base64'))
+      );
+      
+      const signedFinalizeTxns = await signTransactionGroup(finalizeTxnBytes);
+      
+      if (!signedFinalizeTxns || signedFinalizeTxns.length === 0) {
+        throw new Error('Finalization transaction signing was cancelled');
+      }
+
+      // Step 3: Submit finalization
+      toast.loading('Transferring tokens to Revenue Pool...', { id: 'pool-setup' });
+
+      const completeResponse = await fetch('/api/revenue-pool/setup', {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...authHeaders
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          ipAssetId: ip.id,
+          creatorAddress: accountAddress,
+          signedTxns: signedFinalizeTxns.map(txn => Buffer.from(txn).toString('base64')),
+          appId: finalizeData.appId,
+          step: 'finalize'
+        })
+      });
+
+      const completeData = await completeResponse.json();
+      if (!completeResponse.ok) throw new Error(completeData.error);
+
+      toast.success('Revenue Pool setup complete! 🎉', { 
+        id: 'pool-setup',
+        description: `Pool App ID: ${finalizeData.appId}. All 100 tokens transferred to pool.`,
+        duration: 10000
+      });
+
+      // Refresh IP list
+      fetchIPAssets();
+
+    } catch (error) {
+      console.error('Revenue Pool setup error:', error);
+      toast.error(error.message || 'Failed to setup Revenue Pool', { id: 'pool-setup' });
+    } finally {
+      setIsSettingUpPool(false);
+    }
+  };
+
   const getStatusBadge = (ip) => {
     if (ip.status === 'minted' || ip.nftAssetId) {
       return (
@@ -1077,42 +1473,68 @@ export default function MyIPPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="text-center p-3 bg-muted rounded-lg">
-                        <div className="text-2xl font-bold text-primary">
-                          {selectedIP.revenueTokens?.creatorAllocation || 80}
-                        </div>
-                        <div className="text-xs text-muted-foreground">Your Tokens</div>
+                    {/* Show stakeholder allocations */}
+                    {selectedIP.stakeholders && selectedIP.stakeholders.length > 0 ? (
+                      <div className="space-y-2">
+                        {selectedIP.stakeholders.map((stk, idx) => (
+                          <div key={idx} className="flex items-center justify-between p-2 bg-muted rounded-lg">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-3 h-3 rounded-full ${idx === 0 ? 'bg-primary' : 'bg-blue-500'}`} />
+                              <span className="text-sm">{stk.name || (idx === 0 ? 'Creator' : 'Stakeholder')}</span>
+                            </div>
+                            <div className="text-sm font-bold">{stk.percentage}%</div>
+                          </div>
+                        ))}
                       </div>
-                      <div className="text-center p-3 bg-muted rounded-lg">
-                        <div className="text-2xl font-bold text-blue-500">
-                          {selectedIP.revenueTokens?.platformAllocation || 20}
+                    ) : (
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="text-center p-3 bg-muted rounded-lg">
+                          <div className="text-2xl font-bold text-primary">80</div>
+                          <div className="text-xs text-muted-foreground">Creator</div>
                         </div>
-                        <div className="text-xs text-muted-foreground">Platform</div>
+                        <div className="text-center p-3 bg-muted rounded-lg">
+                          <div className="text-2xl font-bold text-blue-500">20</div>
+                          <div className="text-xs text-muted-foreground">Platform</div>
+                        </div>
                       </div>
-                    </div>
+                    )}
+                    
                     <p className="text-xs text-muted-foreground text-center">
-                      100 total revenue tokens • Holders earn proportional revenue share
+                      100 total tokens • Holders can claim proportional USDC revenue
                     </p>
                     
-                    {/* Platform Transfer Status */}
-                    {selectedIP.revenueTokens?.platformTransferComplete ? (
-                      <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+                    {/* Revenue Pool Status */}
+                    {selectedIP.revenuePoolAppId ? (
+                      <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg space-y-2">
                         <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
                           <CheckCircle className="w-4 h-4" />
-                          <span>Platform transfer completed</span>
+                          <span>Revenue Pool Active</span>
                         </div>
-                        {selectedIP.revenueTokens?.platformTransferTxId && (
+                        <p className="text-xs text-muted-foreground">
+                          All 100 tokens are held in the pool. Stakeholders can opt-in and claim their allocation.
+                        </p>
+                        <div className="flex flex-col gap-1 text-xs">
                           <a
-                            href={`https://testnet.explorer.perawallet.app/tx/${selectedIP.revenueTokens.platformTransferTxId}`}
+                            href={`https://testnet.explorer.perawallet.app/application/${selectedIP.revenuePoolAppId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                            className="text-primary hover:underline flex items-center gap-1"
                           >
-                            View transaction
+                            Pool App ID: {selectedIP.revenuePoolAppId}
                             <ExternalLink className="w-3 h-3" />
                           </a>
-                        )}
+                          {selectedIP.revenueTokenAssetId && (
+                            <a
+                              href={`https://testnet.explorer.perawallet.app/asset/${selectedIP.revenueTokenAssetId}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline flex items-center gap-1"
+                            >
+                              Token ID: {selectedIP.revenueTokenAssetId}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     ) : selectedIP.revenueTokenAssetId ? (
                       <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg space-y-3">
@@ -1120,51 +1542,22 @@ export default function MyIPPage() {
                           <AlertTriangle className="w-4 h-4 text-yellow-500 mt-0.5" />
                           <div className="flex-1">
                             <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">
-                              Platform Transfer Pending
+                              Legacy Mint - Pool Not Created
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {platformTransferStatus?.status === 'pending_opt_in' 
-                                ? 'Platform wallet is awaiting opt-in. Try again later.'
-                                : platformTransferStatus?.status === 'ready'
-                                ? 'Ready to transfer 20 tokens to MetaWork platform.'
-                                : 'Transfer 20 tokens (20%) to MetaWork platform.'}
+                              This IP was minted before the new pool system. Please contact support or re-mint.
                             </p>
                           </div>
                         </div>
-                        {isConnected && (
-                          <Button 
-                            className="w-full"
-                            size="sm"
-                            onClick={() => handlePlatformTransfer(selectedIP)}
-                            disabled={isTransferring || platformTransferStatus?.status === 'pending_opt_in'}
-                          >
-                            {isTransferring ? (
-                              <>
-                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                Transferring...
-                              </>
-                            ) : platformTransferStatus?.status === 'pending_opt_in' ? (
-                              <>
-                                <Clock className="w-4 h-4 mr-2" />
-                                Awaiting Platform
-                              </>
-                            ) : (
-                              <>
-                                <Coins className="w-4 h-4 mr-2" />
-                                Transfer 20 Tokens to Platform
-                              </>
-                            )}
-                          </Button>
-                        )}
                       </div>
                     ) : null}
                     
-                    {/* Link to Vault Configuration */}
-                    {selectedIP.revenueTokenAssetId && (
-                      <Link href={`/vault/${selectedIP.id}`}>
+                    {/* Link to Claim Page */}
+                    {selectedIP.revenuePoolAppId && (
+                      <Link href="/claim">
                         <Button variant="outline" className="w-full mt-3">
-                          <Shield className="w-4 h-4 mr-2" />
-                          Configure Revenue Vault
+                          <DollarSign className="w-4 h-4 mr-2" />
+                          View Claims & Revenue
                         </Button>
                       </Link>
                     )}
@@ -1551,6 +1944,67 @@ export default function MyIPPage() {
                     : 'Define how revenue tokens will be distributed. SECURE MetaWork gets 20% automatically.'}
                 </DialogDescription>
               </DialogHeader>
+              
+              {/* Wallet Balance Warning */}
+              {walletBalance && !walletBalance.isEnough && (
+                <div className="p-4 bg-yellow-500/10 border border-yellow-500/50 rounded-lg">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-yellow-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1">
+                      <p className="font-medium text-yellow-700 dark:text-yellow-400">Insufficient ALGO Balance</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        You need approximately <strong>0.8 ALGO</strong> to mint. 
+                        Your available balance: <strong>{walletBalance.availableFormatted} ALGO</strong>.
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Please add <strong>{walletBalance.shortfallFormatted} ALGO</strong> to your wallet.
+                      </p>
+                      <div className="mt-3 space-y-2">
+                        <p className="text-xs text-muted-foreground">
+                          <strong>For Testnet:</strong> Use the{' '}
+                          <a 
+                            href="https://bank.testnet.algorand.network/" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            Algorand Testnet Dispenser
+                          </a>
+                          {' '}to get free test ALGO.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {/* Balance OK indicator */}
+              {walletBalance && walletBalance.isEnough && (
+                <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg space-y-2">
+                  <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                    <CheckCircle className="w-4 h-4" />
+                    <span className="text-sm">Wallet balance OK ({walletBalance.availableFormatted} ALGO available)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Connected: <code className="bg-muted px-1 py-0.5 rounded text-[10px]">{accountAddress?.substring(0, 8)}...{accountAddress?.substring(accountAddress.length - 6)}</code>
+                    {' • '}
+                    <span className="text-yellow-600 font-medium">TestNet</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    💡 Make sure your Pera Wallet is set to <strong>TestNet</strong> (Settings → Network) to see matching balance.
+                  </p>
+                </div>
+              )}
+              
+              {/* Loading balance */}
+              {isCheckingBalance && (
+                <div className="p-3 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Checking wallet balance...</span>
+                  </div>
+                </div>
+              )}
               
               <form onSubmit={handleCreateIP} className="space-y-6">
                 {/* Step Indicator */}

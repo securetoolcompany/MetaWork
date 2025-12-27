@@ -282,36 +282,69 @@ def approval_program():
     entitlement = ScratchVar(TealType.uint64)
     claimed_so_far = ScratchVar(TealType.uint64)
     remaining = ScratchVar(TealType.uint64)
-    is_platform = ScratchVar(TealType.uint64)
+    box_data = ScratchVar(TealType.bytes)
+    alloc_type_val = ScratchVar(TealType.uint64)
+    alloc_value_val = ScratchVar(TealType.uint64)
     
-    on_claim = Seq(
+    # Platform claim handler
+    on_claim_platform = Seq(
         # Must be finalized
         Assert(App.globalGet(GLOBAL_FINALIZED) == Int(1)),
         
-        # Check if claimer is SECURE MetaWork platform
-        is_platform.store(
-            If(claimer == SECURE_METAWORK_ADDRESS, Int(1), Int(0))
-        ),
+        # Calculate platform entitlement (fixed 20%)
+        entitlement.store(calculate_platform_allocation(App.globalGet(GLOBAL_TOTAL_SUPPLY))),
+        claimed_so_far.store(App.globalGet(GLOBAL_PLATFORM_CLAIMED)),
         
-        # Calculate entitlement based on who is claiming
+        # Calculate remaining
+        remaining.store(entitlement.load() - claimed_so_far.load()),
+        
+        # Validate claim amount
+        Assert(claim_amount > Int(0)),
+        Assert(claim_amount <= remaining.load()),
+        
+        # Execute inner transaction to transfer tokens
+        InnerTxnBuilder.Begin(),
+        InnerTxnBuilder.SetFields({
+            TxnField.type_enum: TxnType.AssetTransfer,
+            TxnField.asset_receiver: claimer,
+            TxnField.asset_amount: claim_amount,
+            TxnField.xfer_asset: App.globalGet(GLOBAL_ASSET_ID),
+            TxnField.fee: Int(0)
+        }),
+        InnerTxnBuilder.Submit(),
+        
+        # Update platform claimed amount
+        App.globalPut(GLOBAL_PLATFORM_CLAIMED, claimed_so_far.load() + claim_amount),
+        
+        Approve()
+    )
+    
+    # Stakeholder claim handler
+    box_result = App.box_get(proposed_box_key(claimer))
+    
+    on_claim_stakeholder = Seq(
+        # Must be finalized
+        Assert(App.globalGet(GLOBAL_FINALIZED) == Int(1)),
+        
+        # Load box data - use MaybeValue properly
+        box_result,
+        Assert(box_result.hasValue()),
+        box_data.store(box_result.value()),
+        
+        # Extract allocation data from box
+        alloc_type_val.store(Btoi(Extract(box_data.load(), Int(0), Int(8)))),
+        alloc_value_val.store(Btoi(Extract(box_data.load(), Int(8), Int(8)))),
+        claimed_so_far.store(Btoi(Extract(box_data.load(), Int(16), Int(8)))),
+        
+        # Calculate entitlement based on allocation type
         If(
-            is_platform.load() == Int(1),
-            # Platform claiming - fixed 20%
-            Seq(
-                entitlement.store(calculate_platform_allocation(App.globalGet(GLOBAL_TOTAL_SUPPLY))),
-                claimed_so_far.store(App.globalGet(GLOBAL_PLATFORM_CLAIMED))
-            ),
-            # Regular stakeholder claiming
-            Seq(
-                # Verify stakeholder exists (box exists)
-                Assert(App.box_get(proposed_box_key(claimer)).hasValue()),
-                entitlement.store(
-                    calculate_entitlement(
-                        claimer,
-                        App.globalGet(GLOBAL_TOTAL_SUPPLY)
-                    )
-                ),
-                claimed_so_far.store(get_stakeholder_claimed(claimer))
+            alloc_type_val.load() == ALLOCATION_TYPE_FIXED,
+            entitlement.store(alloc_value_val.load()),
+            entitlement.store(
+                percentage_to_tokens(
+                    alloc_value_val.load(),
+                    App.globalGet(GLOBAL_TOTAL_SUPPLY)
+                )
             )
         ),
         
@@ -329,23 +362,28 @@ def approval_program():
             TxnField.asset_receiver: claimer,
             TxnField.asset_amount: claim_amount,
             TxnField.xfer_asset: App.globalGet(GLOBAL_ASSET_ID),
-            TxnField.fee: Int(0)  # Covered by outer transaction
+            TxnField.fee: Int(0)
         }),
         InnerTxnBuilder.Submit(),
         
-        # Update claimed amount
-        If(
-            is_platform.load() == Int(1),
-            App.globalPut(GLOBAL_PLATFORM_CLAIMED, claimed_so_far.load() + claim_amount),
-            write_stakeholder_box(
-                claimer,
-                get_stakeholder_allocation_type(claimer),
-                get_stakeholder_allocation_value(claimer),
-                claimed_so_far.load() + claim_amount
+        # Update claimed amount in box
+        App.box_put(
+            proposed_box_key(claimer),
+            Concat(
+                Itob(alloc_type_val.load()),
+                Itob(alloc_value_val.load()),
+                Itob(claimed_so_far.load() + claim_amount)
             )
         ),
         
         Approve()
+    )
+    
+    # Route to appropriate claim handler
+    on_claim = If(
+        claimer == SECURE_METAWORK_ADDRESS,
+        on_claim_platform,
+        on_claim_stakeholder
     )
     
     # ========================================================================

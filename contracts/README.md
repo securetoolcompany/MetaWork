@@ -4,6 +4,17 @@
 
 The IP Vault is a stateful Algorand smart contract that manages ownership token allocations for IP assets. It implements a **fixed-allocation, platform-reserved** model where SECURE MetaWork always receives 20% of tokens.
 
+## Compilation
+
+```bash
+cd /app/contracts
+python ip_vault.py
+```
+
+This generates:
+- `ip_vault_approval.teal` - Main approval program
+- `ip_vault_clear.teal` - Clear state program
+
 ## Key Features
 
 1. **Fixed Platform Allocation**: SECURE MetaWork receives exactly 20% of all tokens - this is hard-coded and immutable

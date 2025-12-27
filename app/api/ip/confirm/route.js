@@ -11,11 +11,20 @@ export async function POST(request) {
     const cookieToken = request.cookies.get('auth_token')?.value;
     const token = authHeader?.substring(7) || cookieToken;
     
+    console.log('POST /api/ip/confirm - Auth debug:', {
+      hasAuthHeader: !!authHeader,
+      authHeaderValue: authHeader?.substring(0, 20) + '...',
+      hasCookieToken: !!cookieToken,
+      tokenLength: token?.length || 0
+    });
+    
     if (!token) {
       return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
     }
     
     const decoded = verifyToken(token);
+    console.log('Confirm token decoded:', decoded ? { userId: decoded.userId } : 'null');
+    
     if (!decoded?.userId) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }

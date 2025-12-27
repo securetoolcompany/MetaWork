@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { GraduationCap, Upload, Palette, Edit2, Package, FolderOpen, Layout, DollarSign } from 'lucide-react';
+import { GraduationCap, Upload, Palette, Edit2, Package, FolderOpen, Layout, DollarSign, Wallet, Shield, Loader2, CheckCircle } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import algosdk from 'algosdk';
 
 export default function Settings() {
   const router = useRouter();
@@ -24,13 +25,66 @@ export default function Settings() {
     'aisle-layout': false,
     'aisle-revenue': false
   });
+  
+  // Platform Settings State
+  const [platformWallet, setPlatformWallet] = useState('');
+  const [platformPercentage, setPlatformPercentage] = useState(20);
+  const [isLoadingPlatform, setIsLoadingPlatform] = useState(true);
+  const [isSavingPlatform, setIsSavingPlatform] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
       setTutorialStatus(completed);
     }
+    fetchPlatformSettings();
   }, []);
+  
+  const fetchPlatformSettings = async () => {
+    try {
+      const response = await fetch('/api/admin/platform-settings');
+      if (response.ok) {
+        const data = await response.json();
+        setPlatformWallet(data.platformWallet || '');
+        setPlatformPercentage(data.platformPercentage || 20);
+      }
+    } catch (error) {
+      console.error('Error fetching platform settings:', error);
+    } finally {
+      setIsLoadingPlatform(false);
+    }
+  };
+  
+  const savePlatformSettings = async () => {
+    // Validate wallet address
+    if (platformWallet && !algosdk.isValidAddress(platformWallet)) {
+      toast.error('Invalid Algorand wallet address');
+      return;
+    }
+    
+    setIsSavingPlatform(true);
+    try {
+      const response = await fetch('/api/admin/platform-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platformWallet,
+          platformPercentage
+        })
+      });
+      
+      if (response.ok) {
+        toast.success('Platform settings saved!');
+      } else {
+        const data = await response.json();
+        toast.error(data.error || 'Failed to save settings');
+      }
+    } catch (error) {
+      toast.error('Failed to save platform settings');
+    } finally {
+      setIsSavingPlatform(false);
+    }
+  };
 
   const handleSave = () => {
     toast.success('Settings saved successfully!');
@@ -405,6 +459,81 @@ export default function Settings() {
                   className="bg-background border-border"
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Platform Admin Settings */}
+          <Card className="border-border bg-card">
+            <CardHeader>
+              <CardTitle className="text-xl font-semibold text-foreground flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                Platform Admin Settings
+              </CardTitle>
+              <CardDescription>
+                Configure the MetaWork platform wallet and revenue share settings
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isLoadingPlatform ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="platformWallet">Platform Wallet Address</Label>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      This wallet receives the platform&apos;s share of revenue tokens from all IP mints
+                    </p>
+                    <Input
+                      id="platformWallet"
+                      placeholder="Enter Algorand wallet address"
+                      value={platformWallet}
+                      onChange={(e) => setPlatformWallet(e.target.value)}
+                      className="bg-background border-border font-mono text-sm"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="platformPercentage">Platform Revenue Share (%)</Label>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Percentage of revenue tokens allocated to the platform (default: 20%)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="platformPercentage"
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={platformPercentage}
+                        onChange={(e) => setPlatformPercentage(parseInt(e.target.value) || 0)}
+                        className="bg-background border-border w-24"
+                      />
+                      <span className="text-muted-foreground">%</span>
+                    </div>
+                  </div>
+                  
+                  <div className="pt-2">
+                    <Button 
+                      onClick={savePlatformSettings} 
+                      disabled={isSavingPlatform}
+                      className="bg-primary"
+                    >
+                      {isSavingPlatform ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Save Platform Settings
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

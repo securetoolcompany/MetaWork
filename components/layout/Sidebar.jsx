@@ -33,7 +33,7 @@ import {
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'My IP', href: '/my-ip', icon: Images },
-  { name: 'Claim Tokens', href: '/claim', icon: Coins },
+  { name: 'Claim Revenue', href: '/claim', icon: Coins },
   { name: 'Product Designer', href: '/product-designer', icon: Palette },
   { name: 'My Products', href: '/my-products', icon: Package },
   { name: 'Promotions', href: '/promotions', icon: Tag },
