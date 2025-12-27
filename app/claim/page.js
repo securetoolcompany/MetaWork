@@ -84,6 +84,80 @@ export default function ClaimPage() {
     }
   };
 
+  // Reinitialize pool - for pools that were deployed but not properly initialized
+  const handleReinitializePool = async (ip) => {
+    if (!isConnected || !accountAddress) {
+      toast.error('Please connect your wallet');
+      return;
+    }
+    
+    setReinitializingIP(ip.id);
+    try {
+      const authHeaders = getAuthHeader();
+      
+      // Step 1: Get reinit transactions
+      toast.loading('Preparing pool reinitialization...', { id: 'reinit-progress' });
+      
+      const response = await fetch('/api/ip/reinitialize-pool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify({ ipAssetId: ip.id }, bigintReplacer)
+      });
+      
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      
+      if (data.alreadyInitialized) {
+        toast.success('Pool was already initialized!', { id: 'reinit-progress' });
+        await fetchData();
+        return;
+      }
+      
+      // Step 2: Sign transactions
+      toast.loading(`Sign ${data.transactionCount} transactions in Pera Wallet...`, { id: 'reinit-progress' });
+      
+      const txnBytes = data.transactions.map(txn => 
+        new Uint8Array(Buffer.from(txn, 'base64'))
+      );
+      
+      const signedTxns = await signTransactionGroup(txnBytes);
+      
+      if (!signedTxns || signedTxns.length === 0) {
+        throw new Error('Transaction signing was cancelled');
+      }
+      
+      // Step 3: Submit and confirm
+      toast.loading('Submitting transactions...', { id: 'reinit-progress' });
+      
+      const confirmResponse = await fetch('/api/ip/reinitialize-pool', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify({
+          ipAssetId: ip.id,
+          signedTxns: signedTxns.map(txn => Buffer.from(txn).toString('base64'))
+        }, bigintReplacer)
+      });
+      
+      const result = await confirmResponse.json();
+      if (!confirmResponse.ok) throw new Error(result.error);
+      
+      toast.success(`Pool reinitialized! Token ID: ${result.revenueTokenId}`, { id: 'reinit-progress' });
+      await fetchData();
+      
+    } catch (error) {
+      console.error('Reinit error:', error);
+      if (error.message?.includes('cancelled')) {
+        toast.error('Transaction cancelled', { id: 'reinit-progress' });
+      } else {
+        toast.error(error.message || 'Failed to reinitialize pool', { id: 'reinit-progress' });
+      }
+    } finally {
+      setReinitializingIP(null);
+    }
+  };
+
   const fetchClaimableTokens = useCallback(async () => {
     if (!accountAddress) return;
     try {
