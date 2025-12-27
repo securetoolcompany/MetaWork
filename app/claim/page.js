@@ -547,6 +547,62 @@ export default function ClaimPage() {
               </Card>
             </div>
 
+            {/* Uninitialized Pools Alert */}
+            {uninitializedIPs.length > 0 && (
+              <Card className="border-yellow-500/50 bg-yellow-500/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-yellow-500">
+                    <AlertCircle className="w-5 h-5" />
+                    Pools Need Initialization ({uninitializedIPs.length})
+                  </CardTitle>
+                  <CardDescription>
+                    These IPs have pools deployed but tokens were not created. Click reinitialize to fix.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {uninitializedIPs.map((ip) => (
+                      <div key={ip.id} className="flex items-center justify-between p-3 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          {ip.imageUrl && (
+                            <img 
+                              src={ip.imageUrl} 
+                              alt={ip.name}
+                              className="w-10 h-10 rounded-lg object-cover"
+                            />
+                          )}
+                          <div>
+                            <p className="font-medium">{ip.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Pool: {ip.revenuePoolAppId} | Status: {ip.status}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => handleReinitializePool(ip)}
+                          disabled={reinitializingIP === ip.id}
+                          className="bg-yellow-600 hover:bg-yellow-700"
+                        >
+                          {reinitializingIP === ip.id ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Reinitializing...
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCcw className="w-4 h-4 mr-2" />
+                              Reinitialize
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="grid w-full grid-cols-2">
