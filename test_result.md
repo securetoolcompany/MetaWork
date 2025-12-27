@@ -130,3 +130,103 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+## user_problem_statement: "MetaWork Creator Hub - Algorand Integration Fixes. Fix remaining issues: 1) Existing IPs have revenueTokenAssetId=0 due to mint process failing to extract token IDs. 2) Full mint flow needs end-to-end testing. 3) Pools were deployed but not initialized (create_tokens inner transaction failed)."
+
+## backend:
+  - task: "Pool Reinitialization API"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/ip/reinitialize-pool/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Created new endpoint to reinitialize pools that were deployed but not initialized. Handles POST (get txns) and PUT (confirm signed txns). Queries on-chain state to determine what needs to be done."
+
+  - task: "Repair Tokens API"
+    implemented: true
+    working: true
+    file: "/app/app/api/ip/repair-tokens/route.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Already existed. Backfills token IDs from on-chain pool state. Issue: returns 'No token ID found' because pools were never initialized (0 global state keys)."
+
+  - task: "Claimable Tokens API"
+    implemented: true
+    working: true
+    file: "/app/app/api/revenue-tokens/claimable/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "API works correctly. Returns 0 claimable tokens because tokenId=0 for minted IPs. This is expected until pools are reinitialized."
+
+  - task: "Mint V2 API"
+    implemented: true
+    working: "partial"
+    file: "/app/app/api/ip/mint-v2/route.js"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "partial"
+        - agent: "main"
+        - comment: "Deploy pool works. Init/create_tokens step may be failing silently or user cancelled signing. BigInt fixes applied. Need end-to-end testing with Pera Wallet."
+
+## frontend:
+  - task: "Claim Page - Pool Reinitialization UI"
+    implemented: true
+    working: "NA"
+    file: "/app/app/claim/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Added yellow alert section showing IPs that need pool reinitialization. Users can click 'Reinitialize' button to fix broken pools. Uses signTransactionGroup for Pera Wallet signing."
+
+  - task: "Claim Page - Basic UI"
+    implemented: true
+    working: true
+    file: "/app/app/claim/page.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Screenshot verified. Shows Connect Wallet prompt when not connected. Tabs for Revenue Tokens and Revenue Pools work."
+
+## metadata:
+  created_by: "main_agent"
+  version: "1.1"
+  test_sequence: 1
+  run_ui: true
+
+## test_plan:
+  current_focus:
+    - "Pool Reinitialization API"
+    - "Claim Page - Pool Reinitialization UI"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+## agent_communication:
+    - agent: "main"
+    - message: "Created /api/ip/reinitialize-pool endpoint and updated claim page UI. The root cause of tokenId=0 is that pools were deployed but the init/create_tokens group transaction failed or was never signed. The reinitialize flow allows users to fix this by signing transactions to init+create_tokens+set_stakeholders. Need Pera Wallet testing to verify. Existing minted IPs have poolAppId but 0 global state keys (empty pool)."
+
+## known_issues:
+  - issue: "2 minted IPs (tytuiyuiyuiyiyytr, rfcvbhgvbn) have revenueTokenAssetId=0"
+    root_cause: "Pool deploy succeeded but init/create_tokens transactions were not signed or failed"
+    fix: "Use new reinitialize-pool endpoint to complete pool setup"
+    status: "fix_implemented_needs_testing"
