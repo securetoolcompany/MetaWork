@@ -19,10 +19,12 @@ import {
   Video,
   Plus,
   Trash2,
-  GripVertical
+  GripVertical,
+  Crop
 } from 'lucide-react';
 import { toast } from 'sonner';
 import MediaGrid from '@/components/profile/MediaGrid';
+import ImageCropper from '@/components/profile/ImageCropper';
 import { 
   DndContext, 
   closestCenter, 
@@ -108,6 +110,13 @@ export default function ProfileEditMode({ data, onUpdate }) {
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [activeId, setActiveId] = useState(null);
   
+  // Image cropper state
+  const [cropperOpen, setCropperOpen] = useState(false);
+  const [cropperImage, setCropperImage] = useState(null);
+  const [cropperType, setCropperType] = useState(null); // 'hero', 'profile', 'bio'
+  const [cropperAspect, setCropperAspect] = useState(16/9);
+  const [cropperShape, setCropperShape] = useState('rect');
+  
   // Setup drag sensors
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -123,6 +132,40 @@ export default function ProfileEditMode({ data, onUpdate }) {
   const countryFlags = {
     US: '🇺🇸', GB: '🇬🇧', CA: '🇨🇦', AU: '🇦🇺',
     KR: '🇰🇷', JP: '🇯🇵', DE: '🇩🇪', FR: '🇫🇷',
+  };
+
+  // Open cropper with image
+  const openCropper = (file, type, aspect = 16/9, shape = 'rect') => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setCropperImage(reader.result);
+      setCropperType(type);
+      setCropperAspect(aspect);
+      setCropperShape(shape);
+      setCropperOpen(true);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle cropped image result
+  const handleCropComplete = (croppedImage) => {
+    switch (cropperType) {
+      case 'hero':
+        onUpdate({ heroMedia: { type: 'image', url: croppedImage } });
+        toast.success('Hero image updated!');
+        break;
+      case 'profile':
+        onUpdate({ profilePicture: { url: croppedImage } });
+        toast.success('Profile picture updated!');
+        break;
+      case 'bio':
+        onUpdate({ bioImage: { type: 'image', url: croppedImage } });
+        toast.success('Bio image updated!');
+        break;
+    }
+    setCropperOpen(false);
+    setCropperImage(null);
+    setCropperType(null);
   };
 
   const handleImageUpload = (file, callback) => {
@@ -216,6 +259,25 @@ export default function ProfileEditMode({ data, onUpdate }) {
 
   return (
     <div className="min-h-screen">
+      {/* Image Cropper Modal */}
+      <ImageCropper
+        open={cropperOpen}
+        onClose={() => {
+          setCropperOpen(false);
+          setCropperImage(null);
+          setCropperType(null);
+        }}
+        imageSrc={cropperImage}
+        onCropComplete={handleCropComplete}
+        aspectRatio={cropperAspect}
+        cropShape={cropperShape}
+        title={
+          cropperType === 'hero' ? 'Crop Hero Image' :
+          cropperType === 'profile' ? 'Crop Profile Picture' :
+          cropperType === 'bio' ? 'Crop Bio Image' : 'Crop Image'
+        }
+      />
+
       {/* Hero Section - Editable */}
       <div className="relative w-full h-[400px]">
         {data.heroMedia?.type === 'image' && data.heroMedia.url ? (
@@ -229,30 +291,70 @@ export default function ProfileEditMode({ data, onUpdate }) {
           />
         )}
 
-        <label className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors flex items-center justify-center group cursor-pointer">
-          <div className="text-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="bg-white text-black px-6 py-3 rounded-lg font-semibold flex items-center gap-2 mx-auto w-fit mb-2">
-              <Upload className="w-5 h-5" />
-              Change Hero Image
-            </div>
-            <p className="text-white text-sm">Click to upload</p>
-          </div>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files[0];
-              if (file) {
-                handleImageUpload(file, (url) => {
-                  onUpdate({ heroMedia: { ...data.heroMedia, type: 'image', url } });
-                });
-              }
-            }}
-          />
-        </label>
-
+        {/* Gradient overlay - placed BEFORE interactive elements */}
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent pointer-events-none" />
+
+        {/* Hero image edit overlay - covers top portion only, leaving bottom for name/tagline */}
+        <div className="absolute top-0 left-0 right-0 h-[250px] z-[5] group">
+          <div className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors cursor-pointer flex items-center justify-center">
+            <div className="text-center opacity-0 group-hover:opacity-100 transition-opacity">
+              {data.heroMedia?.url ? (
+                <>
+                  <div className="flex gap-3 justify-center mb-2">
+                    <button
+                      onClick={() => {
+                        setCropperImage(data.heroMedia.url);
+                        setCropperType('hero');
+                        setCropperAspect(16/9);
+                        setCropperShape('rect');
+                        setCropperOpen(true);
+                      }}
+                      className="bg-white text-black px-6 py-3 rounded-lg font-semibold flex items-center gap-2"
+                    >
+                      <Crop className="w-5 h-5" />
+                      Adjust Position
+                    </button>
+                    <label className="bg-white/90 text-black px-6 py-3 rounded-lg font-semibold flex items-center gap-2 cursor-pointer hover:bg-white transition-colors">
+                      <Upload className="w-5 h-5" />
+                      Replace Image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            openCropper(file, 'hero', 16/9, 'rect');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-white text-sm">Click to adjust or replace hero image</p>
+                </>
+              ) : (
+                <label className="cursor-pointer">
+                  <div className="bg-white text-black px-6 py-3 rounded-lg font-semibold flex items-center gap-2 mx-auto w-fit mb-2">
+                    <Upload className="w-5 h-5" />
+                    Upload Hero Image
+                  </div>
+                  <p className="text-white text-sm">Click to upload and crop</p>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        openCropper(file, 'hero', 16/9, 'rect');
+                      }
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+        </div>
         
         {/* Profile Picture - Circular overlay on hero */}
         <div className="absolute bottom-8 left-8 pointer-events-auto z-10">
@@ -264,22 +366,37 @@ export default function ProfileEditMode({ data, onUpdate }) {
                   alt="Profile" 
                   className="w-32 h-32 rounded-full border-4 border-background object-cover shadow-xl" 
                 />
-                <label className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors rounded-full flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100">
-                  <Upload className="w-6 h-6 text-white" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      if (file) {
-                        handleImageUpload(file, (url) => {
-                          onUpdate({ profilePicture: { url } });
-                        });
-                      }
-                    }}
-                  />
-                </label>
+                <div className="absolute inset-0 bg-black/0 hover:bg-black/60 transition-colors rounded-full flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100">
+                  <div className="flex flex-col items-center gap-1">
+                    <button
+                      onClick={() => {
+                        setCropperImage(data.profilePicture.url);
+                        setCropperType('profile');
+                        setCropperAspect(1);
+                        setCropperShape('round');
+                        setCropperOpen(true);
+                      }}
+                      className="text-white text-xs font-medium hover:underline"
+                    >
+                      <Crop className="w-5 h-5 mx-auto mb-1" />
+                      Adjust
+                    </button>
+                    <label className="text-white/80 text-xs cursor-pointer hover:text-white">
+                      Replace
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            openCropper(file, 'profile', 1, 'round');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </>
             ) : (
               <label className="w-32 h-32 rounded-full border-4 border-background bg-muted flex items-center justify-center cursor-pointer hover:bg-muted-foreground/20 transition-colors shadow-xl">
@@ -294,9 +411,7 @@ export default function ProfileEditMode({ data, onUpdate }) {
                   onChange={(e) => {
                     const file = e.target.files[0];
                     if (file) {
-                      handleImageUpload(file, (url) => {
-                        onUpdate({ profilePicture: { url } });
-                      });
+                      openCropper(file, 'profile', 1, 'round');
                     }
                   }}
                 />
@@ -305,7 +420,8 @@ export default function ProfileEditMode({ data, onUpdate }) {
           </div>
         </div>
         
-        <div className="absolute bottom-0 left-0 right-0 p-8">
+        {/* Name, Tagline and Buttons - Higher z-index to stay clickable */}
+        <div className="absolute bottom-0 left-0 right-0 p-8 z-[6]">
           <div className="max-w-7xl mx-auto pl-44">
             <div className="flex items-end gap-2 mb-2">
               <span className="text-4xl">{countryFlags[data.country]}</span>
@@ -424,19 +540,53 @@ export default function ProfileEditMode({ data, onUpdate }) {
                     {data.bioImage?.url ? (
                       <div className="relative group mt-2">
                         <img src={data.bioImage.url} alt="Bio" className="w-full max-w-md rounded-lg" />
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100"
-                          onClick={() => onUpdate({ bioImage: null })}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setCropperImage(data.bioImage.url);
+                              setCropperType('bio');
+                              setCropperAspect(4/3);
+                              setCropperShape('rect');
+                              setCropperOpen(true);
+                            }}
+                          >
+                            <Crop className="w-4 h-4 mr-1" />
+                            Adjust
+                          </Button>
+                          <label className="cursor-pointer">
+                            <Button size="sm" variant="secondary" asChild>
+                              <span>
+                                <Upload className="w-4 h-4 mr-1" />
+                                Replace
+                              </span>
+                            </Button>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files[0];
+                                if (file) {
+                                  openCropper(file, 'bio', 4/3, 'rect');
+                                }
+                              }}
+                            />
+                          </label>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => onUpdate({ bioImage: null })}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ) : (
                       <label className="mt-2 block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors">
-                        <ImageIcon className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
-                        <p className="text-sm font-medium">Upload Profile Picture</p>
+                        <Crop className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+                        <p className="text-sm font-medium">Upload & Crop Profile Picture</p>
                         <p className="text-xs text-muted-foreground mt-1">JPG, PNG up to 10MB</p>
                         <input
                           type="file"
@@ -445,9 +595,7 @@ export default function ProfileEditMode({ data, onUpdate }) {
                           onChange={(e) => {
                             const file = e.target.files[0];
                             if (file) {
-                              handleImageUpload(file, (url) => {
-                                onUpdate({ bioImage: { type: 'image', url } });
-                              });
+                              openCropper(file, 'bio', 4/3, 'rect');
                             }
                           }}
                         />

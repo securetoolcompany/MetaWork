@@ -1,96 +1,845 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useState, useEffect, useCallback } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Upload, Grid3x3, List, Edit, TrendingUp, Trash2 } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Header from '@/components/layout/Header';
-import { ipAssets } from '@/lib/mock-data';
-import { cn } from '@/lib/utils';
-import IPEditDialog from '@/components/ip/IPEditDialog';
-import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
+import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
+import { useAuth } from '@/lib/AuthContext';
+import { useWallet } from '@/lib/WalletContext';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { 
+  Plus, 
+  Upload, 
+  Loader2, 
+  ExternalLink, 
+  Image as ImageIcon,
+  DollarSign,
+  Tag,
+  CheckCircle,
+  Clock,
+  Wallet,
+  FileCheck,
+  X,
+  Edit3,
+  Trash2,
+  Globe,
+  Lock,
+  Info,
+  BarChart3,
+  Package,
+  TrendingUp,
+  Eye,
+  Copy,
+  ArrowLeft,
+  AlertTriangle,
+  Coins,
+  Zap,
+  Shield
+} from 'lucide-react';
+import Link from 'next/link';
 
-export default function MyIP() {
+const IP_CATEGORIES = [
+  { value: 'logo', label: 'Logo' },
+  { value: 'mascot', label: 'Mascot' },
+  { value: 'pattern', label: 'Pattern' },
+  { value: 'illustration', label: 'Illustration' },
+  { value: 'character', label: 'Character' },
+  { value: 'typography', label: 'Typography' },
+  { value: 'photography', label: 'Photography' },
+  { value: 'artwork', label: 'Artwork' },
+  { value: 'other', label: 'Other' }
+];
+
+// Tutorial steps for Edit IP flow
+const editTutorialSteps = [
+  { id: 1, title: 'Welcome to IP Management!', description: 'Here you can view and edit all your intellectual property assets. Click on any IP card to see details and make changes.' },
+  { id: 2, title: 'Edit IP Details', description: 'Update your IP name, description, and category. Keep descriptions clear and compelling for potential licensees.' },
+  { id: 3, title: 'Manage Licensing', description: 'Toggle licensing on/off and set your fee. Public IP earns royalties when others use it. Private IP is free for your own products.' },
+  { id: 4, title: 'Track Performance', description: 'Monitor usage count and total revenue earned from your IP. See which products are using your assets.' },
+  { id: 5, title: 'Save Your Changes', description: 'Click "Save Changes" to update your IP. Your edits take effect immediately!' }
+];
+
+export default function MyIPPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';
   
-  const [filter, setFilter] = useState('all');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
-  const [editingIP, setEditingIP] = useState(null);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const { user, isAuthenticated } = useAuth();
+  const { accountAddress, isConnected, signTransactionGroup, signTransaction, connect } = useWallet();
+  
+  const [ipAssets, setIpAssets] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isMinting, setIsMinting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [selectedIP, setSelectedIP] = useState(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
+  const [platformTransferStatus, setPlatformTransferStatus] = useState(null);
+  const [mintStep, setMintStep] = useState(1); // 1 = IP details, 2 = stakeholders
+  
+  // Form state for creating new IP
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    category: '',
+    tags: '',
+    licensable: true,
+    licenseFeeUsd: 2.50,
+    isPublic: true,
+    image: null
+  });
+  const [imagePreview, setImagePreview] = useState(null);
+  
+  // Stakeholder configuration for minting
+  const [stakeholders, setStakeholders] = useState([
+    { address: '', allocationType: 2, allocationValue: 80 } // Creator gets 80% by default
+  ]);
+  
+  // Edit form state
+  const [editData, setEditData] = useState(null);
 
+  // Initialize tutorial
   useEffect(() => {
     if (isTutorial) {
       setTutorialStep(1);
     }
   }, [isTutorial]);
 
-  const filteredAssets = ipAssets.filter(asset => {
-    if (filter === 'all') return true;
-    return asset.status === filter;
-  });
-
-  const getStatusBadge = (status) => {
-    const variants = {
-      approved: { className: 'bg-green-600', label: 'Approved' },
-      pending: { className: 'bg-yellow-600', label: 'Pending Review' },
-      rejected: { className: 'bg-red-600', label: 'Rejected' }
-    };
-    return variants[status] || variants.pending;
-  };
-
-  const handleEdit = (asset) => {
-    setEditingIP(asset);
-    setEditDialogOpen(true);
+  // Fetch IP assets
+  const fetchIPAssets = useCallback(async () => {
+    if (!isAuthenticated) return;
     
-    // If in tutorial at step 2 (just clicked Edit), advance to step 3 automatically
-    if (tutorialStep === 2) {
-      setTimeout(() => setTutorialStep(3), 1200);
+    try {
+      const response = await fetch('/api/ip');
+      if (response.ok) {
+        const data = await response.json();
+        setIpAssets(data.ipAssets || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch IP assets:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    fetchIPAssets();
+  }, [fetchIPAssets]);
+
+  // When an IP is selected, populate edit form and check platform transfer status
+  useEffect(() => {
+    if (selectedIP) {
+      setEditData({
+        name: selectedIP.name || '',
+        description: selectedIP.description || '',
+        category: selectedIP.category || '',
+        tags: (selectedIP.tags || []).join(', '),
+        licensable: selectedIP.licensable !== false,
+        licenseFeeUsd: selectedIP.licenseFeeUsd || 2.50,
+        isPublic: selectedIP.isPublic !== false
+      });
+      
+      // Check platform transfer status if minted
+      if (selectedIP.revenueTokenAssetId && !selectedIP.revenueTokens?.platformTransferComplete) {
+        checkPlatformTransferStatus(selectedIP);
+      } else {
+        setPlatformTransferStatus(null);
+      }
+      
+      // Advance tutorial if active
+      if (tutorialStep === 1) {
+        setTimeout(() => setTutorialStep(2), 500);
+      }
+    } else {
+      setPlatformTransferStatus(null);
+    }
+  }, [selectedIP]);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setFormData(prev => ({ ...prev, image: file }));
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result);
+      reader.readAsDataURL(file);
     }
   };
 
-  const handleEditDialogClose = () => {
-    setEditDialogOpen(false);
+  const handleCreateIP = async (e) => {
+    e.preventDefault();
     
-    // If in tutorial and dialog closes after saving (step 9), advance to final step
-    if (tutorialStep === 9) {
-      setTimeout(() => setTutorialStep(10), 500);
+    if (!isConnected) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+    
+    // Step 1: Validate IP details and move to stakeholder config
+    if (mintStep === 1) {
+      if (!formData.image) {
+        toast.error('Please upload an image');
+        return;
+      }
+      if (!formData.name || !formData.description || !formData.category) {
+        toast.error('Please fill in all required fields');
+        return;
+      }
+      
+      // Set creator's wallet as default stakeholder if empty
+      if (stakeholders[0] && !stakeholders[0].address) {
+        setStakeholders([
+          { address: accountAddress, allocationType: 2, allocationValue: 80 },
+          ...stakeholders.slice(1)
+        ]);
+      }
+      
+      setMintStep(2);
+      return;
+    }
+    
+    // Step 2: Validate stakeholders and proceed with minting
+    if (!stakeholderValidation.valid) {
+      toast.error('Please fix stakeholder configuration errors');
+      return;
+    }
+    
+    // Ensure all stakeholders have valid addresses
+    const validStakeholders = stakeholders.filter(
+      stk => stk.address && stk.address.length === 58 && stk.allocationValue > 0
+    );
+    
+    if (validStakeholders.length === 0) {
+      toast.error('At least one stakeholder with allocation is required');
+      return;
+    }
+    
+    setIsCreating(true);
+    
+    try {
+      // Step 1: Upload to IPFS and prepare transactions
+      toast.info('Uploading to IPFS...');
+      
+      const form = new FormData();
+      form.append('name', formData.name);
+      form.append('description', formData.description);
+      form.append('category', formData.category);
+      form.append('tags', formData.tags);
+      form.append('licensable', formData.licensable.toString());
+      form.append('licenseFeeUsd', formData.licenseFeeUsd.toString());
+      form.append('isPublic', formData.isPublic.toString());
+      form.append('image', formData.image);
+      // Include stakeholder configuration
+      form.append('stakeholders', JSON.stringify(validStakeholders));
+      
+      const response = await fetch('/api/ip', {
+        method: 'POST',
+        body: form
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to create IP');
+      }
+      
+      const data = await response.json();
+      
+      // Check if minting transactions are available
+      if (data.minting && data.minting.transactions) {
+        toast.success('IPFS upload complete! Now sign the minting transactions in Pera Wallet.');
+        
+        // Store stakeholders for vault creation after minting
+        const mintingStakeholders = validStakeholders;
+        
+        // Step 2: Sign the transactions with Pera Wallet
+        await handleSignAndMint(data.ipAsset.id, data.minting.transactions, mintingStakeholders);
+      } else {
+        // IP created but not minted (shouldn't happen with current flow)
+        toast.success('IP created successfully!');
+        setIpAssets(prev => [data.ipAsset, ...prev]);
+        resetCreateForm();
+        setShowCreateDialog(false);
+      }
+      
+    } catch (error) {
+      console.error('Create IP error:', error);
+      toast.error(error.message || 'Failed to create IP');
+    } finally {
+      setIsCreating(false);
     }
   };
 
-  const handleTutorialNext = () => {
-    const currentStep = tutorialSteps[tutorialStep - 1];
+  const handleSignAndMint = async (ipAssetId, txnsBase64, mintingStakeholders = null) => {
+    setIsMinting(true);
     
-    // Special handling for steps that require actions
-    if (currentStep?.requiresAction) {
-      if (tutorialStep === 2 && !editDialogOpen) {
-        toast.info('Please click the Edit button', {
-          description: 'Click the highlighted Edit button to continue'
+    // Dismiss any previous toasts
+    toast.dismiss();
+    
+    try {
+      console.log('=== handleSignAndMint Debug ===');
+      console.log('ipAssetId:', ipAssetId);
+      console.log('Number of base64 transactions:', txnsBase64.length);
+      console.log('Stakeholders:', mintingStakeholders);
+      
+      // Decode the transaction bytes
+      const txnBytesArray = txnsBase64.map((base64, index) => {
+        console.log(`Decoding transaction ${index}, base64 length:`, base64.length);
+        const decoded = Buffer.from(base64, 'base64');
+        console.log(`Transaction ${index} decoded buffer length:`, decoded.length);
+        const uint8Array = new Uint8Array(decoded);
+        console.log(`Transaction ${index} Uint8Array:`, {
+          isUint8Array: uint8Array instanceof Uint8Array,
+          length: uint8Array.length,
+          firstBytes: Array.from(uint8Array.slice(0, 10))
+        });
+        return uint8Array;
+      });
+      
+      console.log('Preparing to sign', txnBytesArray.length, 'transactions');
+      
+      // Single toast for wallet approval
+      const signingToast = toast.loading('Waiting for Pera Wallet approval...', {
+        description: 'Minting 1 IP NFT + 100 Revenue Tokens'
+      });
+      
+      const signedTxns = await signTransactionGroup(txnBytesArray);
+      
+      // Dismiss the loading toast
+      toast.dismiss(signingToast);
+      
+      if (!signedTxns || signedTxns.length === 0) {
+        throw new Error('Transaction signing was cancelled');
+      }
+      
+      console.log('Transactions signed, submitting to blockchain...');
+      
+      // Show submitting toast
+      const submittingToast = toast.loading('Submitting to Algorand blockchain...');
+      
+      // Convert signed transactions to base64
+      const signedTxnsBase64 = signedTxns.map(txn => 
+        Buffer.from(txn).toString('base64')
+      );
+      
+      // Submit to blockchain via confirm endpoint (loading toast already showing)
+      const confirmResponse = await fetch('/api/ip/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ipAssetId,
+          signedTransactions: signedTxnsBase64
+        })
+      });
+      
+      // Dismiss the submitting toast
+      toast.dismiss(submittingToast);
+      
+      const result = await confirmResponse.json();
+      
+      // Handle different response statuses
+      if (confirmResponse.status === 202) {
+        // Transaction pending
+        toast.warning('Transaction Pending', {
+          description: result.error || 'Your transaction is still processing. Please wait and refresh the page.',
+          duration: 10000
+        });
+        fetchIPAssets();
+        return;
+      }
+      
+      if (!confirmResponse.ok) {
+        throw new Error(result.error || 'Failed to confirm minting');
+      }
+      
+      // Create vault with stakeholder configuration if provided
+      if (mintingStakeholders && mintingStakeholders.length > 0 && result.revenueTokenAssetId) {
+        try {
+          const vaultToast = toast.loading('Creating revenue vault...');
+          
+          const vaultResponse = await fetch('/api/vault', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ipAssetId,
+              totalSupply: 100,
+              assetId: result.revenueTokenAssetId,
+              stakeholders: mintingStakeholders
+            })
+          });
+          
+          toast.dismiss(vaultToast);
+          
+          if (vaultResponse.ok) {
+            const vaultData = await vaultResponse.json();
+            
+            // Auto-finalize the vault
+            const finalizeResponse = await fetch('/api/vault/finalize', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ vaultId: vaultData.vault.id })
+            });
+            
+            if (finalizeResponse.ok) {
+              toast.success('Revenue vault configured & finalized!', { duration: 8000 });
+            }
+          }
+        } catch (vaultError) {
+          console.error('Vault creation error:', vaultError);
+          // Don't fail the whole minting process for vault error
+          toast.warning('Vault creation pending', {
+            description: 'You can configure the vault later from the IP details page.'
+          });
+        }
+      }
+      
+      toast.success('IP Minted Successfully! 🎉', {
+        description: result.nftAssetId 
+          ? `NFT ID: ${result.nftAssetId}${result.revenueTokenAssetId ? `, Revenue Tokens: ${result.revenueTokenAssetId}` : ''}`
+          : result.message || 'Check Pera Wallet for your new assets',
+        duration: 10000
+      });
+      
+      // Reset form and refresh
+      resetCreateForm();
+      setShowCreateDialog(false);
+      
+      // Update the IP list with the minted asset
+      setIpAssets(prev => prev.map(ip => 
+        ip.id === ipAssetId ? result.ipAsset : ip
+      ));
+      
+      // If not in list, add it
+      if (!ipAssets.find(ip => ip.id === ipAssetId)) {
+        setIpAssets(prev => [result.ipAsset, ...prev]);
+      }
+      
+    } catch (error) {
+      console.error('Minting error:', error);
+      
+      // Dismiss any loading toasts
+      toast.dismiss();
+      
+      const errorMessage = error.message || 'Failed to mint NFT';
+      
+      // User-friendly error messages
+      if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
+        toast.error('Transaction Cancelled', {
+          description: 'You cancelled the transaction in Pera Wallet.'
+        });
+      } else if (errorMessage.includes('Minimum balance requirement') || errorMessage.includes('below min')) {
+        toast.error('Minimum Balance Requirement', {
+          description: errorMessage,
+          duration: 15000
+        });
+      } else if (errorMessage.includes('Insufficient') || errorMessage.includes('overspend')) {
+        toast.error('Insufficient Funds', {
+          description: 'Please add more ALGO to your wallet to cover transaction fees.',
+          duration: 10000
+        });
+      } else if (errorMessage.includes('pending') || errorMessage.includes('processing')) {
+        toast.warning('Transaction Processing', {
+          description: 'Your transaction may still be processing. Please wait and check Pera Wallet.',
+          duration: 10000
+        });
+      } else if (errorMessage.includes('session') || errorMessage.includes('expired') || errorMessage.includes('reconnect')) {
+        toast.error('Wallet Session Issue', {
+          description: 'Please disconnect and reconnect your Pera Wallet, then try again.',
+          duration: 10000
+        });
+      } else {
+        toast.error('Minting Failed', {
+          description: errorMessage,
+          duration: 10000
+        });
+      }
+      
+      // Refresh to show current state
+      fetchIPAssets();
+    } finally {
+      setIsMinting(false);
+    }
+  };
+
+  // Handle minting an existing unminted IP
+  const handleMintExistingIP = async (ip) => {
+    if (!isConnected) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+    
+    if (ip.status === 'minted' || ip.nftAssetId) {
+      toast.info('This IP is already minted');
+      return;
+    }
+    
+    setIsMinting(true);
+    
+    // Dismiss any previous toasts
+    toast.dismiss();
+    
+    try {
+      const preparingToast = toast.loading('Preparing minting transactions...');
+      
+      // Call the mint endpoint to get transactions for this IP
+      const response = await fetch(`/api/ip/${ip.id}/mint`, {
+        method: 'POST'
+      });
+      
+      // Dismiss preparing toast
+      toast.dismiss(preparingToast);
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to prepare minting transactions');
+      }
+      
+      const data = await response.json();
+      
+      if (data.minting && data.minting.transactions) {
+        // handleSignAndMint will show its own toasts
+        await handleSignAndMint(ip.id, data.minting.transactions);
+      } else {
+        throw new Error('No minting transactions received');
+      }
+      
+    } catch (error) {
+      console.error('Mint existing IP error:', error);
+      toast.error('Minting Failed', {
+        description: error.message || 'Failed to mint IP'
+      });
+    } finally {
+      setIsMinting(false);
+    }
+  };
+
+  // Check platform transfer status
+  const checkPlatformTransferStatus = async (ip) => {
+    if (!ip.revenueTokenAssetId) return;
+    
+    try {
+      const response = await fetch(`/api/ip/transfer-platform?ipAssetId=${ip.id}`);
+      const data = await response.json();
+      setPlatformTransferStatus(data);
+      return data;
+    } catch (error) {
+      console.error('Error checking platform transfer status:', error);
+      return null;
+    }
+  };
+
+  // Handle platform token transfer
+  const handlePlatformTransfer = async (ip) => {
+    if (!isConnected) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+    
+    setIsTransferring(true);
+    toast.dismiss();
+    
+    try {
+      // First check if ready
+      const statusResponse = await fetch(`/api/ip/transfer-platform?ipAssetId=${ip.id}`);
+      const status = await statusResponse.json();
+      
+      if (status.status === 'completed') {
+        toast.success('Platform transfer already completed!');
+        setPlatformTransferStatus(status);
+        fetchIPAssets();
+        return;
+      }
+      
+      if (status.status === 'pending_opt_in') {
+        toast.warning('Platform Wallet Not Ready', {
+          description: 'The platform wallet has not opted-in to this asset yet. Please try again later.',
+          duration: 10000
+        });
+        setPlatformTransferStatus(status);
+        return;
+      }
+      
+      if (status.status !== 'ready' || !status.transaction) {
+        toast.error('Unable to prepare transfer', {
+          description: status.error || 'Please try again later'
         });
         return;
       }
       
-      if (tutorialStep === 9 && editDialogOpen) {
-        toast.info('Please save your changes', {
-          description: 'Click "Save Changes" to continue the tutorial'
+      // Sign the transfer transaction
+      const signingToast = toast.loading('Please sign the transfer in Pera Wallet...', {
+        description: `Transferring ${status.transferAmount} tokens to platform`
+      });
+      
+      // Decode and sign the transaction
+      const txnBytes = new Uint8Array(Buffer.from(status.transaction, 'base64'));
+      const signedTxns = await signTransactionGroup([txnBytes]);
+      
+      toast.dismiss(signingToast);
+      
+      if (!signedTxns || signedTxns.length === 0) {
+        throw new Error('Transaction signing was cancelled');
+      }
+      
+      // Submit the signed transaction
+      const submittingToast = toast.loading('Submitting transfer to blockchain...');
+      
+      const signedTxnBase64 = Buffer.from(signedTxns[0]).toString('base64');
+      
+      const confirmResponse = await fetch('/api/ip/transfer-platform', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ipAssetId: ip.id,
+          signedTransaction: signedTxnBase64
+        })
+      });
+      
+      toast.dismiss(submittingToast);
+      
+      const result = await confirmResponse.json();
+      
+      if (!confirmResponse.ok) {
+        throw new Error(result.error || 'Transfer failed');
+      }
+      
+      toast.success('Platform Transfer Complete! 🎉', {
+        description: `20 revenue tokens sent to MetaWork platform`,
+        duration: 10000
+      });
+      
+      // Refresh data
+      setPlatformTransferStatus({ status: 'completed', txId: result.txId });
+      fetchIPAssets();
+      
+    } catch (error) {
+      console.error('Platform transfer error:', error);
+      toast.dismiss();
+      
+      const errorMessage = error.message || 'Failed to transfer tokens';
+      
+      if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
+        toast.error('Transfer Cancelled', {
+          description: 'You cancelled the transaction in Pera Wallet.'
         });
-        return;
+      } else if (errorMessage.includes('not opted')) {
+        toast.warning('Platform Not Ready', {
+          description: 'Platform wallet has not opted-in yet. Please try again later.',
+          duration: 10000
+        });
+      } else {
+        toast.error('Transfer Failed', {
+          description: errorMessage,
+          duration: 10000
+        });
+      }
+    } finally {
+      setIsTransferring(false);
+    }
+  };
+
+  const resetCreateForm = () => {
+    setFormData({
+      name: '',
+      description: '',
+      category: '',
+      tags: '',
+      licensable: true,
+      licenseFeeUsd: 2.50,
+      isPublic: true,
+      image: null
+    });
+    setImagePreview(null);
+    setMintStep(1);
+    // Reset stakeholders with creator getting 80% by default
+    setStakeholders([
+      { address: accountAddress || '', allocationType: 2, allocationValue: 80 }
+    ]);
+  };
+
+  // Stakeholder management
+  const addStakeholder = () => {
+    setStakeholders([
+      ...stakeholders,
+      { address: '', allocationType: 2, allocationValue: 0 }
+    ]);
+  };
+
+  const removeStakeholder = (index) => {
+    if (stakeholders.length > 1) {
+      setStakeholders(stakeholders.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateStakeholder = (index, field, value) => {
+    const updated = [...stakeholders];
+    updated[index] = { ...updated[index], [field]: value };
+    setStakeholders(updated);
+  };
+
+  // Calculate stakeholder validation
+  const calculateStakeholderValidation = () => {
+    const totalSupply = 100;
+    const platformAllocation = 20; // Fixed 20%
+    const maxOther = 80;
+    
+    let totalOther = 0;
+    const errors = [];
+    const addresses = new Set();
+    
+    for (const stk of stakeholders) {
+      if (stk.address && addresses.has(stk.address.toLowerCase())) {
+        errors.push('Duplicate address');
+      }
+      if (stk.address) addresses.add(stk.address.toLowerCase());
+      
+      if (stk.allocationType === 1) { // Fixed
+        totalOther += Number(stk.allocationValue) || 0;
+      } else { // Percentage
+        totalOther += Number(stk.allocationValue) || 0;
       }
     }
     
-    setTutorialStep(tutorialStep + 1);
+    if (totalOther > maxOther) {
+      errors.push(`Allocations exceed 80% (${totalOther}%)`);
+    }
+    
+    return {
+      valid: errors.length === 0 && totalOther > 0,
+      errors,
+      totalOther,
+      unallocated: maxOther - totalOther
+    };
   };
 
-  const handleTutorialSkip = () => {
-    setTutorialStep(0);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('active_tutorial');
+  const stakeholderValidation = calculateStakeholderValidation();
+
+  // Check if user can edit this IP (must own the NFT)
+  const canEditIP = (ip) => {
+    // If unminted, only the original creator can edit
+    if (ip.status === 'unminted') {
+      return ip.ownerWallet === accountAddress;
+    }
+    // If minted, must have NFT in wallet (would need blockchain check)
+    // For now, check if connected wallet matches owner
+    return ip.ownerWallet === accountAddress && isConnected;
+  };
+
+  const handleSaveEdit = async () => {
+    if (!selectedIP || !editData) return;
+    
+    if (!canEditIP(selectedIP)) {
+      toast.error('You must own the NFT to edit this IP');
+      return;
+    }
+    
+    setIsSaving(true);
+    
+    try {
+      const response = await fetch(`/api/ip/${selectedIP.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editData.name,
+          description: editData.description,
+          category: editData.category,
+          tags: editData.tags.split(',').map(t => t.trim()).filter(t => t),
+          licensable: editData.licensable,
+          licenseFeeUsd: editData.licenseFeeUsd,
+          isPublic: editData.isPublic
+        })
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to update IP');
+      }
+      
+      const result = await response.json();
+      
+      toast.success('IP updated successfully!');
+      
+      // Update selected IP and list immediately
+      setSelectedIP(result.ipAsset);
+      setIpAssets(prev => prev.map(ip => ip.id === result.ipAsset.id ? result.ipAsset : ip));
+      
+      // Complete tutorial if active
+      if (tutorialStep === 5) {
+        handleTutorialComplete();
+      }
+      
+    } catch (error) {
+      console.error('Update IP error:', error);
+      toast.error(error.message || 'Failed to update IP');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteIP = async () => {
+    if (!selectedIP) return;
+    
+    if (!canEditIP(selectedIP)) {
+      toast.error('You must own the NFT to delete this IP');
+      return;
+    }
+    
+    try {
+      const response = await fetch(`/api/ip/${selectedIP.id}`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to delete IP');
+      }
+      
+      toast.success('IP deleted successfully');
+      
+      // Update list immediately
+      setIpAssets(prev => prev.filter(ip => ip.id !== selectedIP.id));
+      setSelectedIP(null);
+      setShowDeleteDialog(false);
+      
+    } catch (error) {
+      console.error('Delete IP error:', error);
+      toast.error(error.message || 'Failed to delete IP');
     }
   };
 
@@ -106,281 +855,1315 @@ export default function MyIP() {
     }
   };
 
-  const tutorialSteps = [
-    {
-      id: 1,
-      title: 'Welcome to IP Editing! 🎨',
-      description: 'Learn how to manage your IP assets! We\'ll walk through every field you can edit: name, description, category, tags, visibility, and licensing fees. Let\'s get started!',
-      targetSelector: null,
-      position: 'center'
-    },
-    {
-      id: 2,
-      title: 'Step 1: Select an IP to Edit',
-      description: 'Click the "Edit" button on the Dragon Logo card below to open the editing dialog.',
-      targetSelector: '#ip-card-0',
-      position: 'bottom',
-      requiresAction: true
-    },
-    {
-      id: 3,
-      title: 'Edit IP Name',
-      description: 'This is the display name for your IP. Make it clear and descriptive! Try changing it now - maybe add "2024" or "Premium" to the end.',
-      targetSelector: '#ip-name-field',
-      position: 'right'
-    },
-    {
-      id: 4,
-      title: 'Edit Description',
-      description: 'Describe what your IP is and how it can be used. This helps others understand your artwork. Feel free to add more details to the description!',
-      targetSelector: '#ip-description-field',
-      position: 'right'
-    },
-    {
-      id: 5,
-      title: 'Set Category',
-      description: 'Choose the category that best fits your IP. This helps with organization and discoverability. Click the dropdown to see all options!',
-      targetSelector: '#ip-category-field',
-      position: 'right'
-    },
-    {
-      id: 6,
-      title: 'Add Tags',
-      description: 'Tags help others find your IP when searching. Add keywords separated by commas. Try adding tags like "professional", "modern", or "bold"!',
-      targetSelector: '#ip-tags-field',
-      position: 'right'
-    },
-    {
-      id: 7,
-      title: 'Public vs Private Toggle 🔒',
-      description: 'PUBLIC IP: Available in global library, earns royalties. PRIVATE IP: Only you can use, NO COST in your products. Toggle this switch to see the difference!',
-      targetSelector: '#ip-visibility-toggle',
-      position: 'left'
-    },
-    {
-      id: 8,
-      title: 'Set Licensing Fee 💰',
-      description: 'This is CRITICAL for earnings! Set how much you earn each time someone uses your IP in a product. Recommended: $1.50-$5.00. Try changing the value to see the impact analysis!',
-      targetSelector: '#ip-licensing-fee',
-      position: 'left'
-    },
-    {
-      id: 9,
-      title: 'Save Your Changes',
-      description: 'Great work! Now click "Save Changes" to apply all your edits. Your changes take effect immediately!',
-      targetSelector: '#ip-save-button',
-      position: 'top',
-      requiresAction: true
-    },
-    {
-      id: 10,
-      title: 'Tutorial Complete! 🎉',
-      description: 'You\'ve learned how to edit your IP! Key tips:\n\n• Update names and descriptions for clarity\n• Use tags for better discoverability\n• Adjust licensing fees based on demand\n• Toggle Public/Private as needed\n\nYou can edit any IP anytime from this page!',
-      targetSelector: null,
-      position: 'center'
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text);
+    toast.success('Copied to clipboard');
+  };
+
+  const getStatusBadge = (ip) => {
+    if (ip.status === 'minted' || ip.nftAssetId) {
+      return (
+        <Badge className="bg-green-500">
+          <CheckCircle className="w-3 h-3 mr-1" /> Minted
+        </Badge>
+      );
     }
-  ];
+    return (
+      <Badge variant="outline" className="text-yellow-500 border-yellow-500">
+        <Clock className="w-3 h-3 mr-1" /> Unminted
+      </Badge>
+    );
+  };
 
-  // Get current tutorial step config
-  const currentTutorialStep = tutorialSteps[tutorialStep - 1];
-  const shouldShowTutorial = tutorialStep > 0 && tutorialStep <= tutorialSteps.length;
-
-  return (
-    <div className="flex flex-col h-full">
-      <Header title="My Intellectual Property" />
-      
-      <div className="flex-1 p-4 md:p-8 space-y-6">
-        {/* Header Actions */}
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <Tabs value={filter} onValueChange={setFilter} className="w-full sm:w-auto">
-              <TabsList className="bg-card border border-border w-full sm:w-auto">
-                <TabsTrigger value="all" className="flex-1 sm:flex-initial">All</TabsTrigger>
-                <TabsTrigger value="approved" className="flex-1 sm:flex-initial">Approved</TabsTrigger>
-                <TabsTrigger value="pending" className="flex-1 sm:flex-initial">Pending</TabsTrigger>
-                <TabsTrigger value="rejected" className="flex-1 sm:flex-initial">Rejected</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            
-            <div className="flex gap-2">
-              <div className="flex gap-2 flex-1 sm:flex-initial">
-                <Button
-                  variant={viewMode === 'grid' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('grid')}
-                  className="flex-1 sm:flex-initial"
-                >
-                  <Grid3x3 className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">Grid</span>
-                </Button>
-                <Button
-                  variant={viewMode === 'list' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('list')}
-                  className="flex-1 sm:flex-initial"
-                >
-                  <List className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">List</span>
-                </Button>
-              </div>
-              <Button onClick={() => router.push('/upload-ip')} size="sm" className="bg-primary flex-1 sm:flex-initial">
-                <Upload className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Upload New IP</span>
-                <span className="sm:hidden">Upload</span>
+  if (!isAuthenticated) {
+    return (
+      <div className="flex flex-col h-full">
+        <Header title="My IP" />
+        <div className="flex-1 flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardHeader>
+              <CardTitle>Sign In Required</CardTitle>
+              <CardDescription>Please sign in to manage your intellectual property.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={() => router.push('/login')}>
+                Sign In
               </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // Detail View when IP is selected
+  if (selectedIP && editData) {
+    const isMinted = selectedIP.status === 'minted' || selectedIP.nftAssetId;
+    const canEdit = canEditIP(selectedIP);
+    
+    return (
+      <div className="flex flex-col h-full">
+        <Header title="My IP" />
+        
+        <div className="flex-1 p-4 md:p-8 overflow-auto">
+          {/* Back Button */}
+          <Button 
+            variant="ghost" 
+            className="mb-4"
+            onClick={() => setSelectedIP(null)}
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to All IP
+          </Button>
+          
+          {/* Wallet Required Warning */}
+          {!canEdit && (
+            <Card className="border-yellow-500/50 bg-yellow-500/10 mb-6">
+              <CardContent className="flex items-center gap-4 p-4">
+                <AlertTriangle className="w-8 h-8 text-yellow-500" />
+                <div className="flex-1">
+                  <p className="font-medium">Cannot Edit</p>
+                  <p className="text-sm text-muted-foreground">
+                    {!isConnected 
+                      ? 'Connect your wallet to edit IP properties.'
+                      : 'You must own the NFT in your wallet to edit this IP.'}
+                  </p>
+                </div>
+                {!isConnected && <Button onClick={connect}>Connect Wallet</Button>}
+              </CardContent>
+            </Card>
+          )}
+          
+          <div className="grid gap-6 lg:grid-cols-3">
+            {/* Left Column - Image & Stats */}
+            <div className="space-y-6">
+              {/* IP Image Card */}
+              <Card>
+                <CardContent className="p-4">
+                  <div className="aspect-square bg-muted rounded-lg overflow-hidden mb-4">
+                    <img
+                      src={selectedIP.imageUrl}
+                      alt={selectedIP.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      {getStatusBadge(selectedIP)}
+                      {editData.isPublic ? (
+                        <Badge variant="outline" className="text-blue-500 border-blue-500">
+                          <Globe className="w-3 h-3 mr-1" /> Public
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-gray-500 border-gray-500">
+                          <Lock className="w-3 h-3 mr-1" /> Private
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Blockchain Info */}
+                  {isMinted && (
+                    <div className="mt-3 p-3 bg-muted rounded-lg space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">NFT Asset ID:</span>
+                        <div className="flex items-center gap-2">
+                          <code className="text-xs bg-background px-2 py-1 rounded">{selectedIP.nftAssetId}</code>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-6 w-6 p-0"
+                            onClick={() => copyToClipboard(selectedIP.nftAssetId?.toString())}
+                          >
+                            <Copy className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </div>
+                      {selectedIP.revenueTokenAssetId && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Revenue Token ID:</span>
+                          <div className="flex items-center gap-2">
+                            <code className="text-xs bg-background px-2 py-1 rounded">{selectedIP.revenueTokenAssetId}</code>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-6 w-6 p-0"
+                              onClick={() => copyToClipboard(selectedIP.revenueTokenAssetId?.toString())}
+                            >
+                              <Copy className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {selectedIP.nftAssetId && (
+                        <a
+                          href={`https://testnet.explorer.perawallet.app/asset/${selectedIP.nftAssetId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline text-sm flex items-center gap-1 mt-2"
+                        >
+                          View on Pera Explorer
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      {selectedIP.txId && !selectedIP.nftAssetId && (
+                        <a
+                          href={`https://testnet.explorer.perawallet.app/tx/${selectedIP.txId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline text-sm flex items-center gap-1 mt-2"
+                        >
+                          View Transaction on Pera Explorer
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* Not Minted Warning with Mint Button */}
+                  {!isMinted && (
+                    <div className="mt-3 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-yellow-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">Not Minted</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            This IP is publicly visible but cannot be licensed until minted to the blockchain.
+                          </p>
+                        </div>
+                      </div>
+                      {isConnected && (
+                        <Button 
+                          className="w-full mt-3 bg-primary hover:bg-primary/90"
+                          onClick={() => handleMintExistingIP(selectedIP)}
+                          disabled={isMinting}
+                        >
+                          {isMinting ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Minting...
+                            </>
+                          ) : (
+                            <>
+                              <Zap className="w-4 h-4 mr-2" />
+                              Mint Now
+                            </>
+                          )}
+                        </Button>
+                      )}
+                      {!isConnected && (
+                        <Button 
+                          className="w-full mt-3"
+                          variant="outline"
+                          onClick={connect}
+                        >
+                          <Wallet className="w-4 h-4 mr-2" />
+                          Connect Wallet to Mint
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              {/* Revenue Tokens Card */}
+              {isMinted && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Coins className="w-4 h-4" />
+                      Revenue Tokens
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center p-3 bg-muted rounded-lg">
+                        <div className="text-2xl font-bold text-primary">
+                          {selectedIP.revenueTokens?.creatorAllocation || 80}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Your Tokens</div>
+                      </div>
+                      <div className="text-center p-3 bg-muted rounded-lg">
+                        <div className="text-2xl font-bold text-blue-500">
+                          {selectedIP.revenueTokens?.platformAllocation || 20}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Platform</div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center">
+                      100 total revenue tokens • Holders earn proportional revenue share
+                    </p>
+                    
+                    {/* Platform Transfer Status */}
+                    {selectedIP.revenueTokens?.platformTransferComplete ? (
+                      <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+                        <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+                          <CheckCircle className="w-4 h-4" />
+                          <span>Platform transfer completed</span>
+                        </div>
+                        {selectedIP.revenueTokens?.platformTransferTxId && (
+                          <a
+                            href={`https://testnet.explorer.perawallet.app/tx/${selectedIP.revenueTokens.platformTransferTxId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                          >
+                            View transaction
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    ) : selectedIP.revenueTokenAssetId ? (
+                      <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg space-y-3">
+                        <div className="flex items-start gap-2">
+                          <AlertTriangle className="w-4 h-4 text-yellow-500 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">
+                              Platform Transfer Pending
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {platformTransferStatus?.status === 'pending_opt_in' 
+                                ? 'Platform wallet is awaiting opt-in. Try again later.'
+                                : platformTransferStatus?.status === 'ready'
+                                ? 'Ready to transfer 20 tokens to MetaWork platform.'
+                                : 'Transfer 20 tokens (20%) to MetaWork platform.'}
+                            </p>
+                          </div>
+                        </div>
+                        {isConnected && (
+                          <Button 
+                            className="w-full"
+                            size="sm"
+                            onClick={() => handlePlatformTransfer(selectedIP)}
+                            disabled={isTransferring || platformTransferStatus?.status === 'pending_opt_in'}
+                          >
+                            {isTransferring ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Transferring...
+                              </>
+                            ) : platformTransferStatus?.status === 'pending_opt_in' ? (
+                              <>
+                                <Clock className="w-4 h-4 mr-2" />
+                                Awaiting Platform
+                              </>
+                            ) : (
+                              <>
+                                <Coins className="w-4 h-4 mr-2" />
+                                Transfer 20 Tokens to Platform
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                    
+                    {/* Link to Vault Configuration */}
+                    {selectedIP.revenueTokenAssetId && (
+                      <Link href={`/vault/${selectedIP.id}`}>
+                        <Button variant="outline" className="w-full mt-3">
+                          <Shield className="w-4 h-4 mr-2" />
+                          Configure Revenue Vault
+                        </Button>
+                      </Link>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+              
+              {/* Stats Card */}
+              <Card className="relative">
+                {tutorialStep === 4 && (
+                  <TutorialTooltip
+                    step={4}
+                    totalSteps={5}
+                    title={editTutorialSteps[3].title}
+                    description={editTutorialSteps[3].description}
+                    position="right"
+                    onNext={() => setTutorialStep(5)}
+                    onPrev={() => setTutorialStep(3)}
+                    onSkip={() => setTutorialStep(0)}
+                    onComplete={handleTutorialComplete}
+                  />
+                )}
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4" />
+                    Performance
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="text-center p-3 bg-muted rounded-lg">
+                      <div className="text-2xl font-bold text-primary">{selectedIP.usageCount || 0}</div>
+                      <div className="text-xs text-muted-foreground">Total Uses</div>
+                    </div>
+                    <div className="text-center p-3 bg-muted rounded-lg">
+                      <div className="text-2xl font-bold text-green-500">${(selectedIP.totalRevenue || 0).toFixed(2)}</div>
+                      <div className="text-xs text-muted-foreground">Total Revenue</div>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Created</span>
+                      <span>{new Date(selectedIP.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Last Updated</span>
+                      <span>{new Date(selectedIP.updatedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Right Column - Edit Form */}
+            <div className="lg:col-span-2 space-y-6">
+              <Tabs defaultValue="details" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="details">IP Details</TabsTrigger>
+                  <TabsTrigger value="licensing">Licensing</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="details" className="space-y-6 mt-6">
+                  <Card className="relative">
+                    {tutorialStep === 2 && (
+                      <TutorialTooltip
+                        step={2}
+                        totalSteps={5}
+                        title={editTutorialSteps[1].title}
+                        description={editTutorialSteps[1].description}
+                        position="bottom"
+                        onNext={() => setTutorialStep(3)}
+                        onPrev={() => setTutorialStep(1)}
+                        onSkip={() => setTutorialStep(0)}
+                        onComplete={handleTutorialComplete}
+                      />
+                    )}
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Edit3 className="w-4 h-4" />
+                        Edit Details
+                      </CardTitle>
+                      <CardDescription>Update your IP information</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Name */}
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-name">IP Name *</Label>
+                        <Input
+                          id="edit-name"
+                          value={editData.name}
+                          onChange={(e) => setEditData(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="e.g., Dragon Mascot Logo"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      
+                      {/* Description */}
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-description">Description</Label>
+                        <Textarea
+                          id="edit-description"
+                          value={editData.description}
+                          onChange={(e) => setEditData(prev => ({ ...prev, description: e.target.value }))}
+                          placeholder="Describe your intellectual property..."
+                          rows={4}
+                          disabled={!canEdit}
+                        />
+                        <p className="text-xs text-muted-foreground text-right">
+                          {editData.description.length}/500
+                        </p>
+                      </div>
+                      
+                      {/* Category */}
+                      <div className="space-y-2">
+                        <Label>Category</Label>
+                        <Select
+                          value={editData.category}
+                          onValueChange={(value) => setEditData(prev => ({ ...prev, category: value }))}
+                          disabled={!canEdit}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {IP_CATEGORIES.map(cat => (
+                              <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      {/* Tags */}
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-tags">Tags</Label>
+                        <Input
+                          id="edit-tags"
+                          value={editData.tags}
+                          onChange={(e) => setEditData(prev => ({ ...prev, tags: e.target.value }))}
+                          placeholder="gaming, esports, mascot (comma separated)"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+                
+                <TabsContent value="licensing" className="space-y-6 mt-6">
+                  <Card className="relative">
+                    {tutorialStep === 3 && (
+                      <TutorialTooltip
+                        step={3}
+                        totalSteps={5}
+                        title={editTutorialSteps[2].title}
+                        description={editTutorialSteps[2].description}
+                        position="bottom"
+                        onNext={() => setTutorialStep(4)}
+                        onPrev={() => setTutorialStep(2)}
+                        onSkip={() => setTutorialStep(0)}
+                        onComplete={handleTutorialComplete}
+                      />
+                    )}
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <DollarSign className="w-4 h-4" />
+                        Licensing Settings
+                      </CardTitle>
+                      <CardDescription>Control how others can use your IP</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      {/* Minting Required Notice */}
+                      {!isMinted && (
+                        <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+                          <div className="flex items-start gap-3">
+                            <Zap className="w-5 h-5 text-yellow-500 mt-0.5" />
+                            <div>
+                              <p className="font-medium text-yellow-700 dark:text-yellow-400">Minting Required</p>
+                              <p className="text-sm text-muted-foreground mt-1">
+                                To enable licensing and earn revenue, you must mint this IP to the blockchain. 
+                                This creates your Ownership NFT and Revenue Tokens.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Public/Private Toggle */}
+                      <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                        <div className="flex items-center gap-3">
+                          {editData.isPublic ? (
+                            <Globe className="w-5 h-5 text-blue-500" />
+                          ) : (
+                            <Lock className="w-5 h-5 text-gray-500" />
+                          )}
+                          <div>
+                            <Label className="text-base font-semibold">
+                              {editData.isPublic ? 'Public IP' : 'Private IP'}
+                            </Label>
+                            <p className="text-sm text-muted-foreground">
+                              {editData.isPublic 
+                                ? 'Visible in global library'
+                                : 'Only you can see this IP'
+                              }
+                            </p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={editData.isPublic}
+                          onCheckedChange={(checked) => setEditData(prev => ({ ...prev, isPublic: checked }))}
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      
+                      {/* Licensing Toggle */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <Label className="text-base font-semibold">Allow Licensing</Label>
+                          <p className="text-sm text-muted-foreground">
+                            {isMinted 
+                              ? 'Let others use this IP in their products for a fee'
+                              : 'Mint first to enable licensing'}
+                          </p>
+                        </div>
+                        <Switch
+                          checked={editData.licensable}
+                          onCheckedChange={(checked) => setEditData(prev => ({ ...prev, licensable: checked }))}
+                          disabled={!canEdit || !isMinted}
+                        />
+                      </div>
+                      
+                      {/* Licensing Fee */}
+                      {editData.licensable && isMinted && (
+                        <div className="space-y-2 p-4 border rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <Label>License Fee (Per Use)</Label>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Earn this amount each time someone uses your IP</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </div>
+                          <div className="relative">
+                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input
+                              type="number"
+                              min="0.50"
+                              step="0.25"
+                              value={editData.licenseFeeUsd}
+                              onChange={(e) => setEditData(prev => ({ ...prev, licenseFeeUsd: parseFloat(e.target.value) || 0.50 }))}
+                              className="pl-9"
+                              disabled={!canEdit}
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground">Recommended: $1.50 - $5.00</p>
+                        </div>
+                      )}
+                      
+                      {/* Revenue Info */}
+                      {editData.licensable && isMinted && (
+                        <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
+                          <div className="flex items-start gap-3">
+                            <TrendingUp className="w-5 h-5 text-green-500 mt-0.5" />
+                            <div>
+                              <p className="font-medium text-green-700 dark:text-green-400">Earning Potential</p>
+                              <p className="text-sm text-muted-foreground">
+                                You&apos;ll earn ${editData.licenseFeeUsd?.toFixed(2) || '0.00'} × 80% = ${((editData.licenseFeeUsd || 0) * 0.8).toFixed(2)} per use.
+                                Revenue is distributed to your 80 revenue tokens.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+              
+              {/* Action Buttons */}
+              <div className="relative flex items-center justify-between">
+                {tutorialStep === 5 && (
+                  <TutorialTooltip
+                    step={5}
+                    totalSteps={5}
+                    title={editTutorialSteps[4].title}
+                    description={editTutorialSteps[4].description}
+                    position="top"
+                    onNext={handleTutorialComplete}
+                    onPrev={() => setTutorialStep(4)}
+                    onSkip={() => setTutorialStep(0)}
+                    onComplete={handleTutorialComplete}
+                  />
+                )}
+                <Button 
+                  variant="destructive" 
+                  onClick={() => setShowDeleteDialog(true)}
+                  disabled={!canEdit}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete IP
+                </Button>
+                
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={() => setSelectedIP(null)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSaveEdit} disabled={isSaving || !canEdit}>
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        Save Changes
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
+        
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete IP Asset?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. The IP will be removed from your library.
+                Note: You cannot delete IP that is currently used in products.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteIP} className="bg-destructive text-destructive-foreground">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+  }
 
-        {/* IP Display */}
-        {viewMode === 'grid' ? (
-          // Grid View
-          <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredAssets.map((asset, index) => (
-              <Card
-                key={asset.id}
-                id={`ip-card-${index}`}
-                className="group border-border bg-card hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
-              >
-                <div className="aspect-square relative overflow-hidden bg-muted">
-                  <img
-                    src={asset.imageUrl}
-                    alt={asset.name}
-                    className="object-cover w-full h-full group-hover:scale-110 transition-transform duration-300"
-                  />
-                  <div className="absolute top-2 right-2">
-                    <Badge className={getStatusBadge(asset.status).className}>
-                      {getStatusBadge(asset.status).label}
-                    </Badge>
+  // Main Grid View
+  return (
+    <div className="flex flex-col h-full">
+      <Header title="My IP" />
+      
+      <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
+        {/* Header Actions */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Intellectual Property</h1>
+            <p className="text-muted-foreground">
+              Mint and manage your IP as NFTs on Algorand
+            </p>
+          </div>
+          
+          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+            <DialogTrigger asChild>
+              <Button disabled={!isConnected}>
+                <Plus className="w-4 h-4 mr-2" />
+                Mint IP NFT
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  {mintStep === 1 ? 'Step 1: IP Details' : 'Step 2: Configure Stakeholders'}
+                </DialogTitle>
+                <DialogDescription>
+                  {mintStep === 1 
+                    ? 'Upload your artwork and set IP details.'
+                    : 'Define how revenue tokens will be distributed. SECURE MetaWork gets 20% automatically.'}
+                </DialogDescription>
+              </DialogHeader>
+              
+              <form onSubmit={handleCreateIP} className="space-y-6">
+                {/* Step Indicator */}
+                <div className="flex items-center gap-2">
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full ${mintStep === 1 ? 'bg-primary text-primary-foreground' : 'bg-green-500 text-white'}`}>
+                    {mintStep > 1 ? <CheckCircle className="w-4 h-4" /> : '1'}
+                  </div>
+                  <div className={`flex-1 h-1 ${mintStep > 1 ? 'bg-green-500' : 'bg-muted'}`} />
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full ${mintStep === 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                    2
                   </div>
                 </div>
-                <CardContent className="p-3 sm:p-4 space-y-2">
-                  <h3 className="font-semibold text-foreground text-base sm:text-lg line-clamp-1">{asset.name}</h3>
-                  <p className="text-xs text-muted-foreground">{asset.category}</p>
-                  <div className="flex items-center justify-between pt-2 text-xs sm:text-sm">
-                    <span className="text-muted-foreground">Used in {asset.usageCount} products</span>
-                  </div>
-                  <div className="font-semibold text-green-500 text-base sm:text-lg">
-                    ${asset.earnings.toFixed(2)}
-                  </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => handleEdit(asset)}>
-                      <Edit className="h-3 w-3 sm:mr-1" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                    <Button size="sm" variant="outline">
-                      <TrendingUp className="h-3 w-3" />
-                    </Button>
-                    <Button size="sm" variant="outline">
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : (
-          // List View
-          <div className="space-y-3">
-            {filteredAssets.map((asset) => (
-              <Card key={asset.id} className="border-border bg-card hover:shadow-lg transition-shadow">
-                <CardContent className="p-3 sm:p-4">
-                  <div className="flex gap-3 sm:gap-4">
-                    {/* Image */}
-                    <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
-                      <img
-                        src={asset.imageUrl}
-                        alt={asset.name}
-                        className="object-cover w-full h-full"
-                      />
+                
+                {/* Step 1: IP Details */}
+                {mintStep === 1 && (
+                  <>
+                    {/* Minting Info */}
+                    <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <Coins className="w-5 h-5 text-primary mt-0.5" />
+                        <div>
+                          <p className="font-medium">What You&apos;ll Receive</p>
+                          <ul className="text-sm text-muted-foreground mt-1 space-y-1">
+                            <li>• 1 IP Ownership NFT (proves ownership)</li>
+                            <li>• 100 Revenue Tokens (distributed per your config)</li>
+                            <li>• 20 tokens (20%) always go to SECURE MetaWork</li>
+                          </ul>
+                        </div>
+                      </div>
                     </div>
                     
-                    {/* Details */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
-                        <div className="min-w-0">
-                          <h3 className="font-semibold text-foreground text-base sm:text-lg mb-1 truncate">{asset.name}</h3>
-                          <p className="text-xs text-muted-foreground">{asset.category}</p>
+                    {/* Public/Private Toggle */}
+                    <div className="space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Label className="text-base font-semibold">
+                            {formData.isPublic ? 'Public IP' : 'Private IP'}
+                          </Label>
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs">
+                                <p><strong>Public:</strong> Visible in global library for licensing.</p>
+                                <p className="mt-1"><strong>Private:</strong> Only you can see and use it.</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
                         </div>
-                        <Badge className={cn(
-                          'self-start',
-                          getStatusBadge(asset.status).className
-                        )}>
-                          {getStatusBadge(asset.status).label}
-                        </Badge>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-3 text-sm mb-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Usage</p>
-                          <p className="font-semibold text-foreground">{asset.usageCount} products</p>
+                        <div className="flex items-center gap-2">
+                          {formData.isPublic ? (
+                            <Globe className="h-4 w-4 text-blue-500" />
+                          ) : (
+                            <Lock className="h-4 w-4 text-gray-500" />
+                          )}
+                          <Switch
+                            checked={formData.isPublic}
+                            onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isPublic: checked }))}
+                          />
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Earnings</p>
-                          <p className="font-semibold text-green-500">${asset.earnings.toFixed(2)}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => handleEdit(asset)}>
-                          <Edit className="h-3 w-3 mr-1" />
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="outline">
-                          <TrendingUp className="h-3 w-3 mr-1" />
-                          Stats
-                        </Button>
-                        <Button size="sm" variant="outline">
-                          <Trash2 className="h-3 w-3 mr-1" />
-                          Delete
-                        </Button>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                    
+                    {/* Image Upload */}
+                    <div className="space-y-2">
+                      <Label>Artwork Image *</Label>
+                      <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                        {imagePreview ? (
+                          <div className="space-y-4">
+                            <img 
+                              src={imagePreview} 
+                              alt="Preview" 
+                              className="max-h-48 mx-auto rounded-lg"
+                            />
+                            <Button 
+                              type="button" 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => {
+                                setImagePreview(null);
+                                setFormData(prev => ({ ...prev, image: null }));
+                              }}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ) : (
+                          <label className="cursor-pointer">
+                            <Upload className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
+                            <p className="text-sm text-muted-foreground">
+                              Click to upload or drag & drop
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              PNG, JPG, GIF up to 10MB
+                            </p>
+                            <input
+                              type="file"
+                              className="hidden"
+                              accept="image/*"
+                              onChange={handleImageChange}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Basic Info */}
+                    <div className="grid gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="name">Name *</Label>
+                        <Input
+                          id="name"
+                          placeholder="My Awesome Artwork"
+                          value={formData.name}
+                          onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                        />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="description">Description *</Label>
+                        <Textarea
+                          id="description"
+                          placeholder="Describe your IP..."
+                          rows={3}
+                          value={formData.description}
+                          onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                        />
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="category">Category *</Label>
+                          <Select
+                            value={formData.category}
+                            onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {IP_CATEGORIES.map(cat => (
+                                <SelectItem key={cat.value} value={cat.value}>
+                                  {cat.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="tags">Tags</Label>
+                          <Input
+                            id="tags"
+                            placeholder="art, digital, character"
+                            value={formData.tags}
+                            onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Licensing Settings */}
+                    {formData.isPublic && (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <Label className="text-base">Allow Licensing</Label>
+                            <p className="text-xs text-muted-foreground">
+                              Let others use your IP for a fee
+                            </p>
+                          </div>
+                          <Switch
+                            checked={formData.licensable}
+                            onCheckedChange={(checked) => setFormData(prev => ({ ...prev, licensable: checked }))}
+                          />
+                        </div>
+                        
+                        {formData.licensable && (
+                          <div className="space-y-2">
+                            <Label htmlFor="licenseFee">License Fee (USD)</Label>
+                            <div className="relative">
+                              <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                              <Input
+                                id="licenseFee"
+                                type="number"
+                                min="0.50"
+                                step="0.25"
+                                placeholder="2.50"
+                                className="pl-9"
+                                value={formData.licenseFeeUsd}
+                                onChange={(e) => setFormData(prev => ({ ...prev, licenseFeeUsd: parseFloat(e.target.value) || 0.50 }))}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+                
+                {/* Step 2: Stakeholder Configuration */}
+                {mintStep === 2 && (
+                  <>
+                    {/* Platform Allocation - Read Only */}
+                    <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Shield className="w-5 h-5 text-primary" />
+                          <div>
+                            <p className="font-medium">SECURE MetaWork Platform</p>
+                            <p className="text-xs text-muted-foreground font-mono">
+                              WNXGR6...JYJGTI
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant="secondary" className="bg-primary/20 text-primary">
+                            <Lock className="w-3 h-3 mr-1" />
+                            Fixed 20%
+                          </Badge>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            20 tokens
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                        <Info className="w-3 h-3" />
+                        This allocation is hard-coded and cannot be modified.
+                      </p>
+                    </div>
+                    
+                    {/* Stakeholder List */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-base">Revenue Stakeholders</Label>
+                        <p className="text-sm text-muted-foreground">
+                          Max: 80 tokens (80%)
+                        </p>
+                      </div>
+                      
+                      {stakeholders.map((stk, index) => (
+                        <div key={index} className="p-4 border rounded-lg space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">
+                              {index === 0 ? 'Creator (You)' : `Stakeholder ${index + 1}`}
+                            </span>
+                            {index > 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeStakeholder(index)}
+                                className="h-8 w-8 p-0 text-destructive"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <Label>Wallet Address</Label>
+                            <Input
+                              placeholder="ALGO address (58 characters)"
+                              value={stk.address}
+                              onChange={(e) => updateStakeholder(index, 'address', e.target.value)}
+                              className="font-mono text-sm"
+                            />
+                            {index === 0 && !stk.address && accountAddress && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => updateStakeholder(0, 'address', accountAddress)}
+                              >
+                                Use My Wallet
+                              </Button>
+                            )}
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>Type</Label>
+                              <Select
+                                value={String(stk.allocationType)}
+                                onValueChange={(value) => updateStakeholder(index, 'allocationType', Number(value))}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="2">Percentage</SelectItem>
+                                  <SelectItem value="1">Fixed Amount</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label>
+                                {stk.allocationType === 1 ? 'Tokens' : 'Percentage'}
+                              </Label>
+                              <div className="relative">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max={stk.allocationType === 1 ? 80 : 80}
+                                  value={stk.allocationValue}
+                                  onChange={(e) => updateStakeholder(index, 'allocationValue', Number(e.target.value))}
+                                />
+                                {stk.allocationType === 2 && (
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">%</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={addStakeholder}
+                        className="w-full"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Stakeholder
+                      </Button>
+                    </div>
+                    
+                    {/* Summary */}
+                    <div className="p-4 bg-muted rounded-lg">
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <div className="text-lg font-bold text-primary">
+                            {20 + stakeholderValidation.totalOther}
+                          </div>
+                          <div className="text-xs text-muted-foreground">Allocated</div>
+                        </div>
+                        <div>
+                          <div className={`text-lg font-bold ${stakeholderValidation.unallocated > 0 ? 'text-yellow-500' : 'text-green-500'}`}>
+                            {stakeholderValidation.unallocated}
+                          </div>
+                          <div className="text-xs text-muted-foreground">Unallocated</div>
+                        </div>
+                        <div>
+                          <div className="text-lg font-bold">100</div>
+                          <div className="text-xs text-muted-foreground">Total</div>
+                        </div>
+                      </div>
+                      
+                      {/* Progress bar */}
+                      <div className="w-full h-3 bg-background rounded-full mt-4 overflow-hidden">
+                        <div className="h-full flex">
+                          <div className="bg-primary h-full" style={{ width: '20%' }} title="Platform" />
+                          <div className="bg-green-500 h-full" style={{ width: `${stakeholderValidation.totalOther}%` }} title="Stakeholders" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Validation Errors */}
+                    {stakeholderValidation.errors.length > 0 && (
+                      <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg">
+                        <div className="flex items-start gap-2">
+                          <AlertTriangle className="w-4 h-4 text-destructive mt-0.5" />
+                          <div>
+                            <p className="text-sm font-medium text-destructive">Configuration Errors</p>
+                            <ul className="text-xs text-muted-foreground mt-1">
+                              {stakeholderValidation.errors.map((err, i) => (
+                                <li key={i}>• {err}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+                
+                <DialogFooter className="gap-2">
+                  {mintStep === 2 && (
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={() => setMintStep(1)}
+                      disabled={isCreating || isMinting}
+                    >
+                      Back
+                    </Button>
+                  )}
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    onClick={() => {
+                      resetCreateForm();
+                      setShowCreateDialog(false);
+                    }}
+                    disabled={isCreating || isMinting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={
+                      isCreating || 
+                      isMinting || 
+                      (mintStep === 1 && (!formData.name || !formData.description || !formData.image || !formData.category)) ||
+                      (mintStep === 2 && !stakeholderValidation.valid)
+                    }
+                  >
+                    {isCreating ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Uploading to IPFS...
+                      </>
+                    ) : isMinting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Minting...
+                      </>
+                    ) : mintStep === 1 ? (
+                      'Next: Configure Stakeholders'
+                    ) : (
+                      <>
+                        <Zap className="w-4 h-4 mr-2" />
+                        Mint IP NFT
+                      </>
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+        
+        {/* Wallet Warning */}
+        {!isConnected && (
+          <Card className="border-yellow-500/50 bg-yellow-500/10">
+            <CardContent className="flex items-center gap-4 p-4">
+              <Wallet className="w-8 h-8 text-yellow-500" />
+              <div className="flex-1">
+                <p className="font-medium">Connect Your Wallet</p>
+                <p className="text-sm text-muted-foreground">
+                  Connect your Pera Wallet to mint IP NFTs on Algorand.
+                </p>
+              </div>
+              <Button onClick={connect}>Connect Wallet</Button>
+            </CardContent>
+          </Card>
         )}
-
-        {filteredAssets.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-full bg-muted p-6 mb-4">
-              <Upload className="h-12 w-12 text-muted-foreground" />
-            </div>
-            <h3 className="text-xl font-semibold text-foreground mb-2">No IP assets found</h3>
-            <p className="text-muted-foreground mb-6">Upload your first IP to get started</p>
-            <Button onClick={() => router.push('/upload-ip')}>
-              <Upload className="mr-2 h-4 w-4" />
-              Upload New IP
-            </Button>
+        
+        {/* IP Assets Grid */}
+        {isLoading ? (
+          <div className="flex items-center justify-center h-64">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : ipAssets.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <ImageIcon className="w-16 h-16 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No IP Assets Yet</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                Mint your first IP NFT to start building your creative portfolio.
+              </p>
+              <Button onClick={() => setShowCreateDialog(true)} disabled={!isConnected}>
+                <Plus className="w-4 h-4 mr-2" />
+                Mint Your First IP
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {ipAssets.map((ip) => {
+              const isUnminted = ip.status === 'unminted' && !ip.nftAssetId;
+              
+              return (
+                <Card 
+                  key={ip.id} 
+                  className="overflow-hidden hover:shadow-lg transition-all cursor-pointer hover:border-primary/50"
+                  onClick={() => setSelectedIP(ip)}
+                >
+                  <div className="aspect-square bg-muted relative">
+                    <img
+                      src={ip.imageUrl}
+                      alt={ip.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-2 right-2 flex gap-1">
+                      {ip.isPublic !== false ? (
+                        <Badge variant="secondary" className="bg-blue-500/80 text-white">
+                          <Globe className="w-3 h-3" />
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="bg-gray-500/80 text-white">
+                          <Lock className="w-3 h-3" />
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    {/* Mint Overlay for Unminted IPs */}
+                    {isUnminted && isConnected && (
+                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                        <Button 
+                          size="sm"
+                          className="bg-primary hover:bg-primary/90"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMintExistingIP(ip);
+                          }}
+                          disabled={isMinting}
+                        >
+                          {isMinting ? (
+                            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                          ) : (
+                            <Zap className="w-4 h-4 mr-1" />
+                          )}
+                          Mint Now
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-semibold">{ip.name}</h3>
+                        {ip.category && (
+                          <p className="text-sm text-muted-foreground capitalize">{ip.category}</p>
+                        )}
+                      </div>
+                      {getStatusBadge(ip)}
+                    </div>
+                    
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {ip.description}
+                    </p>
+                    
+                    {ip.tags && ip.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {ip.tags.slice(0, 3).map((tag, i) => (
+                          <Badge key={i} variant="secondary" className="text-xs">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <div className="flex items-center justify-between pt-2 border-t">
+                      {ip.licensable !== false && (ip.status === 'minted' || ip.nftAssetId) ? (
+                        <div className="flex items-center gap-1 text-green-500 text-sm">
+                          <DollarSign className="w-4 h-4" />
+                          ${ip.licenseFeeUsd || '2.50'}
+                        </div>
+                      ) : ip.status === 'minted' || ip.nftAssetId ? (
+                        <span className="text-sm text-muted-foreground">Not licensable</span>
+                      ) : isConnected ? (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="text-xs text-yellow-600 border-yellow-600 hover:bg-yellow-50"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMintExistingIP(ip);
+                          }}
+                          disabled={isMinting}
+                        >
+                          <Zap className="w-3 h-3 mr-1" />
+                          Mint to License
+                        </Button>
+                      ) : (
+                        <span className="text-sm text-yellow-500">Connect wallet to mint</span>
+                      )}
+                      
+                      <Button variant="ghost" size="sm" className="text-xs">
+                        <Eye className="w-3 h-3 mr-1" />
+                        Details
+                      </Button>
+                    </div>
+                    
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Uses: {ip.usageCount || 0}</span>
+                      <span>Revenue: ${ip.totalRevenue?.toFixed(2) || '0.00'}</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>
-
-      {/* Edit Dialog */}
-      <IPEditDialog
-        ipAsset={editingIP}
-        open={editDialogOpen}
-        onOpenChange={handleEditDialogClose}
-        tutorialStep={tutorialStep}
-      />
-
-      {/* Tutorial Overlay */}
-      {shouldShowTutorial && (
-        <TutorialOverlay
-          step={tutorialStep}
-          totalSteps={tutorialSteps.length}
-          title={currentTutorialStep.title}
-          description={currentTutorialStep.description}
-          targetSelector={currentTutorialStep.targetSelector}
-          position={currentTutorialStep.position}
-          onNext={handleTutorialNext}
-          onPrev={() => setTutorialStep(tutorialStep - 1)}
-          onSkip={handleTutorialSkip}
-          onComplete={handleTutorialComplete}
-          hideNextButton={currentTutorialStep.requiresAction}
-        />
+      
+      {/* Initial Tutorial Tooltip */}
+      {tutorialStep === 1 && (
+        <div className="fixed inset-0 bg-black/50 z-40 flex items-center justify-center">
+          <div className="relative">
+            <TutorialTooltip
+              step={1}
+              totalSteps={5}
+              title={editTutorialSteps[0].title}
+              description={editTutorialSteps[0].description}
+              position="bottom"
+              onNext={() => {
+                // If there are IP assets, select the first one
+                if (ipAssets.length > 0) {
+                  setSelectedIP(ipAssets[0]);
+                } else {
+                  setTutorialStep(0);
+                  toast.info('Mint an IP asset first to continue the tutorial');
+                }
+              }}
+              onSkip={() => setTutorialStep(0)}
+              onComplete={handleTutorialComplete}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
