@@ -43,6 +43,10 @@ export default function ClaimPage() {
   const [claimingRevenue, setClaimingRevenue] = useState(null);
   const [claimAmounts, setClaimAmounts] = useState({});
   const [isRepairing, setIsRepairing] = useState(false);
+  
+  // IPs that need pool reinitialization
+  const [uninitializedIPs, setUninitializedIPs] = useState([]);
+  const [reinitializingIP, setReinitializingIP] = useState(null);
 
   // Repair tokens function - backfills missing token IDs from on-chain state
   const handleRepairTokens = async () => {
