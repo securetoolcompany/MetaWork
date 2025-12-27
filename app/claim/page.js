@@ -194,6 +194,14 @@ export default function ClaimPage() {
       }
       
       const ipsWithPools = ipData.filter(ip => ip.revenuePoolAppId);
+      
+      // Find IPs that have pools but no valid token ID (need reinitialization)
+      const needsReinit = ipsWithPools.filter(ip => {
+        const tokenId = ip.revenueTokenAssetId ?? ip.revenueTokenId;
+        return !tokenId || tokenId === 0;
+      });
+      setUninitializedIPs(needsReinit);
+      console.log('[claim] IPs needing reinitialization:', needsReinit.length);
 
       const poolsWithClaimInfo = await Promise.all(
         ipsWithPools.map(async (ip) => {
