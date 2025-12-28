@@ -290,6 +290,261 @@ export async function PUT(request) {
     const creatorAddress = ipAsset.ownerWallet;
     
     // ========================================
+    // STEP: SYNC - Check on-chain state and sync DB
+    // Called when resuming a pending IP to check if it's already complete on-chain
+    // ========================================
+    if (step === 'sync') {
+      console.log('=== sync step ===');
+      console.log('IP Asset:', ipAsset.name, 'Status:', ipAsset.status);
+      
+      // If no pool deployed yet, nothing to sync
+      if (!ipAsset.revenuePoolAppId) {
+        return NextResponse.json(safeJson({
+          success: true,
+          step: 'needs_deploy',
+          synced: false,
+          message: 'Pool not deployed yet. Start minting process.'
+        }));
+      }
+      
+      const poolAppId = Number(ipAsset.revenuePoolAppId);
+      const poolAddress = algosdk.getApplicationAddress(poolAppId);
+      
+      console.log('[Sync] Checking pool:', poolAppId);
+      
+      // Check on-chain pool state
+      let appInfo;
+      try {
+        appInfo = await algodClient.getApplicationByID(poolAppId).do();
+      } catch (err) {
+        console.error('[Sync] Pool not found on-chain:', err.message);
+        return NextResponse.json(safeJson({
+          success: false,
+          error: 'Pool contract not found on-chain. It may have been deleted.',
+          step: 'pool_not_found'
+        }), { status: 404 });
+      }
+      
+      const globalState = appInfo.params?.['global-state'] || [];
+      
+      let existingTokenId = null;
+      let tokensCreated = false;
+      let poolInitialized = false;
+      
+      for (const item of globalState) {
+        const key = Buffer.from(item.key, 'base64').toString();
+        console.log('[Sync] Global state:', key, '=', item.value.uint);
+        
+        if (key === 'rev_token_id' && item.value.uint > 0) {
+          existingTokenId = Number(item.value.uint);
+        }
+        if (key === 'tokens_created' && item.value.uint === 1) {
+          tokensCreated = true;
+        }
+        if (key === 'ip_asset_id' || key === 'initialized') {
+          poolInitialized = true;
+        }
+      }
+      
+      console.log('[Sync] Pool state:', { existingTokenId, tokensCreated, poolInitialized, globalStateKeys: globalState.length });
+      
+      // Case 1: Pool fully initialized with tokens
+      if (existingTokenId && existingTokenId > 0 && tokensCreated) {
+        console.log('[Sync] Pool already initialized with token:', existingTokenId);
+        
+        // Update database
+        await db.collection('ip_assets').updateOne(
+          { id: ipAssetId },
+          { 
+            $set: { 
+              revenueTokenAssetId: existingTokenId,
+              revenueTokenId: existingTokenId,
+              revenuePoolAddress: poolAddress,
+              status: ipAsset.nftAssetId ? 'minted' : 'pending_nft_mint'
+            }
+          }
+        );
+        
+        // Check if NFT already exists
+        if (ipAsset.nftAssetId && ipAsset.nftAssetId > 0) {
+          await db.collection('ip_assets').updateOne(
+            { id: ipAssetId },
+            { $set: { status: 'minted', mintedAt: ipAsset.mintedAt || new Date() } }
+          );
+          
+          const updatedIP = await db.collection('ip_assets').findOne({ id: ipAssetId });
+          
+          return NextResponse.json(safeJson({
+            success: true,
+            step: 'sync_complete',
+            synced: true,
+            ipAsset: updatedIP,
+            nftAssetId: Number(ipAsset.nftAssetId),
+            revenueTokenId: existingTokenId,
+            revenuePoolAppId: poolAppId,
+            message: 'Sync complete: IP already fully minted on-chain'
+          }));
+        }
+        
+        // Pool initialized but NFT not minted - create NFT transaction
+        const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
+          sender: creatorAddress,
+          total: 1,
+          decimals: 0,
+          defaultFrozen: false,
+          manager: creatorAddress,
+          reserve: creatorAddress,
+          freeze: undefined,
+          clawback: undefined,
+          unitName: ipAsset.name.substring(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'IPNFT',
+          assetName: ipAsset.name.substring(0, 32),
+          assetURL: ipAsset.metadataUrl.substring(0, 96),
+          assetMetadataHash: new Uint8Array(Buffer.from(ipAsset.metadataHash, 'base64').slice(0, 32)),
+          suggestedParams
+        });
+        
+        const nftTxnBase64 = Buffer.from(algosdk.encodeUnsignedTransaction(nftTxn)).toString('base64');
+        
+        return NextResponse.json(safeJson({
+          success: true,
+          step: 'mint_nft',
+          synced: true,
+          revenueTokenId: existingTokenId,
+          revenuePoolAppId: poolAppId,
+          transaction: nftTxnBase64,
+          message: 'Sync: Pool already initialized. Sign to mint your IP NFT'
+        }));
+      }
+      
+      // Case 2: Pool deployed but not initialized - needs init transactions
+      console.log('[Sync] Pool needs initialization');
+      
+      const stakeholders = ipAsset.stakeholders || [];
+      const tokenName = `${ipAsset.name} Revenue`.substring(0, 32);
+      const unitName = `REV${(ipAssetId || 'IP').substring(0, 4).toUpperCase()}`;
+      
+      const transactions = [];
+      
+      // Check pool balance
+      let poolAccount;
+      try {
+        poolAccount = await algodClient.accountInformation(poolAddress).do();
+      } catch (err) {
+        console.log('[Sync] Could not fetch pool account:', err.message);
+      }
+      
+      const poolBalance = Number(poolAccount?.amount || 0);
+      console.log('[Sync] Pool balance:', poolBalance / 1000000, 'ALGO');
+      
+      // Fund the pool if needed
+      if (poolBalance < 500000) {
+        transactions.push(algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+          sender: creatorAddress,
+          receiver: poolAddress,
+          amount: 500000 - poolBalance,
+          suggestedParams
+        }));
+      }
+      
+      // Initialize pool if not done
+      if (globalState.length === 0 || !poolInitialized) {
+        transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+          sender: creatorAddress,
+          suggestedParams,
+          appIndex: poolAppId,
+          appArgs: [
+            new Uint8Array(Buffer.from('init')),
+            new Uint8Array(Buffer.from(ipAssetId))
+          ]
+        }));
+      }
+      
+      // Create tokens if not done
+      if (!tokensCreated) {
+        transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+          sender: creatorAddress,
+          suggestedParams: { ...suggestedParams, fee: 2000 },
+          appIndex: poolAppId,
+          appArgs: [
+            new Uint8Array(Buffer.from('create_tokens')),
+            new Uint8Array(Buffer.from(tokenName)),
+            new Uint8Array(Buffer.from(unitName))
+          ]
+        }));
+      }
+      
+      // Opt-in to USDC if not done
+      const poolAssets = poolAccount?.assets || [];
+      const hasUSDC = poolAssets.some(a => Number(a['asset-id']) === USDC_ASSET_ID);
+      if (!hasUSDC) {
+        transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+          sender: creatorAddress,
+          suggestedParams,
+          appIndex: poolAppId,
+          appArgs: [
+            new Uint8Array(Buffer.from('opt_in_usdc'))
+          ],
+          foreignAssets: [USDC_ASSET_ID]
+        }));
+      }
+      
+      // Set stakeholder allocations
+      for (const stakeholder of stakeholders) {
+        transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+          sender: creatorAddress,
+          suggestedParams: { ...suggestedParams, fee: 2000 },
+          appIndex: poolAppId,
+          appArgs: [
+            new Uint8Array(Buffer.from('set_stakeholder')),
+            algosdk.decodeAddress(stakeholder.address).publicKey,
+            algosdk.encodeUint64(stakeholder.percentage)
+          ],
+          boxes: [
+            { 
+              appIndex: poolAppId, 
+              name: Buffer.concat([
+                Buffer.from('stk_'), 
+                algosdk.decodeAddress(stakeholder.address).publicKey
+              ])
+            }
+          ]
+        }));
+      }
+      
+      if (transactions.length === 0) {
+        return NextResponse.json(safeJson({
+          success: true,
+          step: 'sync_complete',
+          synced: true,
+          message: 'Pool appears initialized but token ID not found. Try repair.'
+        }));
+      }
+      
+      algosdk.assignGroupID(transactions);
+      
+      const txnsBase64 = transactions.map(txn => 
+        Buffer.from(algosdk.encodeUnsignedTransaction(txn)).toString('base64')
+      );
+      
+      // Update status
+      await db.collection('ip_assets').updateOne(
+        { id: ipAssetId },
+        { $set: { status: 'pending_pool_init' } }
+      );
+      
+      return NextResponse.json(safeJson({
+        success: true,
+        step: 'init_pool',
+        synced: false,
+        appId: poolAppId,
+        appAddress: poolAddress,
+        transactions: txnsBase64,
+        transactionCount: transactions.length,
+        message: `Sync: Pool needs initialization. Sign ${transactions.length} transactions.`
+      }));
+    }
+    
+    // ========================================
     // STEP: CONFIRM POOL DEPLOY
     // ========================================
     if (step === 'confirm_deploy') {
