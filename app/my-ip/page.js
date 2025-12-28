@@ -1649,36 +1649,65 @@ export default function MyIPPage() {
                     </div>
                   )}
                   
-                  {/* Not Minted Warning with Mint Button */}
+                  {/* Not Minted Warning with Mint/Resume Button */}
                   {!isMinted && (
                     <div className="mt-3 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
                       <div className="flex items-start gap-2">
                         <AlertTriangle className="w-4 h-4 text-yellow-500 mt-0.5" />
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">Not Minted</p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            This IP is publicly visible but cannot be licensed until minted to the blockchain.
+                          <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">
+                            {selectedIP.revenuePoolAppId ? 'Mint Incomplete' : 'Not Minted'}
                           </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {selectedIP.revenuePoolAppId 
+                              ? 'Pool deployed but minting was not completed. Click Resume to continue.'
+                              : 'This IP is publicly visible but cannot be licensed until minted to the blockchain.'}
+                          </p>
+                          {selectedIP.revenuePoolAppId && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Pool: {selectedIP.revenuePoolAppId} | Status: {selectedIP.status}
+                            </p>
+                          )}
                         </div>
                       </div>
                       {isConnected && (
-                        <Button 
-                          className="w-full mt-3 bg-primary hover:bg-primary/90"
-                          onClick={() => handleMintExistingIP(selectedIP)}
-                          disabled={isMinting}
-                        >
-                          {isMinting ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Minting...
-                            </>
-                          ) : (
-                            <>
-                              <Zap className="w-4 h-4 mr-2" />
-                              Mint Now
-                            </>
-                          )}
-                        </Button>
+                        selectedIP.revenuePoolAppId ? (
+                          <Button 
+                            className="w-full mt-3 bg-orange-500 hover:bg-orange-600"
+                            onClick={() => handleSyncIP(selectedIP)}
+                            disabled={isSyncing || isMinting}
+                          >
+                            {isSyncing ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Syncing...
+                              </>
+                            ) : (
+                              <>
+                                <RefreshCcw className="w-4 h-4 mr-2" />
+                                Resume Mint
+                              </>
+                            )}
+                          </Button>
+                        ) : (
+                          <Button 
+                            className="w-full mt-3 bg-primary hover:bg-primary/90"
+                            onClick={() => handleMintExistingIP(selectedIP)}
+                            disabled={isMinting}
+                          >
+                            {isMinting ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Minting...
+                              </>
+                            ) : (
+                              <>
+                                <Zap className="w-4 h-4 mr-2" />
+                                Mint Now
+                              </>
+                            )}
+                          </Button>
+                        )
                       )}
                       {!isConnected && (
                         <Button 
