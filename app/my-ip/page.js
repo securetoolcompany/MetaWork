@@ -75,7 +75,8 @@ import {
   AlertTriangle,
   Coins,
   Zap,
-  Shield
+  Shield,
+  RefreshCcw
 } from 'lucide-react';
 import Link from 'next/link';
 
