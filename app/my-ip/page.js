@@ -2709,6 +2709,10 @@ export default function MyIPPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {ipAssets.map((ip) => {
               const isUnminted = ip.status === 'unminted' && !ip.nftAssetId;
+              const isPending = ip.revenuePoolAppId && 
+                (ip.status === 'pending_pool_init' || ip.status === 'pending_pool_deploy' || 
+                 ip.status === 'pending_nft_mint' || ip.status === 'pending_reinit' ||
+                 (!ip.nftAssetId && ip.status !== 'unminted'));
               
               return (
                 <Card 
@@ -2734,8 +2738,30 @@ export default function MyIPPage() {
                       )}
                     </div>
                     
+                    {/* Resume/Sync Overlay for Pending IPs */}
+                    {isPending && isConnected && (
+                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                        <Button 
+                          size="sm"
+                          className="bg-orange-500 hover:bg-orange-600"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSyncIP(ip);
+                          }}
+                          disabled={isSyncing || isMinting}
+                        >
+                          {isSyncing ? (
+                            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                          ) : (
+                            <RefreshCcw className="w-4 h-4 mr-1" />
+                          )}
+                          Resume Mint
+                        </Button>
+                      </div>
+                    )}
+                    
                     {/* Mint Overlay for Unminted IPs */}
-                    {isUnminted && isConnected && (
+                    {isUnminted && !isPending && isConnected && (
                       <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
                         <Button 
                           size="sm"
