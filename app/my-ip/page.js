@@ -820,6 +820,210 @@ export default function MyIPPage() {
     }
   };
 
+  // Handle syncing a pending IP with on-chain state
+  const handleSyncIP = async (ip) => {
+    if (!isConnected) {
+      toast.error('Please connect your wallet first');
+      return;
+    }
+    
+    // Only sync IPs that have a pool but aren't fully minted
+    if (!ip.revenuePoolAppId) {
+      toast.info('No pool deployed for this IP. Starting fresh mint...');
+      return handleMintExistingIP(ip);
+    }
+    
+    if (ip.status === 'minted' && ip.nftAssetId && ip.revenueTokenAssetId > 0) {
+      toast.info('This IP is already fully minted');
+      return;
+    }
+    
+    setIsSyncing(true);
+    toast.dismiss();
+    
+    try {
+      const authHeaders = getAuthHeader();
+      toast.loading('Syncing with on-chain state...', { id: 'sync-progress' });
+      
+      // Call sync step to check on-chain state
+      const response = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        credentials: 'include',
+        body: JSON.stringify({ step: 'sync', ipAssetId: ip.id }, bigintReplacer)
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Sync failed');
+      }
+      
+      console.log('[Sync] Response:', data);
+      
+      // Handle sync_complete - already fully minted
+      if (data.step === 'sync_complete' && data.synced) {
+        toast.success('Sync Complete!', { 
+          id: 'sync-progress',
+          description: data.message || 'IP is now synced with on-chain state'
+        });
+        fetchIPAssets();
+        if (selectedIP?.id === ip.id) {
+          setSelectedIP(null);
+        }
+        return;
+      }
+      
+      // Handle mint_nft - pool initialized, just need NFT
+      if (data.step === 'mint_nft') {
+        toast.loading('Pool synced! Sign to mint your IP NFT...', { id: 'sync-progress' });
+        
+        const nftTxnBytes = new Uint8Array(Buffer.from(data.transaction, 'base64'));
+        const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
+        
+        if (!signedNftTxns || signedNftTxns.length === 0) {
+          throw new Error('NFT mint signing was cancelled');
+        }
+        
+        // Confirm NFT mint
+        toast.loading('Minting NFT...', { id: 'sync-progress' });
+        
+        const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          credentials: 'include',
+          body: JSON.stringify({
+            step: 'confirm_nft',
+            ipAssetId: ip.id,
+            signedTxn: Buffer.from(signedNftTxns[0]).toString('base64')
+          }, bigintReplacer)
+        });
+        
+        const nftResult = await nftConfirmResponse.json();
+        if (!nftConfirmResponse.ok) {
+          throw new Error(nftResult.error || 'NFT minting failed');
+        }
+        
+        toast.success('IP Minted Successfully! 🎉', {
+          id: 'sync-progress',
+          description: `NFT: ${nftResult.nftAssetId} | Token: ${nftResult.revenueTokenId}`,
+          duration: 10000
+        });
+        
+        fetchIPAssets();
+        if (selectedIP?.id === ip.id) {
+          setSelectedIP(null);
+        }
+        return;
+      }
+      
+      // Handle init_pool - need to sign init transactions
+      if (data.step === 'init_pool') {
+        toast.loading(`Sign ${data.transactionCount} transactions to initialize pool...`, { id: 'sync-progress' });
+        
+        const initTxnBytes = data.transactions.map(txn => 
+          new Uint8Array(Buffer.from(txn, 'base64'))
+        );
+        
+        const signedInitTxns = await signTransactionGroup(initTxnBytes);
+        
+        if (!signedInitTxns || signedInitTxns.length === 0) {
+          throw new Error('Pool init signing was cancelled');
+        }
+        
+        // Confirm init
+        toast.loading('Initializing pool and creating tokens...', { id: 'sync-progress' });
+        
+        const initConfirmResponse = await fetch('/api/ip/mint-v2', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          credentials: 'include',
+          body: JSON.stringify({
+            step: 'confirm_init',
+            ipAssetId: ip.id,
+            signedTxns: signedInitTxns.map(txn => Buffer.from(txn).toString('base64'))
+          }, bigintReplacer)
+        });
+        
+        const initResult = await initConfirmResponse.json();
+        if (!initConfirmResponse.ok) {
+          throw new Error(initResult.error || 'Pool initialization failed');
+        }
+        
+        // Now mint NFT
+        toast.loading('Pool initialized! Sign to mint NFT...', { id: 'sync-progress' });
+        
+        const nftTxnBytes = new Uint8Array(Buffer.from(initResult.transaction, 'base64'));
+        const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
+        
+        if (!signedNftTxns || signedNftTxns.length === 0) {
+          throw new Error('NFT mint signing was cancelled');
+        }
+        
+        // Confirm NFT
+        toast.loading('Minting NFT...', { id: 'sync-progress' });
+        
+        const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          credentials: 'include',
+          body: JSON.stringify({
+            step: 'confirm_nft',
+            ipAssetId: ip.id,
+            signedTxn: Buffer.from(signedNftTxns[0]).toString('base64')
+          }, bigintReplacer)
+        });
+        
+        const nftResult = await nftConfirmResponse.json();
+        if (!nftConfirmResponse.ok) {
+          throw new Error(nftResult.error || 'NFT minting failed');
+        }
+        
+        toast.success('IP Minted Successfully! 🎉', {
+          id: 'sync-progress',
+          description: `NFT: ${nftResult.nftAssetId} | Token: ${nftResult.revenueTokenId}`,
+          duration: 10000
+        });
+        
+        fetchIPAssets();
+        if (selectedIP?.id === ip.id) {
+          setSelectedIP(null);
+        }
+        return;
+      }
+      
+      // Handle needs_deploy - no pool yet
+      if (data.step === 'needs_deploy') {
+        toast.info('Pool not deployed yet. Starting fresh mint...', { id: 'sync-progress' });
+        setIsSyncing(false);
+        return handleMintExistingIP(ip);
+      }
+      
+      // Unknown step
+      toast.warning('Unknown sync state', { 
+        id: 'sync-progress',
+        description: `Step: ${data.step}. Try minting again.`
+      });
+      
+    } catch (error) {
+      console.error('Sync IP error:', error);
+      
+      if (error.message?.includes('cancelled')) {
+        toast.error('Transaction Cancelled', {
+          id: 'sync-progress',
+          description: 'You cancelled the transaction in Pera Wallet.'
+        });
+      } else {
+        toast.error('Sync Failed', {
+          id: 'sync-progress',
+          description: error.message || 'Failed to sync IP'
+        });
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   // Check platform transfer status
   const checkPlatformTransferStatus = async (ip) => {
     if (!ip.revenueTokenAssetId) return;
