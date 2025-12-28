@@ -337,7 +337,96 @@ export async function PUT(request) {
         }
       );
       
-      // Create initialization transactions
+      // ========================================
+      // SYNC-FIRST: Check if pool is already initialized on-chain
+      // ========================================
+      console.log('[Sync-First] Checking if pool is already initialized...');
+      const appInfo = await algodClient.getApplicationByID(poolAppId).do();
+      const globalState = appInfo.params?.['global-state'] || [];
+      
+      let existingTokenId = null;
+      let tokensCreated = false;
+      
+      for (const item of globalState) {
+        const key = Buffer.from(item.key, 'base64').toString();
+        if (key === 'rev_token_id' && item.value.uint > 0) {
+          existingTokenId = Number(item.value.uint);
+        }
+        if (key === 'tokens_created' && item.value.uint === 1) {
+          tokensCreated = true;
+        }
+      }
+      
+      console.log('[Sync-First] Pool state check:', { existingTokenId, tokensCreated, globalStateKeys: globalState.length });
+      
+      // If pool already has tokens, skip init and go straight to NFT minting
+      if (existingTokenId && existingTokenId > 0 && tokensCreated) {
+        console.log('[Sync-First] Pool already initialized with token:', existingTokenId);
+        
+        // Update database with existing token ID
+        await db.collection('ip_assets').updateOne(
+          { id: ipAssetId },
+          { 
+            $set: { 
+              revenueTokenAssetId: existingTokenId,
+              revenueTokenId: existingTokenId,
+              status: 'pending_nft_mint'
+            }
+          }
+        );
+        
+        // Check if NFT already exists
+        if (ipAsset.nftAssetId && ipAsset.nftAssetId > 0) {
+          // Fully synced - mark as minted
+          await db.collection('ip_assets').updateOne(
+            { id: ipAssetId },
+            { $set: { status: 'minted', mintedAt: new Date() } }
+          );
+          
+          const updatedIP = await db.collection('ip_assets').findOne({ id: ipAssetId });
+          
+          return NextResponse.json(safeJson({
+            success: true,
+            step: 'sync_complete',
+            synced: true,
+            ipAsset: updatedIP,
+            nftAssetId: Number(ipAsset.nftAssetId),
+            revenueTokenId: existingTokenId,
+            revenuePoolAppId: Number(poolAppId),
+            message: 'Sync complete: IP already fully minted on-chain'
+          }));
+        }
+        
+        // Pool initialized but NFT not minted - create NFT transaction
+        const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
+          sender: creatorAddress,
+          total: 1,
+          decimals: 0,
+          defaultFrozen: false,
+          manager: creatorAddress,
+          reserve: creatorAddress,
+          freeze: undefined,
+          clawback: undefined,
+          unitName: ipAsset.name.substring(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'IPNFT',
+          assetName: ipAsset.name.substring(0, 32),
+          assetURL: ipAsset.metadataUrl.substring(0, 96),
+          assetMetadataHash: new Uint8Array(Buffer.from(ipAsset.metadataHash, 'base64').slice(0, 32)),
+          suggestedParams
+        });
+        
+        const nftTxnBase64 = Buffer.from(algosdk.encodeUnsignedTransaction(nftTxn)).toString('base64');
+        
+        return NextResponse.json(safeJson({
+          success: true,
+          step: 'mint_nft',
+          synced: true,
+          revenueTokenId: existingTokenId,
+          transaction: nftTxnBase64,
+          message: 'Sync: Pool already initialized. Sign to mint your IP NFT'
+        }));
+      }
+      
+      // Pool not initialized - create initialization transactions
       const stakeholders = ipAsset.stakeholders || [];
       const tokenName = `${ipAsset.name} Revenue`.substring(0, 32);
       const unitName = `REV${(ipAssetId || 'IP').substring(0, 4).toUpperCase()}`;
