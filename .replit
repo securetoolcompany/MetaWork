@@ -1,6 +1,9 @@
 modules = ["nodejs-20", "python-3.12", "web"]
+
+# LOCK PORTS - DO NOT MODIFY
 [agent]
 expertMode = true
+portsLocked = true
 
 [nix]
 channel = "stable-25_05"
@@ -27,14 +30,10 @@ outputType = "webview"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "yarn dev"
-waitForPort = 5000
+waitForPort = 3000
 
 [[ports]]
 localPort = 3000
-externalPort = 3000
-
-[[ports]]
-localPort = 5000
 externalPort = 80
 
 [deployment]
