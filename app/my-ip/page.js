@@ -1264,6 +1264,32 @@ export default function MyIPPage() {
         </Badge>
       );
     }
+    
+    // Show specific pending states
+    if (ip.status === 'pending_pool_deploy') {
+      return (
+        <Badge variant="outline" className="text-orange-500 border-orange-500">
+          <Clock className="w-3 h-3 mr-1" /> Pending Deploy
+        </Badge>
+      );
+    }
+    
+    if (ip.status === 'pending_pool_init' || ip.status === 'pending_reinit') {
+      return (
+        <Badge variant="outline" className="text-orange-500 border-orange-500">
+          <Clock className="w-3 h-3 mr-1" /> Pending Init
+        </Badge>
+      );
+    }
+    
+    if (ip.status === 'pending_nft_mint') {
+      return (
+        <Badge variant="outline" className="text-blue-500 border-blue-500">
+          <Clock className="w-3 h-3 mr-1" /> Pending NFT
+        </Badge>
+      );
+    }
+    
     return (
       <Badge variant="outline" className="text-yellow-500 border-yellow-500">
         <Clock className="w-3 h-3 mr-1" /> Unminted
