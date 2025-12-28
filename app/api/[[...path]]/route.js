@@ -7,10 +7,22 @@ let client
 let db
 
 async function connectToMongo() {
+  if (!process.env.MONGO_URL) {
+    console.warn('MONGO_URL not provided, skipping MongoDB connection')
+    return null
+  }
   if (!client) {
-    client = new MongoClient(process.env.MONGO_URL)
-    await client.connect()
-    db = client.db(process.env.DB_NAME)
+    try {
+      client = new MongoClient(process.env.MONGO_URL, {
+        serverSelectionTimeoutMS: 5000,
+      })
+      await client.connect()
+      db = client.db(process.env.DB_NAME || 'metawork_db')
+    } catch (error) {
+      console.error('Failed to connect to MongoDB:', error)
+      client = null
+      return null
+    }
   }
   return db
 }
@@ -49,6 +61,12 @@ async function handleRoute(request, { params }) {
 
     // Status endpoints - POST /api/status
     if (route === '/status' && method === 'POST') {
+      if (!db) {
+         return handleCORS(NextResponse.json(
+          { error: "Database connection failed" }, 
+          { status: 503 }
+        ))
+      }
       const body = await request.json()
       
       if (!body.client_name) {
@@ -70,6 +88,12 @@ async function handleRoute(request, { params }) {
 
     // Status endpoints - GET /api/status
     if (route === '/status' && method === 'GET') {
+      if (!db) {
+         return handleCORS(NextResponse.json(
+          { error: "Database connection failed" }, 
+          { status: 503 }
+        ))
+      }
       const statusChecks = await db.collection('status_checks')
         .find({})
         .limit(1000)
