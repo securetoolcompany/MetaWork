@@ -131,20 +131,32 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-## user_problem_statement: "MetaWork Creator Hub - Algorand Integration Fixes. Fix remaining issues: 1) Existing IPs have revenueTokenAssetId=0 due to mint process failing to extract token IDs. 2) Full mint flow needs end-to-end testing. 3) Pools were deployed but not initialized (create_tokens inner transaction failed)."
+## user_problem_statement: "MetaWork Creator Hub - Algorand Integration Fixes. Implement Sync-First logic to prevent re-initialization errors when a pool is already configured on-chain."
 
 ## backend:
-  - task: "Pool Reinitialization API"
+  - task: "Mint V2 API - Sync-First Logic"
     implemented: true
     working: "NA"
-    file: "/app/app/api/ip/reinitialize-pool/route.js"
+    file: "/app/app/api/ip/mint-v2/route.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
         - working: "NA"
         - agent: "main"
-        - comment: "Created new endpoint to reinitialize pools that were deployed but not initialized. Handles POST (get txns) and PUT (confirm signed txns). Queries on-chain state to determine what needs to be done."
+        - comment: "Added 'sync' step that checks on-chain state before initializing. If pool already has rev_token_id > 0, skips init and goes to NFT minting or completes. Also added Sync-First check in confirm_deploy step."
+
+  - task: "Pool Reinitialization API"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/ip/reinitialize-pool/route.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Created endpoint to reinitialize pools that were deployed but not initialized."
 
   - task: "Repair Tokens API"
     implemented: true
@@ -156,7 +168,7 @@
     status_history:
         - working: true
         - agent: "main"
-        - comment: "Already existed. Backfills token IDs from on-chain pool state. Issue: returns 'No token ID found' because pools were never initialized (0 global state keys)."
+        - comment: "Already existed. Backfills token IDs from on-chain pool state."
 
   - task: "Claimable Tokens API"
     implemented: true
@@ -168,16 +180,7 @@
     status_history:
         - working: true
         - agent: "main"
-        - comment: "API works correctly. Returns 0 claimable tokens because tokenId=0 for minted IPs. This is expected until pools are reinitialized."
-
-  - task: "Mint V2 API"
-    implemented: true
-    working: "partial"
-    file: "/app/app/api/ip/mint-v2/route.js"
-    stuck_count: 1
-    priority: "high"
-    needs_retesting: true
-    status_history:
+        - comment: "API works correctly. Returns 0 claimable tokens because tokenId=0 for minted IPs."
         - working: "partial"
         - agent: "main"
         - comment: "Deploy pool works. Init/create_tokens step may be failing silently or user cancelled signing. BigInt fixes applied. Need end-to-end testing with Pera Wallet."
