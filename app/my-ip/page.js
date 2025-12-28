@@ -112,6 +112,7 @@ export default function MyIPPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [isMinting, setIsMinting] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);  // New: for sync/resume operations
   const [isSaving, setIsSaving] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
