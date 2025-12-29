@@ -730,20 +730,21 @@ export async function PUT(request) {
         foreignAssets: [USDC_ASSET_ID]
       }));
       
-      // Set stakeholder allocations
+      // Set stakeholder allocations - ensure percentage is coerced to Number to avoid BigInt issues
       for (const stakeholder of stakeholders) {
+        const percentageNum = Number(stakeholder.percentage);
         transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
           sender: creatorAddress,
           suggestedParams: { ...suggestedParams, fee: 2000 },
-          appIndex: poolAppId,
+          appIndex: Number(poolAppId),
           appArgs: [
             new Uint8Array(Buffer.from('set_stakeholder')),
             algosdk.decodeAddress(stakeholder.address).publicKey,
-            algosdk.encodeUint64(stakeholder.percentage)
+            algosdk.encodeUint64(percentageNum)
           ],
           boxes: [
             { 
-              appIndex: poolAppId, 
+              appIndex: Number(poolAppId), 
               name: Buffer.concat([
                 Buffer.from('stk_'), 
                 algosdk.decodeAddress(stakeholder.address).publicKey
