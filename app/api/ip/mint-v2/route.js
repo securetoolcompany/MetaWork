@@ -451,7 +451,7 @@ export async function PUT(request) {
         transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
           sender: creatorAddress,
           suggestedParams,
-          appIndex: poolAppId,
+          appIndex: Number(poolAppId),
           appArgs: [
             new Uint8Array(Buffer.from('init')),
             new Uint8Array(Buffer.from(ipAssetId))
@@ -464,7 +464,7 @@ export async function PUT(request) {
         transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
           sender: creatorAddress,
           suggestedParams: { ...suggestedParams, fee: 2000 },
-          appIndex: poolAppId,
+          appIndex: Number(poolAppId),
           appArgs: [
             new Uint8Array(Buffer.from('create_tokens')),
             new Uint8Array(Buffer.from(tokenName)),
