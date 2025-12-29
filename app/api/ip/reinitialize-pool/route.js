@@ -12,37 +12,6 @@ const USDC_ASSET_ID = parseInt(process.env.USDC_ASSET_ID || "10458941");
  * Reinitialize a pool that was deployed but not properly set up
  * This creates transactions for init, create_tokens, and set_stakeholder
  */
-// Add this check at the very beginning of your reinitialize-pool logic
-const appInfo = await algodClient.getApplicationByID(Number(poolAppId)).do();
-const globalState = appInfo.params["global-state"] || [];
-
-// Look for the revenue token key
-const tokenIdItem = globalState.find(
-  (item) => Buffer.from(item.key, "base64").toString() === "rev_token_id",
-);
-
-if (tokenIdItem && tokenIdItem.value.uint > 0) {
-  const revTokenId = Number(tokenIdItem.value.uint);
-
-  // FORCE REPAIR: If the token exists on-chain, just update the DB and stop.
-  await db.collection("ip_assets").updateOne(
-    { revenuePoolAppId: Number(poolAppId) },
-    {
-      $set: {
-        status: "minted",
-        revenueTokenAssetId: revTokenId,
-        revenueTokenId: revTokenId,
-      },
-    },
-  );
-
-  return NextResponse.json({
-    success: true,
-    message: "Repair successful: Database synced with blockchain.",
-    synced: true,
-    revenueTokenId: revTokenId,
-  });
-}
 export async function POST(request) {
   try {
     const authHeader = request.headers.get("authorization");
@@ -100,11 +69,44 @@ export async function POST(request) {
 
     console.log(`[reinitialize] Pool ${poolAppId} for IP "${ipAsset.name}"`);
     console.log(`[reinitialize] Pool address: ${poolAddress}`);
-    console.log(`[reinitialize] Creator: ${creatorAddress}`);
 
-    // Check current pool state
-    const appInfo = await algodClient.getApplicationByID(poolAppId).do();
-    const globalState = appInfo.params?.["global-state"] || [];
+    // ============================================================
+    // INSERTED CHECK: REPAIR / SYNC LOGIC
+    // ============================================================
+    // Add this check at the very beginning of your reinitialize-pool logic
+    const appInfo = await algodClient
+      .getApplicationByID(Number(poolAppId))
+      .do();
+    const globalState = appInfo.params["global-state"] || [];
+
+    // Look for the revenue token key
+    const tokenIdItem = globalState.find(
+      (item) => Buffer.from(item.key, "base64").toString() === "rev_token_id",
+    );
+
+    if (tokenIdItem && tokenIdItem.value.uint > 0) {
+      const revTokenId = Number(tokenIdItem.value.uint);
+
+      // FORCE REPAIR: If the token exists on-chain, just update the DB and stop.
+      await db.collection("ip_assets").updateOne(
+        { revenuePoolAppId: Number(poolAppId) },
+        {
+          $set: {
+            status: "minted",
+            revenueTokenAssetId: revTokenId,
+            revenueTokenId: revTokenId,
+          },
+        },
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: "Repair successful: Database synced with blockchain.",
+        synced: true,
+        revenueTokenId: revTokenId,
+      });
+    }
+    // ============================================================
 
     console.log(
       `[reinitialize] Current global state keys: ${globalState.length}`,
@@ -226,7 +228,7 @@ export async function POST(request) {
       );
     }
 
-    // Set stakeholder allocations - ensure percentage is coerced to Number to avoid BigInt issues
+    // Set stakeholder allocations
     for (const stakeholder of stakeholders) {
       // Ensure a clean primitive number by converting to string then back to int
       const cleanPercentage = parseInt(stakeholder.percentage.toString(), 10);
@@ -235,11 +237,11 @@ export async function POST(request) {
         algosdk.makeApplicationNoOpTxnFromObject({
           sender: creatorAddress,
           suggestedParams: { ...suggestedParams, fee: 2000 },
-          appIndex: Number(poolAppId), // Ensure appIndex is also a Number
+          appIndex: Number(poolAppId),
           appArgs: [
             new Uint8Array(Buffer.from("set_stakeholder")),
             algosdk.decodeAddress(stakeholder.address).publicKey,
-            algosdk.encodeUint64(cleanPercentage), // Use the clean primitive here
+            algosdk.encodeUint64(cleanPercentage),
           ],
           boxes: [
             {
