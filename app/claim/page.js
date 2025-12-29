@@ -96,7 +96,7 @@ export default function ClaimPage() {
       const authHeaders = getAuthHeader();
       
       // Step 1: Get reinit transactions
-      toast.loading('Preparing pool reinitialization...', { id: 'reinit-progress' });
+      toast.loading('Checking pool status...', { id: 'reinit-progress' });
       
       const response = await fetch('/api/ip/reinitialize-pool', {
         method: 'POST',
@@ -108,8 +108,10 @@ export default function ClaimPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       
+      // If pool was already initialized, refresh data immediately without signing
       if (data.alreadyInitialized) {
-        toast.success('Pool was already initialized!', { id: 'reinit-progress' });
+        toast.success(`Pool was already initialized! Token ID: ${data.revenueTokenId}`, { id: 'reinit-progress' });
+        // Immediately refresh data to show updated state
         await fetchData();
         return;
       }
