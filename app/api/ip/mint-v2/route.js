@@ -377,7 +377,6 @@ export async function PUT(request) {
           }),
         );
       }
-      return NextResponse.json({ success: true, step: "needs_init" });
     }
 
     // ========================================
@@ -408,9 +407,6 @@ export async function PUT(request) {
             },
           },
         );
-
-      return NextResponse.json(
-        safeJson({ success: true, poolAppId, status: "pending_pool_init" }),
       );
     }
 

@@ -132,7 +132,7 @@ export async function POST(request) {
       transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
         sender: creatorAddress,
         suggestedParams,
-        appIndex: poolAppId,
+        appIndex: Number(poolAppId),
         appArgs: [
           new Uint8Array(Buffer.from('init')),
           new Uint8Array(Buffer.from(ipAssetId))
@@ -146,7 +146,7 @@ export async function POST(request) {
       transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
         sender: creatorAddress,
         suggestedParams: { ...suggestedParams, fee: 2000 },
-        appIndex: poolAppId,
+        appIndex: Number(poolAppId),
         appArgs: [
           new Uint8Array(Buffer.from('create_tokens')),
           new Uint8Array(Buffer.from(tokenName)),
@@ -163,7 +163,7 @@ export async function POST(request) {
       transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
         sender: creatorAddress,
         suggestedParams,
-        appIndex: poolAppId,
+        appIndex: Number(poolAppId),
         appArgs: [
           new Uint8Array(Buffer.from('opt_in_usdc'))
         ],
@@ -171,21 +171,22 @@ export async function POST(request) {
       }));
     }
     
-    // Set stakeholder allocations
+    // Set stakeholder allocations - ensure percentage is coerced to Number to avoid BigInt issues
     for (const stakeholder of stakeholders) {
-      console.log(`[reinitialize] Adding set_stakeholder for ${stakeholder.address} (${stakeholder.percentage}%)`);
+      const percentageNum = Number(stakeholder.percentage);
+      console.log(`[reinitialize] Adding set_stakeholder for ${stakeholder.address} (${percentageNum}%)`);
       transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
         sender: creatorAddress,
         suggestedParams: { ...suggestedParams, fee: 2000 },
-        appIndex: poolAppId,
+        appIndex: Number(poolAppId),
         appArgs: [
           new Uint8Array(Buffer.from('set_stakeholder')),
           algosdk.decodeAddress(stakeholder.address).publicKey,
-          algosdk.encodeUint64(stakeholder.percentage)
+          algosdk.encodeUint64(percentageNum)
         ],
         boxes: [
           { 
-            appIndex: poolAppId, 
+            appIndex: Number(poolAppId), 
             name: Buffer.concat([
               Buffer.from('stk_'), 
               algosdk.decodeAddress(stakeholder.address).publicKey
