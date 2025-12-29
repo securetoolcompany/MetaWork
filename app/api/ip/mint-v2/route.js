@@ -238,6 +238,88 @@ export async function POST(request) {
       algosdk.encodeUnsignedTransaction(deployTxn),
     ).toString("base64");
 
+    // ========================================
+    // NEW: Define Stakeholder Logic for UI/Signing
+    // ========================================
+    // This part ensures that even before the appID is known, 
+    // the system is prepared to create the necessary "stk_" boxes
+
+    // Save initial IP asset record
+    const ipAsset = {
+      id: ipAssetId,
+      name,
+      description,
+      // ... (rest of your existing ipAsset fields)
+      status: "pending_pool_deploy",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await db.collection("ip_assets").insertOne(ipAsset);
+
+    return NextResponse.json({
+      success: true,
+      step: "deploy_pool",
+      ipAssetId,
+      ipAsset,
+      transaction: deployTxnBase64,
+      txnId: deployTxn.txID(),
+      stakeholders, // These will be used in the next step to create boxes
+      metadataUrl: metadataResult.ipfsUrl,
+      metadataHash,
+      unitName,
+      message: "Step 1/3: Sign to deploy your Revenue Pool contract",
+    });
+
+    // ========================================
+    // NEW: CREATE INITIALIZATION GROUP
+    // This creates the boxes that connect your wallet to the pool
+    // ========================================
+    const poolAddress = algosdk.getApplicationAddress(0); // Placeholder for group logic
+    const tokenName = `${name} Revenue`.substring(0, 32);
+    const revUnitName = `REV${ipAssetId.substring(0, 4).toUpperCase()}`;
+
+    const transactions = [];
+
+    // 1. Fund Pool (MBR)
+    transactions.push(algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+      sender: creatorAddress,
+      receiver: poolAddress,
+      amount: 500000,
+      suggestedParams
+    }));
+
+    // 2. Initialize
+    transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+      sender: creatorAddress,
+      suggestedParams,
+      appIndex: 0, 
+      appArgs: [new Uint8Array(Buffer.from("init")), new Uint8Array(Buffer.from(ipAssetId))]
+    }));
+
+    // 3. Set Stakeholders (THE CRITICAL BOX LOGIC)
+    for (const stakeholder of stakeholders) {
+      const cleanPercentage = parseInt(stakeholder.percentage.toString(), 10);
+      transactions.push(algosdk.makeApplicationNoOpTxnFromObject({
+        sender: creatorAddress,
+        suggestedParams: { ...suggestedParams, fee: 2000 },
+        appIndex: 0,
+        appArgs: [
+          new Uint8Array(Buffer.from("set_stakeholder")),
+          algosdk.decodeAddress(stakeholder.address).publicKey,
+          algosdk.encodeUint64(cleanPercentage)
+        ],
+        boxes: [
+          { 
+            appIndex: Number(poolAppId), // Use the specific App ID, not 0
+            name: Buffer.concat([
+              Buffer.from("stk_"),
+              algosdk.decodeAddress(stakeholder.address).publicKey,
+            ])
+          }
+        ]
+      }));
+    }    
     // Save initial IP asset record
     const ipAsset = {
       id: ipAssetId,
@@ -407,7 +489,6 @@ export async function PUT(request) {
             },
           },
         );
-      );
     }
 
     // ========================================
@@ -443,6 +524,30 @@ export async function PUT(request) {
             },
           },
         );
+
+      // CRITICAL ADDITION: Create NFT Txn for the final step
+      const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
+        sender: creatorAddress,
+        total: 1,
+        decimals: 0,
+        defaultFrozen: false,
+        unitName: "IPNFT",
+        assetName: ipAsset.name.substring(0, 32),
+        assetURL: ipAsset.metadataUrl,
+        suggestedParams,
+      });
+
+      return NextResponse.json(
+        safeJson({
+          success: true,
+          step: "mint_nft",
+          transaction: Buffer.from(
+            algosdk.encodeUnsignedTransaction(nftTxn),
+          ).toString("base64"),
+          message: "Pool initialized! Step 3/3: Sign to mint your IP NFT",
+        }),
+      );
+    }
 
       // Create NFT Txn for next step
       const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
