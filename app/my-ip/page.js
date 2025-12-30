@@ -326,10 +326,8 @@ export default function MyIPPage() {
 
     try {
       // ========================================
-      // V2 FLOW: Pool creates tokens directly
+      // STEP 1: Upload to IPFS & Deploy Pool
       // ========================================
-
-      // STEP 1: Upload to IPFS and get pool deploy transaction
       toast.loading('Step 1/3: Uploading to IPFS...', { id: 'mint-progress' });
 
       const form = new FormData();
@@ -360,34 +358,17 @@ export default function MyIPPage() {
 
       console.log('V2 Mint - Step 1 complete:', data);
 
-      // STEP 2: Sign pool deploy transaction
+      // ========================================
+      // STEP 2: Sign Pool Deploy Transaction
+      // ========================================
       toast.loading('Step 1/3: Sign to deploy Revenue Pool...', { id: 'mint-progress' });
 
-      console.log('=== Attempting to sign deploy transaction ===');
-      console.log('Transaction base64 length:', data.transaction?.length);
-      console.log('Wallet connected:', isConnected);
-      console.log('Account address:', accountAddress);
-
       const deployTxnBytes = new Uint8Array(Buffer.from(data.transaction, 'base64'));
-      console.log('Deploy txn bytes length:', deployTxnBytes.length);
-
-      // Use signTransactionGroup even for single transaction (it properly decodes for Pera)
-      let signedDeployTxns;
-      try {
-        signedDeployTxns = await signTransactionGroup([deployTxnBytes]);
-        console.log('Signed deploy txns result:', signedDeployTxns);
-      } catch (signError) {
-        console.error('Sign error details:', signError);
-        console.error('Sign error message:', signError.message);
-        console.error('Sign error data:', signError.data);
-        throw signError;
-      }
+      const signedDeployTxns = await signTransactionGroup([deployTxnBytes]);
 
       if (!signedDeployTxns || signedDeployTxns.length === 0) {
         throw new Error('Pool deploy signing was cancelled');
       }
-
-      const signedDeployTxn = signedDeployTxns[0];
 
       // Submit deploy and get init transactions
       toast.loading('Deploying Revenue Pool contract...', { id: 'mint-progress' });
@@ -400,7 +381,7 @@ export default function MyIPPage() {
           {
             step: 'confirm_deploy',
             ipAssetId,
-            signedTxn: Buffer.from(signedDeployTxn).toString('base64'),
+            signedTxn: Buffer.from(signedDeployTxns[0]).toString('base64'),
           },
           bigintReplacer
         ),
@@ -411,20 +392,35 @@ export default function MyIPPage() {
         throw new Error(error.error || 'Failed to deploy pool');
       }
 
+      // Definition of initData that was missing before
       const initData = await deployConfirmResponse.json();
       console.log('V2 Mint - Pool deployed:', initData);
 
-      // STEP 3: Sign init transactions (fund, init, create tokens, set stakeholders)
+      // ========================================
+      // STEP 3: Sign Init Transactions
+      // ========================================
       toast.loading(`Step 2/3: Sign ${initData.transactionCount} transactions to initialize pool...`, { id: 'mint-progress' });
 
       const initTxnBytes = initData.transactions.map(txn => 
         new Uint8Array(Buffer.from(txn, 'base64'))
       );
 
+      // SAFETY CHECK: Ensure we have the right number of transactions before signing
+      console.log(`Sending ${initTxnBytes.length} transactions to signTransactionGroup`);
+
       const signedInitTxns = await signTransactionGroup(initTxnBytes);
 
       if (!signedInitTxns || signedInitTxns.length === 0) {
         throw new Error('Pool init signing was cancelled');
+      }
+
+      // CRITICAL CHECK: Ensure we got back exactly as many signed txns as we sent
+      if (signedInitTxns.length !== initTxnBytes.length) {
+        console.error('Mismatch in signed transaction count', {
+          sent: initTxnBytes.length,
+          received: signedInitTxns.length
+        });
+        throw new Error(`Signing failed: Expected ${initTxnBytes.length} signatures, got ${signedInitTxns.length}`);
       }
 
       // Submit init and get NFT transaction
@@ -448,24 +444,26 @@ export default function MyIPPage() {
 
       if (!initConfirmResponse.ok) {
         const error = await initConfirmResponse.json();
+        if (error.error?.includes('incomplete group')) {
+           throw new Error('Transaction Group Error. Please try again or clear your wallet cache.');
+        }
         throw new Error(error.error || 'Failed to initialize pool');
       }
 
       const nftData = await initConfirmResponse.json();
       console.log('V2 Mint - Pool initialized, token created:', nftData);
 
-      // STEP 4: Sign NFT mint transaction
+      // ========================================
+      // STEP 4: Sign NFT Mint Transaction
+      // ========================================
       toast.loading('Step 3/3: Sign to mint your IP NFT...', { id: 'mint-progress' });
 
       const nftTxnBytes = new Uint8Array(Buffer.from(nftData.transaction, 'base64'));
-      // Use signTransactionGroup even for single transaction
       const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
 
       if (!signedNftTxns || signedNftTxns.length === 0) {
         throw new Error('NFT mint signing was cancelled');
       }
-
-      const signedNftTxn = signedNftTxns[0];
 
       // Submit NFT mint
       toast.loading('Minting IP NFT...', { id: 'mint-progress' });
@@ -478,7 +476,7 @@ export default function MyIPPage() {
           {
             step: 'confirm_nft',
             ipAssetId,
-            signedTxn: Buffer.from(signedNftTxn).toString('base64'),
+            signedTxn: Buffer.from(signedNftTxns[0]).toString('base64'),
           },
           bigintReplacer
         ),
@@ -495,7 +493,7 @@ export default function MyIPPage() {
       // SUCCESS!
       toast.success('IP Minted Successfully! 🎉', {
         id: 'mint-progress',
-        description: `NFT: ${finalResult.nftAssetId} | Pool: ${finalResult.revenuePoolAppId} | 100 tokens in pool`,
+        description: `NFT: ${finalResult.nftAssetId} | Pool: ${finalResult.revenuePoolAppId}`,
         duration: 15000
       });
 
@@ -515,7 +513,7 @@ export default function MyIPPage() {
 
       const errorMessage = error.message || 'Failed to mint IP';
 
-      // Provide actionable error messages
+      // RESTORED: Detailed error messages
       if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
         toast.error('Transaction Cancelled', {
           id: 'mint-progress',
@@ -527,7 +525,6 @@ export default function MyIPPage() {
           description: 'Your wallet doesn\'t have enough ALGO. Please add at least 1 ALGO to your wallet and try again.',
           duration: 15000
         });
-        // Refresh balance check
         checkWalletBalance('mint');
       } else if (errorMessage.includes('pool app ID') || errorMessage.includes('Failed to get pool')) {
         toast.error('Pool Deployment Issue', {
