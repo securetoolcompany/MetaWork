@@ -74,19 +74,121 @@ export default function UploadIP() {
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!formData.name || !formData.category || !file) {
-      toast.error('Missing fields', { description: 'Please fill in all required fields' });
-      return;
-    }
-    
-    toast.success('IP submitted for review!', {
-      description: formData.isPublic 
-        ? 'Once approved, it will be available in the IP library. Review typically takes 24-48 hours.'
-        : 'Your private IP is ready to use immediately in your products!'
-    });
-    
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!formData.name || !formData.category || !file) {
+          toast.error('Missing fields', { description: 'Please fill in all required fields' });
+          return;
+        }
+
+        if (!accountAddress) {
+          toast.error('Wallet not connected', { description: 'Please connect your Pera wallet first.' });
+          return;
+        }
+
+        setIsLoading(true);
+        const toastId = toast.loading("Starting IP creation...");
+
+        try {
+          // 1. Prepare Data
+          const data = new FormData();
+          data.append('walletAddress', accountAddress); // <--- CRITICAL FIX for "Wrong Wallet" issue
+          data.append('name', formData.name);
+          data.append('description', formData.description);
+          data.append('category', formData.category);
+          data.append('tags', formData.tags);
+          data.append('licensable', formData.licensable);
+          data.append('licenseFeeUsd', formData.licenseFeeUsd);
+          data.append('isPublic', formData.isPublic);
+          data.append('image', file);
+
+          // Add stakeholders if you have them in state, otherwise it defaults to you
+          data.append('stakeholders', JSON.stringify(stakeholders || []));
+
+          // 2. STEP 1: Upload & Deploy Pool
+          toast.loading("Uploading and deploying contract...", { id: toastId });
+
+          const res1 = await fetch('/api/ip/mint-v2', {
+            method: 'POST',
+            body: data, // No headers needed for FormData, browser sets them
+            headers: { 'Authorization': `Bearer ${token}` } // If using token auth
+          });
+
+          const step1 = await res1.json();
+          if (!res1.ok) throw new Error(step1.error || "Deployment failed");
+
+          // 3. Sign Deploy Txn
+          toast.loading("Please sign the deployment transaction...", { id: toastId });
+          const signedDeploy = await signTransactionGroup([new Uint8Array(Buffer.from(step1.transaction, 'base64'))]);
+
+          // 4. STEP 2: Confirm Deploy & Get Init Txns
+          toast.loading("Initializing Revenue Pool...", { id: toastId });
+          const res2 = await fetch('/api/ip/mint-v2', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ 
+              step: 'confirm_deploy', 
+              ipAssetId: step1.ipAssetId, 
+              signedTxn: Buffer.from(signedDeploy[0]).toString('base64') 
+            })
+          });
+
+          const step2 = await res2.json();
+          if (!res2.ok) throw new Error(step2.error || "Initialization failed");
+
+          // 5. Sign Init Txns (Multiple)
+          toast.loading(`Please sign ${step2.transactionCount} initialization transactions...`, { id: toastId });
+          const initTxnsBytes = step2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
+          const signedInit = await signTransactionGroup(initTxnsBytes);
+
+          // 6. STEP 3: Confirm Init & Get NFT Mint Txn
+          toast.loading("Minting IP NFT...", { id: toastId });
+          const res3 = await fetch('/api/ip/mint-v2', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ 
+              step: 'confirm_init', 
+              ipAssetId: step1.ipAssetId, 
+              signedTxns: signedInit.map(t => Buffer.from(t).toString('base64')) 
+            })
+          });
+
+          const step3 = await res3.json();
+          if (!res3.ok) throw new Error(step3.error || "NFT Mint failed");
+
+          // 7. Sign NFT Mint Txn
+          toast.loading("Please sign the final NFT mint...", { id: toastId });
+          const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(step3.transaction, 'base64'))]);
+
+          // 8. FINAL: Confirm NFT
+          const res4 = await fetch('/api/ip/mint-v2', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ 
+              step: 'confirm_nft', 
+              ipAssetId: step1.ipAssetId, 
+              signedTxn: Buffer.from(signedNft[0]).toString('base64') 
+            })
+          });
+
+          const final = await res4.json();
+          if (!res4.ok) throw new Error(final.error);
+
+          toast.success("IP Successfully Minted!", { id: toastId });
+
+          // Redirect or clear form
+          // router.push('/ip'); 
+
+        } catch (error) {
+          console.error(error);
+          const msg = error.message.includes('balance') ? 'Insufficient ALGO balance (Need ~5 ALGO)' : error.message;
+          toast.error(msg, { id: toastId });
+        } finally {
+          setIsLoading(false);
+        }
+      };
+  
     // Mark tutorial as complete
     if (isTutorial && typeof window !== 'undefined') {
       const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
