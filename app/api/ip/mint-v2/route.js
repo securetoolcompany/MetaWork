@@ -11,6 +11,17 @@ import crypto from "crypto";
 
 const USDC_ASSET_ID = parseInt(process.env.USDC_ASSET_ID || "10458941");
 
+// --- HELPER: Safe Uint64 Encoding ---
+// Bypasses algosdk's strict type checking/BigInt issues by manually writing bytes.
+function encodeUint64(num) {
+  const buf = Buffer.alloc(8);
+  const high = Math.floor(num / 0x100000000);
+  const low = num % 0x100000000;
+  buf.writeUInt32BE(high, 0);
+  buf.writeUInt32BE(low, 4);
+  return new Uint8Array(buf);
+}
+
 function getPoolPrograms() {
   const contractsDir = path.join(process.cwd(), "contracts");
   return {
@@ -60,7 +71,7 @@ export async function POST(request) {
       stakeholders = raw ? JSON.parse(raw) : [];
       stakeholders = stakeholders.map(s => ({
         ...s,
-        percentage: Math.max(0, parseFloat(s.percentage) || 0) // Keep as float for now
+        percentage: Math.max(0, parseFloat(s.percentage) || 0) 
       }));
     } catch (e) {}
 
@@ -154,7 +165,15 @@ export async function PUT(request) {
     if (step === "confirm_deploy") {
       const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
       const confirmed = await waitForConfirmation(txid, 15);
-      const poolAppId = Number(confirmed["application-index"] || confirmed["created-application-index"]);
+
+      const rawAppId = confirmed["application-index"] ?? confirmed["created-application-index"] ?? confirmed.applicationIndex ?? confirmed.createdApplicationIndex;
+      const poolAppId = Number(rawAppId);
+
+      // SAFETY CHECK
+      if (!poolAppId || isNaN(poolAppId)) {
+        console.error("Failed to get poolAppId", confirmed);
+        throw new Error("Failed to retrieve App ID from transaction confirmation.");
+      }
 
       await db.collection("ip_assets").updateOne(
         { id: ipAssetId }, 
@@ -181,10 +200,7 @@ export async function PUT(request) {
       }));
 
       for (const s of stakeholders) {
-        // --- SAFE CONVERSION FIX ---
-        // 1. Convert to Basis Points (22.5 -> 2250)
-        // 2. Round to Integer (Standard JS Number)
-        // 3. encodeUint64 handles standard Numbers safely
+        // Safe conversion using custom helper
         const val = parseFloat(s.percentage) || 0;
         const basisPoints = Math.round(val * 100);
 
@@ -193,7 +209,7 @@ export async function PUT(request) {
           appArgs: [
             new Uint8Array(Buffer.from("set_stakeholder")), 
             algosdk.decodeAddress(s.address).publicKey, 
-            algosdk.encodeUint64(basisPoints) // Standard Number, safe for SDK
+            encodeUint64(basisPoints) // Custom helper
           ],
           boxes: [{ appIndex: poolAppId, name: Buffer.concat([Buffer.from("stk_"), algosdk.decodeAddress(s.address).publicKey]) }],
           suggestedParams: { ...flatParams, fee: 2000 }
@@ -201,8 +217,10 @@ export async function PUT(request) {
       }
       algosdk.assignGroupID(txns);
 
+      // Return poolAppId here too, just in case
       return NextResponse.json(safeJson({
         success: true, step: "init_pool",
+        poolAppId, 
         transactions: txns.map(t => Buffer.from(algosdk.encodeUnsignedTransaction(t)).toString("base64")),
         transactionCount: txns.length
       }));
@@ -232,7 +250,7 @@ export async function PUT(request) {
       const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
         sender: creatorAddress, total: 1, decimals: 0, defaultFrozen: false,
         unitName: "IPNFT", assetName: ipAsset.name.substring(0,32), assetURL: ipAsset.metadataUrl,
-        suggestedParams: { ...params, flatFee: true, fee: 1000 }
+        suggestedParams: { ...suggestedParams, flatFee: true, fee: 1000 }
       });
 
       return NextResponse.json(safeJson({
@@ -244,7 +262,9 @@ export async function PUT(request) {
     if (step === "confirm_nft") {
       const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
       const confirmed = await waitForConfirmation(txid, 15);
-      const nftAssetId = Number(confirmed["asset-index"]);
+
+      const rawAssetId = confirmed["asset-index"] ?? confirmed["created-asset-index"] ?? confirmed.assetIndex ?? confirmed.createdAssetIndex;
+      const nftAssetId = Number(rawAssetId);
 
       let revenueTokenId = ipAsset.revenueTokenAssetId;
       if (!revenueTokenId && ipAsset.revenuePoolAppId) {
@@ -259,12 +279,22 @@ export async function PUT(request) {
 
       await db.collection("ip_assets").updateOne({ id: ipAssetId }, { $set: update });
 
-      return NextResponse.json(safeJson({ success: true, step: "complete", nftAssetId }));
+      // FIX: RETURN ALL IDs SO FRONTEND CAN REDIRECT
+      return NextResponse.json(safeJson({ 
+        success: true, 
+        step: "complete", 
+        nftAssetId,
+        revenuePoolAppId: ipAsset.revenuePoolAppId, // Required for redirect
+        poolAppId: ipAsset.revenuePoolAppId, // Alias
+        revenueTokenId,
+        ipAssetId
+      }));
     }
 
     return NextResponse.json({ error: "Invalid step" }, { status: 400 });
 
   } catch (error) {
+    console.error("Mint V2 Error:", error);
     let msg = error.message;
     if (msg.includes("overspend")) msg = "Insufficient ALGO balance.";
     return NextResponse.json({ error: msg }, { status: 500 });
