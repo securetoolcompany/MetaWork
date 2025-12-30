@@ -106,9 +106,9 @@ export default function MyIPPage() {
   const searchParams = useSearchParams();
   const { user, isAuthenticated, getAuthHeader } = useAuth();
   const isTutorial = searchParams.get('tutorial') === 'true';
-  
+
   const { accountAddress, isConnected, signTransactionGroup, signTransaction, connect } = useWallet();
-  
+
   const [ipAssets, setIpAssets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -124,7 +124,7 @@ export default function MyIPPage() {
   const [mintStep, setMintStep] = useState(1); // 1 = IP details, 2 = stakeholders
   const [walletBalance, setWalletBalance] = useState(null);
   const [isCheckingBalance, setIsCheckingBalance] = useState(false);
-  
+
   // Form state for creating new IP
   const [formData, setFormData] = useState({
     name: '',
@@ -137,12 +137,12 @@ export default function MyIPPage() {
     image: null
   });
   const [imagePreview, setImagePreview] = useState(null);
-  
+
   // Stakeholder configuration for minting
   const [stakeholders, setStakeholders] = useState([
     { address: '', allocationType: 2, allocationValue: 80 } // Creator gets 80% by default
   ]);
-  
+
   // Edit form state
   const [editData, setEditData] = useState(null);
 
@@ -156,7 +156,7 @@ export default function MyIPPage() {
   // Fetch IP assets
   const fetchIPAssets = useCallback(async () => {
     if (!isAuthenticated) return;
-    
+
     try {
       const response = await fetch('/api/ip', {
         credentials: 'include',
@@ -189,14 +189,14 @@ export default function MyIPPage() {
         licenseFeeUsd: selectedIP.licenseFeeUsd || 2.50,
         isPublic: selectedIP.isPublic !== false
       });
-      
+
       // Check platform transfer status if minted
       if (selectedIP.revenueTokenAssetId && !selectedIP.revenueTokens?.platformTransferComplete) {
         checkPlatformTransferStatus(selectedIP);
       } else {
         setPlatformTransferStatus(null);
       }
-      
+
       // Advance tutorial if active
       if (tutorialStep === 1) {
         setTimeout(() => setTutorialStep(2), 500);
@@ -209,11 +209,11 @@ export default function MyIPPage() {
   // Check wallet balance for minting
   const checkWalletBalance = useCallback(async (operation = 'mint') => {
     if (!accountAddress) return null;
-    
+
     console.log('=== Balance Check Debug ===');
     console.log('Checking balance for address:', accountAddress);
     console.log('Connected wallet address from context:', accountAddress);
-    
+
     setIsCheckingBalance(true);
     try {
       const response = await fetch(`/api/wallet/check-balance?address=${accountAddress}&operation=${operation}`);
@@ -251,12 +251,12 @@ export default function MyIPPage() {
 
   const handleCreateIP = async (e) => {
     e.preventDefault();
-    
+
     if (!isConnected) {
       toast.error('Please connect your wallet first');
       return;
     }
-    
+
     // Step 1: Validate IP details and move to stakeholder config
     if (mintStep === 1) {
       if (!formData.image) {
@@ -267,7 +267,7 @@ export default function MyIPPage() {
         toast.error('Please fill in all required fields');
         return;
       }
-      
+
       // Set creator's wallet as default stakeholder if empty
       if (stakeholders[0] && !stakeholders[0].address) {
         setStakeholders([
@@ -275,17 +275,17 @@ export default function MyIPPage() {
           ...stakeholders.slice(1)
         ]);
       }
-      
+
       setMintStep(2);
       return;
     }
-    
+
     // Step 2: Validate stakeholders and proceed with minting
     if (!stakeholderValidation.valid) {
       toast.error('Please fix stakeholder configuration errors');
       return;
     }
-    
+
     // Ensure all stakeholders have valid addresses
     const validStakeholders = stakeholders.filter(
       stk => stk.address && stk.address.length === 58 && stk.allocationValue > 0
@@ -294,24 +294,24 @@ export default function MyIPPage() {
       percentage: stk.allocationValue,
       name: stk.name || 'Stakeholder'
     }));
-    
+
     if (validStakeholders.length === 0) {
       toast.error('At least one stakeholder with allocation is required');
       return;
     }
-    
+
     // ========================================
     // CHECK WALLET BALANCE BEFORE MINTING
     // ========================================
     toast.loading('Checking wallet balance...', { id: 'mint-progress' });
-    
+
     const balanceCheck = await checkWalletBalance('mint');
-    
+
     if (!balanceCheck) {
       toast.error('Unable to check wallet balance. Please try again.', { id: 'mint-progress' });
       return;
     }
-    
+
     if (!balanceCheck.isEnough) {
       toast.error('Insufficient ALGO Balance', { 
         id: 'mint-progress',
@@ -320,18 +320,18 @@ export default function MyIPPage() {
       });
       return;
     }
-    
+
     setIsCreating(true);
     const authHeaders = getAuthHeader();
-    
+
     try {
       // ========================================
       // V2 FLOW: Pool creates tokens directly
       // ========================================
-      
+
       // STEP 1: Upload to IPFS and get pool deploy transaction
       toast.loading('Step 1/3: Uploading to IPFS...', { id: 'mint-progress' });
-      
+
       const form = new FormData();
       form.append('name', formData.name);
       form.append('description', formData.description);
@@ -342,35 +342,35 @@ export default function MyIPPage() {
       form.append('isPublic', formData.isPublic.toString());
       form.append('image', formData.image);
       form.append('stakeholders', JSON.stringify(validStakeholders));
-      
+
       const response = await fetch('/api/ip/mint-v2', {
         method: 'POST',
         body: form,
         credentials: 'include',
         headers: authHeaders
       });
-      
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Failed to start minting');
       }
-      
+
       const data = await response.json();
       const ipAssetId = data.ipAssetId;
-      
+
       console.log('V2 Mint - Step 1 complete:', data);
-      
+
       // STEP 2: Sign pool deploy transaction
       toast.loading('Step 1/3: Sign to deploy Revenue Pool...', { id: 'mint-progress' });
-      
+
       console.log('=== Attempting to sign deploy transaction ===');
       console.log('Transaction base64 length:', data.transaction?.length);
       console.log('Wallet connected:', isConnected);
       console.log('Account address:', accountAddress);
-      
+
       const deployTxnBytes = new Uint8Array(Buffer.from(data.transaction, 'base64'));
       console.log('Deploy txn bytes length:', deployTxnBytes.length);
-      
+
       // Use signTransactionGroup even for single transaction (it properly decodes for Pera)
       let signedDeployTxns;
       try {
@@ -382,16 +382,16 @@ export default function MyIPPage() {
         console.error('Sign error data:', signError.data);
         throw signError;
       }
-      
+
       if (!signedDeployTxns || signedDeployTxns.length === 0) {
         throw new Error('Pool deploy signing was cancelled');
       }
-      
+
       const signedDeployTxn = signedDeployTxns[0];
-      
+
       // Submit deploy and get init transactions
       toast.loading('Deploying Revenue Pool contract...', { id: 'mint-progress' });
-      
+
       const deployConfirmResponse = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -405,31 +405,31 @@ export default function MyIPPage() {
           bigintReplacer
         ),
       });
-      
+
       if (!deployConfirmResponse.ok) {
         const error = await deployConfirmResponse.json();
         throw new Error(error.error || 'Failed to deploy pool');
       }
-      
+
       const initData = await deployConfirmResponse.json();
       console.log('V2 Mint - Pool deployed:', initData);
-      
+
       // STEP 3: Sign init transactions (fund, init, create tokens, set stakeholders)
       toast.loading(`Step 2/3: Sign ${initData.transactionCount} transactions to initialize pool...`, { id: 'mint-progress' });
-      
+
       const initTxnBytes = initData.transactions.map(txn => 
         new Uint8Array(Buffer.from(txn, 'base64'))
       );
-      
+
       const signedInitTxns = await signTransactionGroup(initTxnBytes);
-      
+
       if (!signedInitTxns || signedInitTxns.length === 0) {
         throw new Error('Pool init signing was cancelled');
       }
-      
+
       // Submit init and get NFT transaction
       toast.loading('Creating tokens in Revenue Pool...', { id: 'mint-progress' });
-      
+
       const initConfirmResponse = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -445,31 +445,31 @@ export default function MyIPPage() {
           bigintReplacer
         ),
       });
-      
+
       if (!initConfirmResponse.ok) {
         const error = await initConfirmResponse.json();
         throw new Error(error.error || 'Failed to initialize pool');
       }
-      
+
       const nftData = await initConfirmResponse.json();
       console.log('V2 Mint - Pool initialized, token created:', nftData);
-      
+
       // STEP 4: Sign NFT mint transaction
       toast.loading('Step 3/3: Sign to mint your IP NFT...', { id: 'mint-progress' });
-      
+
       const nftTxnBytes = new Uint8Array(Buffer.from(nftData.transaction, 'base64'));
       // Use signTransactionGroup even for single transaction
       const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
-      
+
       if (!signedNftTxns || signedNftTxns.length === 0) {
         throw new Error('NFT mint signing was cancelled');
       }
-      
+
       const signedNftTxn = signedNftTxns[0];
-      
+
       // Submit NFT mint
       toast.loading('Minting IP NFT...', { id: 'mint-progress' });
-      
+
       const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -483,22 +483,22 @@ export default function MyIPPage() {
           bigintReplacer
         ),
       });
-      
+
       if (!nftConfirmResponse.ok) {
         const error = await nftConfirmResponse.json();
         throw new Error(error.error || 'Failed to mint NFT');
       }
-      
+
       const finalResult = await nftConfirmResponse.json();
       console.log('V2 Mint - Complete:', finalResult);
-      
+
       // SUCCESS!
       toast.success('IP Minted Successfully! 🎉', {
         id: 'mint-progress',
         description: `NFT: ${finalResult.nftAssetId} | Pool: ${finalResult.revenuePoolAppId} | 100 tokens in pool`,
         duration: 15000
       });
-      
+
       // Reset form and refresh
       resetCreateForm();
       setShowCreateDialog(false);
@@ -509,12 +509,12 @@ export default function MyIPPage() {
         }
         return [finalResult.ipAsset, ...prev];
       });
-      
+
     } catch (error) {
       console.error('V2 Mint error:', error);
-      
+
       const errorMessage = error.message || 'Failed to mint IP';
-      
+
       // Provide actionable error messages
       if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
         toast.error('Transaction Cancelled', {
@@ -567,16 +567,16 @@ export default function MyIPPage() {
 
   const handleSignAndMint = async (ipAssetId, txnsBase64, mintingStakeholders = null) => {
     setIsMinting(true);
-    
+
     // Dismiss any previous toasts
     toast.dismiss();
-    
+
     try {
       console.log('=== handleSignAndMint Debug ===');
       console.log('ipAssetId:', ipAssetId);
       console.log('Number of base64 transactions:', txnsBase64.length);
       console.log('Stakeholders:', mintingStakeholders);
-      
+
       // Decode the transaction bytes
       const txnBytesArray = txnsBase64.map((base64, index) => {
         console.log(`Decoding transaction ${index}, base64 length:`, base64.length);
@@ -590,33 +590,33 @@ export default function MyIPPage() {
         });
         return uint8Array;
       });
-      
+
       console.log('Preparing to sign', txnBytesArray.length, 'transactions');
-      
+
       // Single toast for wallet approval
       const signingToast = toast.loading('Waiting for Pera Wallet approval...', {
         description: 'Minting 1 IP NFT + 100 Revenue Tokens'
       });
-      
+
       const signedTxns = await signTransactionGroup(txnBytesArray);
-      
+
       // Dismiss the loading toast
       toast.dismiss(signingToast);
-      
+
       if (!signedTxns || signedTxns.length === 0) {
         throw new Error('Transaction signing was cancelled');
       }
-      
+
       console.log('Transactions signed, submitting to blockchain...');
-      
+
       // Show submitting toast
       const submittingToast = toast.loading('Submitting to Algorand blockchain...');
-      
+
       // Convert signed transactions to base64
       const signedTxnsBase64 = signedTxns.map(txn => 
         Buffer.from(txn).toString('base64')
       );
-      
+
       // Submit to blockchain via confirm endpoint (loading toast already showing)
       const authHeaders = getAuthHeader();
       const confirmResponse = await fetch('/api/ip/confirm', {
@@ -631,12 +631,12 @@ export default function MyIPPage() {
           signedTransactions: signedTxnsBase64
         })
       });
-      
+
       // Dismiss the submitting toast
       toast.dismiss(submittingToast);
-      
+
       const result = await confirmResponse.json();
-      
+
       // Handle different response statuses
       if (confirmResponse.status === 202) {
         // Transaction pending
@@ -647,16 +647,16 @@ export default function MyIPPage() {
         fetchIPAssets();
         return;
       }
-      
+
       if (!confirmResponse.ok) {
         throw new Error(result.error || 'Failed to confirm minting');
       }
-      
+
       // Create vault with stakeholder configuration if provided
       if (mintingStakeholders && mintingStakeholders.length > 0 && result.revenueTokenAssetId) {
         try {
           const vaultToast = toast.loading('Creating revenue vault...');
-          
+
           const vaultResponse = await fetch('/api/vault', {
             method: 'POST',
             headers: { 
@@ -671,12 +671,12 @@ export default function MyIPPage() {
               stakeholders: mintingStakeholders
             })
           });
-          
+
           toast.dismiss(vaultToast);
-          
+
           if (vaultResponse.ok) {
             const vaultData = await vaultResponse.json();
-            
+
             // Auto-finalize the vault
             const finalizeResponse = await fetch('/api/vault/finalize', {
               method: 'POST',
@@ -687,7 +687,7 @@ export default function MyIPPage() {
               credentials: 'include',
               body: JSON.stringify({ vaultId: vaultData.vault.id })
             });
-            
+
             if (finalizeResponse.ok) {
               toast.success('Revenue vault configured & finalized!', { duration: 8000 });
             }
@@ -700,36 +700,36 @@ export default function MyIPPage() {
           });
         }
       }
-      
+
       toast.success('IP Minted Successfully! 🎉', {
         description: result.nftAssetId 
           ? `NFT ID: ${result.nftAssetId}${result.revenueTokenAssetId ? `, Revenue Tokens: ${result.revenueTokenAssetId}` : ''}`
           : result.message || 'Check Pera Wallet for your new assets',
         duration: 10000
       });
-      
+
       // Reset form and refresh
       resetCreateForm();
       setShowCreateDialog(false);
-      
+
       // Update the IP list with the minted asset
       setIpAssets(prev => prev.map(ip => 
         ip.id === ipAssetId ? result.ipAsset : ip
       ));
-      
+
       // If not in list, add it
       if (!ipAssets.find(ip => ip.id === ipAssetId)) {
         setIpAssets(prev => [result.ipAsset, ...prev]);
       }
-      
+
     } catch (error) {
       console.error('Minting error:', error);
-      
+
       // Dismiss any loading toasts
       toast.dismiss();
-      
+
       const errorMessage = error.message || 'Failed to mint NFT';
-      
+
       // User-friendly error messages
       if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
         toast.error('Transaction Cancelled', {
@@ -761,7 +761,7 @@ export default function MyIPPage() {
           duration: 10000
         });
       }
-      
+
       // Refresh to show current state
       fetchIPAssets();
     } finally {
@@ -775,42 +775,42 @@ export default function MyIPPage() {
       toast.error('Please connect your wallet first');
       return;
     }
-    
+
     if (ip.status === 'minted' || ip.nftAssetId) {
       toast.info('This IP is already minted');
       return;
     }
-    
+
     setIsMinting(true);
-    
+
     // Dismiss any previous toasts
     toast.dismiss();
-    
+
     try {
       const preparingToast = toast.loading('Preparing minting transactions...');
-      
+
       // Call the mint endpoint to get transactions for this IP
       const response = await fetch(`/api/ip/${ip.id}/mint`, {
         method: 'POST'
       });
-      
+
       // Dismiss preparing toast
       toast.dismiss(preparingToast);
-      
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Failed to prepare minting transactions');
       }
-      
+
       const data = await response.json();
-      
+
       if (data.minting && data.minting.transactions) {
         // handleSignAndMint will show its own toasts
         await handleSignAndMint(ip.id, data.minting.transactions);
       } else {
         throw new Error('No minting transactions received');
       }
-      
+
     } catch (error) {
       console.error('Mint existing IP error:', error);
       toast.error('Minting Failed', {
@@ -827,25 +827,25 @@ export default function MyIPPage() {
       toast.error('Please connect your wallet first');
       return;
     }
-    
+
     // Only sync IPs that have a pool but aren't fully minted
     if (!ip.revenuePoolAppId) {
       toast.info('No pool deployed for this IP. Starting fresh mint...');
       return handleMintExistingIP(ip);
     }
-    
+
     if (ip.status === 'minted' && ip.nftAssetId && ip.revenueTokenAssetId > 0) {
       toast.info('This IP is already fully minted');
       return;
     }
-    
+
     setIsSyncing(true);
     toast.dismiss();
-    
+
     try {
       const authHeaders = getAuthHeader();
       toast.loading('Syncing with on-chain state...', { id: 'sync-progress' });
-      
+
       // Call sync step to check on-chain state
       const response = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
@@ -853,15 +853,15 @@ export default function MyIPPage() {
         credentials: 'include',
         body: JSON.stringify({ step: 'sync', ipAssetId: ip.id }, bigintReplacer)
       });
-      
+
       const data = await response.json();
-      
+
       if (!response.ok) {
         throw new Error(data.error || 'Sync failed');
       }
-      
+
       console.log('[Sync] Response:', data);
-      
+
       // Handle sync_complete - already fully minted
       if (data.step === 'sync_complete' && data.synced) {
         toast.success('Sync Complete!', { 
@@ -874,21 +874,21 @@ export default function MyIPPage() {
         }
         return;
       }
-      
+
       // Handle mint_nft - pool initialized, just need NFT
       if (data.step === 'mint_nft') {
         toast.loading('Pool synced! Sign to mint your IP NFT...', { id: 'sync-progress' });
-        
+
         const nftTxnBytes = new Uint8Array(Buffer.from(data.transaction, 'base64'));
         const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
-        
+
         if (!signedNftTxns || signedNftTxns.length === 0) {
           throw new Error('NFT mint signing was cancelled');
         }
-        
+
         // Confirm NFT mint
         toast.loading('Minting NFT...', { id: 'sync-progress' });
-        
+
         const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -899,42 +899,42 @@ export default function MyIPPage() {
             signedTxn: Buffer.from(signedNftTxns[0]).toString('base64')
           }, bigintReplacer)
         });
-        
+
         const nftResult = await nftConfirmResponse.json();
         if (!nftConfirmResponse.ok) {
           throw new Error(nftResult.error || 'NFT minting failed');
         }
-        
+
         toast.success('IP Minted Successfully! 🎉', {
           id: 'sync-progress',
           description: `NFT: ${nftResult.nftAssetId} | Token: ${nftResult.revenueTokenId}`,
           duration: 10000
         });
-        
+
         fetchIPAssets();
         if (selectedIP?.id === ip.id) {
           setSelectedIP(null);
         }
         return;
       }
-      
+
       // Handle init_pool - need to sign init transactions
       if (data.step === 'init_pool') {
         toast.loading(`Sign ${data.transactionCount} transactions to initialize pool...`, { id: 'sync-progress' });
-        
+
         const initTxnBytes = data.transactions.map(txn => 
           new Uint8Array(Buffer.from(txn, 'base64'))
         );
-        
+
         const signedInitTxns = await signTransactionGroup(initTxnBytes);
-        
+
         if (!signedInitTxns || signedInitTxns.length === 0) {
           throw new Error('Pool init signing was cancelled');
         }
-        
+
         // Confirm init
         toast.loading('Initializing pool and creating tokens...', { id: 'sync-progress' });
-        
+
         const initConfirmResponse = await fetch('/api/ip/mint-v2', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -945,25 +945,25 @@ export default function MyIPPage() {
             signedTxns: signedInitTxns.map(txn => Buffer.from(txn).toString('base64'))
           }, bigintReplacer)
         });
-        
+
         const initResult = await initConfirmResponse.json();
         if (!initConfirmResponse.ok) {
           throw new Error(initResult.error || 'Pool initialization failed');
         }
-        
+
         // Now mint NFT
         toast.loading('Pool initialized! Sign to mint NFT...', { id: 'sync-progress' });
-        
+
         const nftTxnBytes = new Uint8Array(Buffer.from(initResult.transaction, 'base64'));
         const signedNftTxns = await signTransactionGroup([nftTxnBytes]);
-        
+
         if (!signedNftTxns || signedNftTxns.length === 0) {
           throw new Error('NFT mint signing was cancelled');
         }
-        
+
         // Confirm NFT
         toast.loading('Minting NFT...', { id: 'sync-progress' });
-        
+
         const nftConfirmResponse = await fetch('/api/ip/mint-v2', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -974,41 +974,41 @@ export default function MyIPPage() {
             signedTxn: Buffer.from(signedNftTxns[0]).toString('base64')
           }, bigintReplacer)
         });
-        
+
         const nftResult = await nftConfirmResponse.json();
         if (!nftConfirmResponse.ok) {
           throw new Error(nftResult.error || 'NFT minting failed');
         }
-        
+
         toast.success('IP Minted Successfully! 🎉', {
           id: 'sync-progress',
           description: `NFT: ${nftResult.nftAssetId} | Token: ${nftResult.revenueTokenId}`,
           duration: 10000
         });
-        
+
         fetchIPAssets();
         if (selectedIP?.id === ip.id) {
           setSelectedIP(null);
         }
         return;
       }
-      
+
       // Handle needs_deploy - no pool yet
       if (data.step === 'needs_deploy') {
         toast.info('Pool not deployed yet. Starting fresh mint...', { id: 'sync-progress' });
         setIsSyncing(false);
         return handleMintExistingIP(ip);
       }
-      
+
       // Unknown step
       toast.warning('Unknown sync state', { 
         id: 'sync-progress',
         description: `Step: ${data.step}. Try minting again.`
       });
-      
+
     } catch (error) {
       console.error('Sync IP error:', error);
-      
+
       if (error.message?.includes('cancelled')) {
         toast.error('Transaction Cancelled', {
           id: 'sync-progress',
@@ -1028,7 +1028,7 @@ export default function MyIPPage() {
   // Check platform transfer status
   const checkPlatformTransferStatus = async (ip) => {
     if (!ip.revenueTokenAssetId) return;
-    
+
     try {
       const response = await fetch(`/api/ip/transfer-platform?ipAssetId=${ip.id}`);
       const data = await response.json();
@@ -1046,22 +1046,22 @@ export default function MyIPPage() {
       toast.error('Please connect your wallet first');
       return;
     }
-    
+
     setIsTransferring(true);
     toast.dismiss();
-    
+
     try {
       // First check if ready
       const statusResponse = await fetch(`/api/ip/transfer-platform?ipAssetId=${ip.id}`);
       const status = await statusResponse.json();
-      
+
       if (status.status === 'completed') {
         toast.success('Platform transfer already completed!');
         setPlatformTransferStatus(status);
         fetchIPAssets();
         return;
       }
-      
+
       if (status.status === 'pending_opt_in') {
         toast.warning('Platform Wallet Not Ready', {
           description: 'The platform wallet has not opted-in to this asset yet. Please try again later.',
@@ -1070,34 +1070,34 @@ export default function MyIPPage() {
         setPlatformTransferStatus(status);
         return;
       }
-      
+
       if (status.status !== 'ready' || !status.transaction) {
         toast.error('Unable to prepare transfer', {
           description: status.error || 'Please try again later'
         });
         return;
       }
-      
+
       // Sign the transfer transaction
       const signingToast = toast.loading('Please sign the transfer in Pera Wallet...', {
         description: `Transferring ${status.transferAmount} tokens to platform`
       });
-      
+
       // Decode and sign the transaction
       const txnBytes = new Uint8Array(Buffer.from(status.transaction, 'base64'));
       const signedTxns = await signTransactionGroup([txnBytes]);
-      
+
       toast.dismiss(signingToast);
-      
+
       if (!signedTxns || signedTxns.length === 0) {
         throw new Error('Transaction signing was cancelled');
       }
-      
+
       // Submit the signed transaction
       const submittingToast = toast.loading('Submitting transfer to blockchain...');
-      
+
       const signedTxnBase64 = Buffer.from(signedTxns[0]).toString('base64');
-      
+
       const confirmResponse = await fetch('/api/ip/transfer-platform', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1106,30 +1106,30 @@ export default function MyIPPage() {
           signedTransaction: signedTxnBase64
         })
       });
-      
+
       toast.dismiss(submittingToast);
-      
+
       const result = await confirmResponse.json();
-      
+
       if (!confirmResponse.ok) {
         throw new Error(result.error || 'Transfer failed');
       }
-      
+
       toast.success('Platform Transfer Complete! 🎉', {
         description: `20 revenue tokens sent to MetaWork platform`,
         duration: 10000
       });
-      
+
       // Refresh data
       setPlatformTransferStatus({ status: 'completed', txId: result.txId });
       fetchIPAssets();
-      
+
     } catch (error) {
       console.error('Platform transfer error:', error);
       toast.dismiss();
-      
+
       const errorMessage = error.message || 'Failed to transfer tokens';
-      
+
       if (errorMessage.includes('cancelled') || errorMessage.includes('rejected')) {
         toast.error('Transfer Cancelled', {
           description: 'You cancelled the transaction in Pera Wallet.'
@@ -1194,28 +1194,28 @@ export default function MyIPPage() {
     const totalSupply = 100;
     const platformAllocation = 20; // Fixed 20%
     const maxOther = 80;
-    
+
     let totalOther = 0;
     const errors = [];
     const addresses = new Set();
-    
+
     for (const stk of stakeholders) {
       if (stk.address && addresses.has(stk.address.toLowerCase())) {
         errors.push('Duplicate address');
       }
       if (stk.address) addresses.add(stk.address.toLowerCase());
-      
+
       if (stk.allocationType === 1) { // Fixed
         totalOther += Number(stk.allocationValue) || 0;
       } else { // Percentage
         totalOther += Number(stk.allocationValue) || 0;
       }
     }
-    
+
     if (totalOther > maxOther) {
       errors.push(`Allocations exceed 80% (${totalOther}%)`);
     }
-    
+
     return {
       valid: errors.length === 0 && totalOther > 0,
       errors,
@@ -1239,14 +1239,14 @@ export default function MyIPPage() {
 
   const handleSaveEdit = async () => {
     if (!selectedIP || !editData) return;
-    
+
     if (!canEditIP(selectedIP)) {
       toast.error('You must own the NFT to edit this IP');
       return;
     }
-    
+
     setIsSaving(true);
-    
+
     try {
       const response = await fetch(`/api/ip/${selectedIP.id}`, {
         method: 'PUT',
@@ -1261,25 +1261,25 @@ export default function MyIPPage() {
           isPublic: editData.isPublic
         })
       });
-      
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Failed to update IP');
       }
-      
+
       const result = await response.json();
-      
+
       toast.success('IP updated successfully!');
-      
+
       // Update selected IP and list immediately
       setSelectedIP(result.ipAsset);
       setIpAssets(prev => prev.map(ip => ip.id === result.ipAsset.id ? result.ipAsset : ip));
-      
+
       // Complete tutorial if active
       if (tutorialStep === 5) {
         handleTutorialComplete();
       }
-      
+
     } catch (error) {
       console.error('Update IP error:', error);
       toast.error(error.message || 'Failed to update IP');
@@ -1290,29 +1290,29 @@ export default function MyIPPage() {
 
   const handleDeleteIP = async () => {
     if (!selectedIP) return;
-    
+
     if (!canEditIP(selectedIP)) {
       toast.error('You must own the NFT to delete this IP');
       return;
     }
-    
+
     try {
       const response = await fetch(`/api/ip/${selectedIP.id}`, {
         method: 'DELETE'
       });
-      
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Failed to delete IP');
       }
-      
+
       toast.success('IP deleted successfully');
-      
+
       // Update list immediately
       setIpAssets(prev => prev.filter(ip => ip.id !== selectedIP.id));
       setSelectedIP(null);
       setShowDeleteDialog(false);
-      
+
     } catch (error) {
       console.error('Delete IP error:', error);
       toast.error(error.message || 'Failed to delete IP');
@@ -1321,7 +1321,7 @@ export default function MyIPPage() {
 
   const handleTutorialComplete = () => {
     setTutorialStep(0);
-    
+
     // Mark tutorial as complete
     if (typeof window !== 'undefined') {
       const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
@@ -1338,7 +1338,7 @@ export default function MyIPPage() {
 
   // Setup Revenue Pool for an IP
   const [isSettingUpPool, setIsSettingUpPool] = useState(false);
-  
+
   const handleSetupRevenuePool = async (ip) => {
     if (!accountAddress || !isConnected) {
       toast.error('Please connect your wallet first');
@@ -1361,7 +1361,7 @@ export default function MyIPPage() {
     try {
       // Step 1: Get deploy transaction
       toast.loading('Preparing Revenue Pool deployment...', { id: 'pool-setup' });
-      
+
       const deployResponse = await fetch('/api/revenue-pool/setup', {
         method: 'POST',
         headers: { 
@@ -1384,7 +1384,7 @@ export default function MyIPPage() {
       const algosdk = (await import('algosdk')).default;
       const deployTxnBytes = new Uint8Array(Buffer.from(deployData.transaction, 'base64'));
       const signedDeployTxns = await signTransaction(deployTxnBytes);
-      
+
       if (!signedDeployTxns) {
         throw new Error('Deploy transaction signing was cancelled');
       }
@@ -1416,9 +1416,9 @@ export default function MyIPPage() {
       const finalizeTxnBytes = finalizeData.transactions.map(txn => 
         new Uint8Array(Buffer.from(txn, 'base64'))
       );
-      
+
       const signedFinalizeTxns = await signTransactionGroup(finalizeTxnBytes);
-      
+
       if (!signedFinalizeTxns || signedFinalizeTxns.length === 0) {
         throw new Error('Finalization transaction signing was cancelled');
       }
@@ -1470,7 +1470,7 @@ export default function MyIPPage() {
         </Badge>
       );
     }
-    
+
     // Show specific pending states
     if (ip.status === 'pending_pool_deploy') {
       return (
@@ -1479,7 +1479,7 @@ export default function MyIPPage() {
         </Badge>
       );
     }
-    
+
     if (ip.status === 'pending_pool_init' || ip.status === 'pending_reinit') {
       return (
         <Badge variant="outline" className="text-orange-500 border-orange-500">
@@ -1487,7 +1487,7 @@ export default function MyIPPage() {
         </Badge>
       );
     }
-    
+
     if (ip.status === 'pending_nft_mint') {
       return (
         <Badge variant="outline" className="text-blue-500 border-blue-500">
@@ -1495,7 +1495,7 @@ export default function MyIPPage() {
         </Badge>
       );
     }
-    
+
     return (
       <Badge variant="outline" className="text-yellow-500 border-yellow-500">
         <Clock className="w-3 h-3 mr-1" /> Unminted
@@ -1528,11 +1528,11 @@ export default function MyIPPage() {
   if (selectedIP && editData) {
     const isMinted = selectedIP.status === 'minted' || selectedIP.nftAssetId;
     const canEdit = canEditIP(selectedIP);
-    
+
     return (
       <div className="flex flex-col h-full">
         <Header title="My IP" />
-        
+
         <div className="flex-1 p-4 md:p-8 overflow-auto">
           {/* Back Button */}
           <Button 
@@ -1543,7 +1543,7 @@ export default function MyIPPage() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to All IP
           </Button>
-          
+
           {/* Wallet Required Warning */}
           {!canEdit && (
             <Card className="border-yellow-500/50 bg-yellow-500/10 mb-6">
@@ -1561,7 +1561,7 @@ export default function MyIPPage() {
               </CardContent>
             </Card>
           )}
-          
+
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Left Column - Image & Stats */}
             <div className="space-y-6">
@@ -1575,7 +1575,7 @@ export default function MyIPPage() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  
+
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       {getStatusBadge(selectedIP)}
@@ -1590,7 +1590,7 @@ export default function MyIPPage() {
                       )}
                     </div>
                   </div>
-                  
+
                   {/* Blockchain Info */}
                   {isMinted && (
                     <div className="mt-3 p-3 bg-muted rounded-lg space-y-2">
@@ -1648,7 +1648,7 @@ export default function MyIPPage() {
                       )}
                     </div>
                   )}
-                  
+
                   {/* Not Minted Warning with Mint/Resume Button */}
                   {!isMinted && (
                     <div className="mt-3 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
@@ -1723,7 +1723,7 @@ export default function MyIPPage() {
                   )}
                 </CardContent>
               </Card>
-              
+
               {/* Revenue Tokens Card */}
               {isMinted && (
                 <Card>
@@ -1759,11 +1759,11 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     )}
-                    
+
                     <p className="text-xs text-muted-foreground text-center">
                       100 total tokens • Holders can claim proportional USDC revenue
                     </p>
-                    
+
                     {/* Revenue Pool Status */}
                     {selectedIP.revenuePoolAppId ? (
                       <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg space-y-2">
@@ -1812,7 +1812,7 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     ) : null}
-                    
+
                     {/* Link to Claim Page */}
                     {selectedIP.revenuePoolAppId && (
                       <Link href="/claim">
@@ -1825,7 +1825,7 @@ export default function MyIPPage() {
                   </CardContent>
                 </Card>
               )}
-              
+
               {/* Stats Card */}
               <Card className="relative">
                 {tutorialStep === 4 && (
@@ -1858,9 +1858,9 @@ export default function MyIPPage() {
                       <div className="text-xs text-muted-foreground">Total Revenue</div>
                     </div>
                   </div>
-                  
+
                   <Separator />
-                  
+
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Created</span>
@@ -1874,7 +1874,7 @@ export default function MyIPPage() {
                 </CardContent>
               </Card>
             </div>
-            
+
             {/* Right Column - Edit Form */}
             <div className="lg:col-span-2 space-y-6">
               <Tabs defaultValue="details" className="w-full">
@@ -1882,7 +1882,7 @@ export default function MyIPPage() {
                   <TabsTrigger value="details">IP Details</TabsTrigger>
                   <TabsTrigger value="licensing">Licensing</TabsTrigger>
                 </TabsList>
-                
+
                 <TabsContent value="details" className="space-y-6 mt-6">
                   <Card className="relative">
                     {tutorialStep === 2 && (
@@ -1917,7 +1917,7 @@ export default function MyIPPage() {
                           disabled={!canEdit}
                         />
                       </div>
-                      
+
                       {/* Description */}
                       <div className="space-y-2">
                         <Label htmlFor="edit-description">Description</Label>
@@ -1933,7 +1933,7 @@ export default function MyIPPage() {
                           {editData.description.length}/500
                         </p>
                       </div>
-                      
+
                       {/* Category */}
                       <div className="space-y-2">
                         <Label>Category</Label>
@@ -1952,7 +1952,7 @@ export default function MyIPPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       {/* Tags */}
                       <div className="space-y-2">
                         <Label htmlFor="edit-tags">Tags</Label>
@@ -1967,7 +1967,7 @@ export default function MyIPPage() {
                     </CardContent>
                   </Card>
                 </TabsContent>
-                
+
                 <TabsContent value="licensing" className="space-y-6 mt-6">
                   <Card className="relative">
                     {tutorialStep === 3 && (
@@ -2006,7 +2006,7 @@ export default function MyIPPage() {
                           </div>
                         </div>
                       )}
-                      
+
                       {/* Public/Private Toggle */}
                       <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                         <div className="flex items-center gap-3">
@@ -2033,7 +2033,7 @@ export default function MyIPPage() {
                           disabled={!canEdit}
                         />
                       </div>
-                      
+
                       {/* Licensing Toggle */}
                       <div className="flex items-center justify-between p-4 border rounded-lg">
                         <div>
@@ -2050,7 +2050,7 @@ export default function MyIPPage() {
                           disabled={!canEdit || !isMinted}
                         />
                       </div>
-                      
+
                       {/* Licensing Fee */}
                       {editData.licensable && isMinted && (
                         <div className="space-y-2 p-4 border rounded-lg">
@@ -2082,7 +2082,7 @@ export default function MyIPPage() {
                           <p className="text-xs text-muted-foreground">Recommended: $1.50 - $5.00</p>
                         </div>
                       )}
-                      
+
                       {/* Revenue Info */}
                       {editData.licensable && isMinted && (
                         <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
@@ -2102,7 +2102,7 @@ export default function MyIPPage() {
                   </Card>
                 </TabsContent>
               </Tabs>
-              
+
               {/* Action Buttons */}
               <div className="relative flex items-center justify-between">
                 {tutorialStep === 5 && (
@@ -2126,7 +2126,7 @@ export default function MyIPPage() {
                   <Trash2 className="w-4 h-4 mr-2" />
                   Delete IP
                 </Button>
-                
+
                 <div className="flex gap-3">
                   <Button variant="outline" onClick={() => setSelectedIP(null)}>
                     Cancel
@@ -2149,7 +2149,7 @@ export default function MyIPPage() {
             </div>
           </div>
         </div>
-        
+
         {/* Delete Confirmation Dialog */}
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <AlertDialogContent>
@@ -2176,7 +2176,7 @@ export default function MyIPPage() {
   return (
     <div className="flex flex-col h-full">
       <Header title="My IP" />
-      
+
       <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
         {/* Header Actions */}
         <div className="flex items-center justify-between">
@@ -2186,7 +2186,7 @@ export default function MyIPPage() {
               Mint and manage your IP as NFTs on Algorand
             </p>
           </div>
-          
+
           <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
             <DialogTrigger asChild>
               <Button disabled={!isConnected}>
@@ -2205,7 +2205,7 @@ export default function MyIPPage() {
                     : 'Define how revenue tokens will be distributed. SECURE MetaWork gets 20% automatically.'}
                 </DialogDescription>
               </DialogHeader>
-              
+
               {/* Wallet Balance Warning */}
               {walletBalance && !walletBalance.isEnough && (
                 <div className="p-4 bg-yellow-500/10 border border-yellow-500/50 rounded-lg">
@@ -2238,7 +2238,7 @@ export default function MyIPPage() {
                   </div>
                 </div>
               )}
-              
+
               {/* Balance OK indicator */}
               {walletBalance && walletBalance.isEnough && (
                 <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg space-y-2">
@@ -2256,7 +2256,7 @@ export default function MyIPPage() {
                   </p>
                 </div>
               )}
-              
+
               {/* Loading balance */}
               {isCheckingBalance && (
                 <div className="p-3 bg-muted rounded-lg">
@@ -2266,7 +2266,7 @@ export default function MyIPPage() {
                   </div>
                 </div>
               )}
-              
+
               <form onSubmit={handleCreateIP} className="space-y-6">
                 {/* Step Indicator */}
                 <div className="flex items-center gap-2">
@@ -2278,7 +2278,7 @@ export default function MyIPPage() {
                     2
                   </div>
                 </div>
-                
+
                 {/* Step 1: IP Details */}
                 {mintStep === 1 && (
                   <>
@@ -2296,7 +2296,7 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     </div>
-                    
+
                     {/* Public/Private Toggle */}
                     <div className="space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
                       <div className="flex items-center justify-between">
@@ -2329,7 +2329,7 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     </div>
-                    
+
                     {/* Image Upload */}
                     <div className="space-y-2">
                       <Label>Artwork Image *</Label>
@@ -2372,7 +2372,7 @@ export default function MyIPPage() {
                         )}
                       </div>
                     </div>
-                    
+
                     {/* Basic Info */}
                     <div className="grid gap-4">
                       <div className="space-y-2">
@@ -2384,7 +2384,7 @@ export default function MyIPPage() {
                           onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                         />
                       </div>
-                      
+
                       <div className="space-y-2">
                         <Label htmlFor="description">Description *</Label>
                         <Textarea
@@ -2395,7 +2395,7 @@ export default function MyIPPage() {
                           onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                         />
                       </div>
-                      
+
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="category">Category *</Label>
@@ -2415,7 +2415,7 @@ export default function MyIPPage() {
                             </SelectContent>
                           </Select>
                         </div>
-                        
+
                         <div className="space-y-2">
                           <Label htmlFor="tags">Tags</Label>
                           <Input
@@ -2427,7 +2427,7 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     </div>
-                    
+
                     {/* Licensing Settings */}
                     {formData.isPublic && (
                       <div className="space-y-4">
@@ -2443,7 +2443,7 @@ export default function MyIPPage() {
                             onCheckedChange={(checked) => setFormData(prev => ({ ...prev, licensable: checked }))}
                           />
                         </div>
-                        
+
                         {formData.licensable && (
                           <div className="space-y-2">
                             <Label htmlFor="licenseFee">License Fee (USD)</Label>
@@ -2466,7 +2466,7 @@ export default function MyIPPage() {
                     )}
                   </>
                 )}
-                
+
                 {/* Step 2: Stakeholder Configuration */}
                 {mintStep === 2 && (
                   <>
@@ -2497,7 +2497,7 @@ export default function MyIPPage() {
                         This allocation is hard-coded and cannot be modified.
                       </p>
                     </div>
-                    
+
                     {/* Stakeholder List */}
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
@@ -2506,7 +2506,7 @@ export default function MyIPPage() {
                           Max: 80 tokens (80%)
                         </p>
                       </div>
-                      
+
                       {stakeholders.map((stk, index) => (
                         <div key={index} className="p-4 border rounded-lg space-y-4">
                           <div className="flex items-center justify-between">
@@ -2525,7 +2525,7 @@ export default function MyIPPage() {
                               </Button>
                             )}
                           </div>
-                          
+
                           <div className="space-y-2">
                             <Label>Wallet Address</Label>
                             <Input
@@ -2545,7 +2545,7 @@ export default function MyIPPage() {
                               </Button>
                             )}
                           </div>
-                          
+
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <Label>Type</Label>
@@ -2562,7 +2562,7 @@ export default function MyIPPage() {
                                 </SelectContent>
                               </Select>
                             </div>
-                            
+
                             <div className="space-y-2">
                               <Label>
                                 {stk.allocationType === 1 ? 'Tokens' : 'Percentage'}
@@ -2583,7 +2583,7 @@ export default function MyIPPage() {
                           </div>
                         </div>
                       ))}
-                      
+
                       <Button
                         type="button"
                         variant="outline"
@@ -2594,7 +2594,7 @@ export default function MyIPPage() {
                         Add Stakeholder
                       </Button>
                     </div>
-                    
+
                     {/* Summary */}
                     <div className="p-4 bg-muted rounded-lg">
                       <div className="grid grid-cols-3 gap-4 text-center">
@@ -2615,7 +2615,7 @@ export default function MyIPPage() {
                           <div className="text-xs text-muted-foreground">Total</div>
                         </div>
                       </div>
-                      
+
                       {/* Progress bar */}
                       <div className="w-full h-3 bg-background rounded-full mt-4 overflow-hidden">
                         <div className="h-full flex">
@@ -2624,7 +2624,7 @@ export default function MyIPPage() {
                         </div>
                       </div>
                     </div>
-                    
+
                     {/* Validation Errors */}
                     {stakeholderValidation.errors.length > 0 && (
                       <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg">
@@ -2643,7 +2643,7 @@ export default function MyIPPage() {
                     )}
                   </>
                 )}
-                
+
                 <DialogFooter className="gap-2">
                   {mintStep === 2 && (
                     <Button 
@@ -2699,7 +2699,7 @@ export default function MyIPPage() {
             </DialogContent>
           </Dialog>
         </div>
-        
+
         {/* Wallet Warning */}
         {!isConnected && (
           <Card className="border-yellow-500/50 bg-yellow-500/10">
@@ -2715,7 +2715,7 @@ export default function MyIPPage() {
             </CardContent>
           </Card>
         )}
-        
+
         {/* IP Assets Grid */}
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
@@ -2736,20 +2736,23 @@ export default function MyIPPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {ipAssets.map((ip) => {
-              const isUnminted = ip.status === 'unminted' && !ip.nftAssetId;
-              const isPending = ip.revenuePoolAppId && 
-                (ip.status === 'pending_pool_init' || ip.status === 'pending_pool_deploy' || 
-                 ip.status === 'pending_nft_mint' || ip.status === 'pending_reinit' ||
-                 (!ip.nftAssetId && ip.status !== 'unminted'));
-              
-              return (
-                <Card 
-                  key={ip.id} 
-                  className="overflow-hidden hover:shadow-lg transition-all cursor-pointer hover:border-primary/50"
-                  onClick={() => setSelectedIP(ip)}
-                >
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {ipAssets.map((ip) => {
+          // FIX: Add this guard clause to prevent the crash
+          if (!ip) return null;
+
+          const isUnminted = ip.status === 'unminted' && !ip.nftAssetId;
+          const isPending = ip.revenuePoolAppId && 
+            (ip.status === 'pending_pool_init' || ip.status === 'pending_pool_deploy' || 
+             ip.status === 'pending_nft_mint' || ip.status === 'pending_reinit' ||
+             (!ip.nftAssetId && ip.status !== 'unminted'));
+
+          return (
+            <Card 
+              key={ip.id || Math.random()} // Fallback key just in case id is missing
+              className="overflow-hidden hover:shadow-lg transition-all cursor-pointer hover:border-primary/50"
+              onClick={() => setSelectedIP(ip)}
+            >
                   <div className="aspect-square bg-muted relative">
                     <img
                       src={ip.imageUrl}
@@ -2767,7 +2770,7 @@ export default function MyIPPage() {
                         </Badge>
                       )}
                     </div>
-                    
+
                     {/* Resume/Sync Overlay for Pending IPs */}
                     {isPending && isConnected && (
                       <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
@@ -2789,7 +2792,7 @@ export default function MyIPPage() {
                         </Button>
                       </div>
                     )}
-                    
+
                     {/* Mint Overlay for Unminted IPs */}
                     {isUnminted && !isPending && isConnected && (
                       <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
@@ -2822,11 +2825,11 @@ export default function MyIPPage() {
                       </div>
                       {getStatusBadge(ip)}
                     </div>
-                    
+
                     <p className="text-sm text-muted-foreground line-clamp-2">
                       {ip.description}
                     </p>
-                    
+
                     {ip.tags && ip.tags.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {ip.tags.slice(0, 3).map((tag, i) => (
@@ -2836,7 +2839,7 @@ export default function MyIPPage() {
                         ))}
                       </div>
                     )}
-                    
+
                     <div className="flex items-center justify-between pt-2 border-t">
                       {ip.licensable !== false && (ip.status === 'minted' || ip.nftAssetId) ? (
                         <div className="flex items-center gap-1 text-green-500 text-sm">
@@ -2862,13 +2865,13 @@ export default function MyIPPage() {
                       ) : (
                         <span className="text-sm text-yellow-500">Connect wallet to mint</span>
                       )}
-                      
+
                       <Button variant="ghost" size="sm" className="text-xs">
                         <Eye className="w-3 h-3 mr-1" />
                         Details
                       </Button>
                     </div>
-                    
+
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Uses: {ip.usageCount || 0}</span>
                       <span>Revenue: ${ip.totalRevenue?.toFixed(2) || '0.00'}</span>
@@ -2880,7 +2883,7 @@ export default function MyIPPage() {
           </div>
         )}
       </div>
-      
+
       {/* Initial Tutorial Tooltip */}
       {tutorialStep === 1 && (
         <div className="fixed inset-0 bg-black/50 z-40 flex items-center justify-center">
