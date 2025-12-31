@@ -13,9 +13,12 @@ import {
   Wallet,
   Coins,
   DollarSign,
+  CheckCircle,
   Loader2,
+  TrendingUp,
   ExternalLink,
   RefreshCcw,
+  ArrowRight,
   Gift,
   AlertCircle
 } from 'lucide-react';
@@ -33,6 +36,7 @@ export default function ClaimPage() {
   const [claimableTokens, setClaimableTokens] = useState([]);
   const [revenuePools, setRevenuePools] = useState([]);
 
+  const [optingIn, setOptingIn] = useState(null);
   const [claimingTokens, setClaimingTokens] = useState(null);
   const [claimingRevenue, setClaimingRevenue] = useState(null);
   const [claimAmounts, setClaimAmounts] = useState({});
@@ -175,19 +179,23 @@ export default function ClaimPage() {
       const poolsWithClaimInfo = await Promise.all(
         ipsWithPools.map(async (ip) => {
           try {
+            // FIX: Pass ipId to the API
             const res = await fetch(
-              `/api/revenue-pool/claim?appId=${Number(ip.revenuePoolAppId)}&userAddress=${accountAddress}`
+              `/api/revenue-pool/claim?appId=${Number(ip.revenuePoolAppId)}&userAddress=${accountAddress}&ipId=${ip.id}`
             );
             if (res.ok) {
               const claimData = await res.json();
-              return { ...ip, claimInfo: claimData };
+              // Only return if pool initialized (not null)
+              if (claimData.pool) {
+                  return { ...ip, claimInfo: claimData };
+              }
             }
           } catch (err) {}
-          return { ...ip, claimInfo: null };
+          return null; 
         })
       );
 
-      const visiblePools = poolsWithClaimInfo.filter(pool => pool.claimInfo);
+      const visiblePools = poolsWithClaimInfo.filter(pool => pool !== null);
       setRevenuePools(visiblePools);
     } catch (error) {
       console.error('Error fetching pools:', error);
@@ -254,8 +262,11 @@ export default function ClaimPage() {
 
   const handleClaimRevenue = async (pool) => {
     if (!isConnected) return toast.error('Connect wallet');
-    const amount = claimAmounts[pool.id] || pool.claimInfo?.user?.claimableAmount;
-    if (!amount) return toast.error('Nothing to claim');
+    // For Global Pool, you claim EVERYTHING you are owed at once.
+    // The amount input is ignored by the contract logic usually (it calculates pro-rata), 
+    // but we pass it if the API expects it.
+    const amount = pool.claimInfo?.user?.claimableAmount;
+    if (!amount || amount <= 0) return toast.error('Nothing to claim');
 
     setClaimingRevenue(pool.id);
     try {
@@ -266,7 +277,8 @@ export default function ClaimPage() {
           claimerAddress: accountAddress,
           appId: Number(pool.revenuePoolAppId),
           amount: parseInt(amount),
-          userTokenBalance: Number(pool.claimInfo?.user?.tokenBalance || 0)
+          userTokenBalance: Number(pool.claimInfo?.user?.tokenBalance || 0),
+          ipId: pool.id // FIX: Pass IP ID
         }, bigintReplacer)
       });
       const data = await res.json();
@@ -464,13 +476,6 @@ export default function ClaimPage() {
                         </div>
 
                         <div className="flex items-center gap-2 w-full md:w-auto">
-                          <Input 
-                            type="number" 
-                            placeholder="Amount" 
-                            className="w-32"
-                            value={claimAmounts[pool.id] ? claimAmounts[pool.id] / 1000000 : ''}
-                            onChange={e => setClaimAmounts({...claimAmounts, [pool.id]: Math.floor(parseFloat(e.target.value || 0) * 1000000)})}
-                          />
                           <Button 
                             onClick={() => handleClaimRevenue(pool)} 
                             disabled={claimingRevenue === pool.id || (pool.claimInfo?.user?.claimableAmount || 0) <= 0}
