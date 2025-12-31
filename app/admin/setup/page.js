@@ -14,7 +14,7 @@ export default function SetupPage() {
 
         setIsLoading(true);
         setStatus('Deploying Global Pool... (This may take 10-20 seconds)');
-        
+
         try {
             const res = await fetch('/api/admin/setup', {
                 method: 'POST',
@@ -24,9 +24,9 @@ export default function SetupPage() {
                     adminMnemonic: mnemonic 
                 })
             });
-            
+
             const data = await res.json();
-            
+
             if (data.success) {
                 setStatus(
                     `✅ SUCCESS!\n\n` +
@@ -52,7 +52,7 @@ export default function SetupPage() {
         <div className="min-h-screen bg-gray-50 p-8 flex items-center justify-center">
             <div className="bg-white p-8 rounded-lg shadow-lg max-w-lg w-full space-y-6">
                 <h1 className="text-2xl font-bold text-gray-900">Admin Setup: Deploy Pool</h1>
-                
+
                 <div className="bg-blue-50 text-blue-800 p-4 rounded text-sm">
                     This tool deploys the <strong>Global Revenue Pool</strong> smart contract. 
                     You only need to do this once.

@@ -13,12 +13,9 @@ import {
   Wallet,
   Coins,
   DollarSign,
-  CheckCircle,
   Loader2,
-  TrendingUp,
   ExternalLink,
   RefreshCcw,
-  ArrowRight,
   Gift,
   AlertCircle
 } from 'lucide-react';
@@ -36,7 +33,6 @@ export default function ClaimPage() {
   const [claimableTokens, setClaimableTokens] = useState([]);
   const [revenuePools, setRevenuePools] = useState([]);
 
-  const [optingIn, setOptingIn] = useState(null);
   const [claimingTokens, setClaimingTokens] = useState(null);
   const [claimingRevenue, setClaimingRevenue] = useState(null);
   const [claimAmounts, setClaimAmounts] = useState({});
@@ -210,79 +206,47 @@ export default function ClaimPage() {
     }
   }, [isConnected, accountAddress, fetchData]);
 
-  // --- CRITICAL FIX: OPT-IN WAIT ---
-  const handleOptIn = async (token) => {
-    if (!isConnected) return toast.error('Connect wallet');
-    setOptingIn(token.revenueTokenId);
-    try {
-      const res = await fetch('/api/revenue-tokens/claimable', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userAddress: accountAddress, revenueTokenId: token.revenueTokenId }, bigintReplacer)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      const signed = await signTransactionGroup([new Uint8Array(Buffer.from(data.transaction, 'base64'))]);
-      if (!signed?.length) throw new Error('Cancelled');
-
-      const algosdk = (await import('algosdk')).default;
-      const client = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
-
-      const { txId } = await client.sendRawTransaction(signed[0]).do();
-
-      // FIX: Wait for confirmation!
-      toast.loading('Confirming Opt-In (this takes ~30s)...', { id: 'optin' });
-      await algosdk.waitForConfirmation(client, txId, 12);
-
-      toast.success('Opted In!', { id: 'optin' });
-      await fetchData();
-    } catch (e) {
-      // Even if timeout happens, it might have succeeded.
-      if (e.message?.includes('rounds')) {
-         toast.success('Opt-in likely succeeded. Refreshing...', { id: 'optin' });
-         await fetchData();
-      } else {
-         toast.error(e.message, { id: 'optin' });
-      }
-    } finally {
-      setOptingIn(null);
-    }
-  };
-
+  // --- ATOMIC OPT-IN & CLAIM ---
   const handleClaimTokens = async (token) => {
     if (!isConnected) return toast.error('Connect wallet');
     setClaimingTokens(token.ipId);
+
     try {
+      // 1. Get Group Transaction (Opt-In + Claim)
       const res = await fetch('/api/revenue-tokens/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userAddress: accountAddress, ipId: token.ipId }, bigintReplacer)
       });
       const data = await res.json();
-      if (!res.ok) {
-        if(data.needsOptIn) {
-          toast.error('Please Opt-In first. Refreshing...');
-          await fetchData(); // Force refresh to show Opt-In button
-          return;
-        }
-        throw new Error(data.error);
-      }
+      if (!res.ok) throw new Error(data.error);
 
-      const signed = await signTransactionGroup([new Uint8Array(Buffer.from(data.transaction, 'base64'))]);
-      if (!signed?.length) throw new Error('Cancelled');
+      // 2. Sign Group
+      const txns = data.transactions || [data.transaction]; // Handle array or single
+      const txnBytes = txns.map(t => new Uint8Array(Buffer.from(t, 'base64')));
 
+      toast.loading('Please sign the transaction group...', { id: 'claim' });
+      const signed = await signTransactionGroup(txnBytes);
+      if (!signed?.length) throw new Error('Signing cancelled');
+
+      // 3. Submit
+      toast.loading('Submitting claim...', { id: 'claim' });
       const submit = await fetch('/api/revenue-tokens/claim', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ signedTxn: Buffer.from(signed[0]).toString('base64') })
+        body: JSON.stringify({ 
+            signedTxns: signed.map(s => Buffer.from(s).toString('base64')) 
+        })
       });
-      if (!submit.ok) throw new Error('Claim failed');
 
-      toast.success(`Claimed ${data.claimInfo?.tokensToTransfer || ''} tokens!`);
+      const subData = await submit.json();
+      if (!submit.ok) throw new Error(subData.error || 'Claim failed');
+
+      toast.success('Successfully claimed tokens!', { id: 'claim' });
       await fetchData();
+
     } catch (e) {
-      toast.error(e.message);
+      toast.error(e.message, { id: 'claim' });
     } finally {
       setClaimingTokens(null);
     }
@@ -329,8 +293,8 @@ export default function ClaimPage() {
   };
 
   // Render Stats
-  const totalClaimableTokens = claimableTokens.reduce((sum, t) => sum + (t.claimableAmount || 0), 0);
-  const totalOwnedTokens = claimableTokens.reduce((sum, t) => sum + (t.existingBalance || 0), 0);
+  const totalClaimableTokens = claimableTokens.reduce((sum, t) => sum + (Number(t.rawClaimable) || 0), 0);
+  const totalOwnedTokens = claimableTokens.reduce((sum, t) => sum + (Number(t.existingBalance) || 0), 0);
   const totalClaimableUSDC = revenuePools.reduce((sum, p) => sum + (p.claimInfo?.user?.claimableAmount || 0), 0);
 
   return (
@@ -454,19 +418,21 @@ export default function ClaimPage() {
                             <p className="text-xs text-muted-foreground">Available</p>
                             <p className="text-xl font-bold text-green-600">{t.claimableAmount}</p>
                           </div>
-                          {t.needsOptIn ? (
-                            <Button onClick={() => handleOptIn(t)} disabled={optingIn === t.revenueTokenId}>
-                              {optingIn === t.revenueTokenId ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Opt-In'}
-                            </Button>
-                          ) : (
-                            <Button 
-                              onClick={() => handleClaimTokens(t)} 
-                              disabled={claimingTokens === t.ipId || t.claimableAmount <= 0}
-                              variant={t.claimableAmount > 0 ? "default" : "secondary"}
-                            >
-                              {claimingTokens === t.ipId ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Claim'}
-                            </Button>
-                          )}
+
+                          {/* ATOMIC CLAIM BUTTON */}
+                          <Button 
+                            onClick={() => handleClaimTokens(t)} 
+                            disabled={claimingTokens === t.ipId || t.rawClaimable <= 0}
+                            variant={t.rawClaimable > 0 ? "default" : "secondary"}
+                          >
+                            {claimingTokens === t.ipId ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : t.needsOptIn ? (
+                              'Opt-In & Claim' 
+                            ) : (
+                              'Claim Tokens'
+                            )}
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
