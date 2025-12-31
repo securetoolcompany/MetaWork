@@ -1,0 +1,455 @@
+#pragma version 8
+
+// MetaWork Global Revenue Pool - Single App for All Products
+// Each product stored in a box with prefix "p_"
+// Box structure: [0:8] rev_asa_id, [8:16] total_deposited, [16:24] total_claimed
+
+// ==================
+// ON CREATE
+// ==================
+// Args: [metawork_wallet_address]
+txn ApplicationID
+int 0
+==
+bnz handle_creation
+
+// ==================
+// ON COMPLETION CHECKS
+// ==================
+txn OnCompletion
+int DeleteApplication
+==
+bnz reject
+
+txn OnCompletion
+int UpdateApplication
+==
+bnz reject
+
+txn OnCompletion
+int CloseOut
+==
+bnz approve
+
+txn OnCompletion
+int OptIn
+==
+bnz approve
+
+// ==================
+// METHOD ROUTER
+// ==================
+txna ApplicationArgs 0
+byte "create_pool"
+==
+bnz handle_create_pool
+
+txna ApplicationArgs 0
+byte "claim_rev_tokens"
+==
+bnz handle_claim_tokens
+
+txna ApplicationArgs 0
+byte "opt_in_usdc"
+==
+bnz handle_opt_in_usdc
+
+txna ApplicationArgs 0
+byte "deposit_usdc"
+==
+bnz handle_deposit
+
+txna ApplicationArgs 0
+byte "claim_revenue"
+==
+bnz handle_claim_revenue
+
+txna ApplicationArgs 0
+byte "get_info"
+==
+bnz handle_get_info
+
+// Unknown method
+err
+
+// ==================
+// HANDLE CREATION
+// ==================
+handle_creation:
+    // Store MetaWork wallet address
+    byte "mw_wallet"
+    txna ApplicationArgs 0
+    app_global_put
+    
+    byte "init"
+    int 1
+    app_global_put
+    
+    int 1
+    return
+
+// ==================
+// CREATE POOL
+// ==================
+// Group: [Payment, AppCall]
+// Args: ["create_pool", product_id]
+handle_create_pool:
+    // Verify group structure
+    global GroupSize
+    int 2
+    ==
+    assert
+    
+    // Verify payment in tx0
+    gtxn 0 TypeEnum
+    int pay
+    ==
+    assert
+    
+    gtxn 0 Receiver
+    global CurrentApplicationAddress
+    ==
+    assert
+    
+    gtxn 0 Amount
+    int 111000
+    >=
+    assert
+    
+    // Verify same sender
+    gtxn 0 Sender
+    txn Sender
+    ==
+    assert
+    
+    // Build box key: "p_" + product_id
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    
+    // Create box (128 bytes)
+    int 128
+    box_create
+    assert
+    
+    // Create Revenue ASA via inner txn
+    itxn_begin
+    
+    int acfg
+    itxn_field TypeEnum
+    
+    int 100
+    itxn_field ConfigAssetTotal
+    
+    int 0
+    itxn_field ConfigAssetDecimals
+    
+    int 0
+    itxn_field ConfigAssetDefaultFrozen
+    
+    global CurrentApplicationAddress
+    itxn_field ConfigAssetManager
+    
+    global CurrentApplicationAddress
+    itxn_field ConfigAssetReserve
+    
+    byte "MWREV_"
+    txna ApplicationArgs 1
+    concat
+    itxn_field ConfigAssetName
+    
+    byte "MWREV"
+    itxn_field ConfigAssetUnitName
+    
+    int 0
+    itxn_field Fee
+    
+    itxn_submit
+    
+    // Store ASA ID in box (first 8 bytes)
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    int 0
+    itxn CreatedAssetID
+    itob
+    box_replace
+    
+    // Log created asset ID
+    byte "rev_asa:"
+    itxn CreatedAssetID
+    itob
+    concat
+    log
+    
+    int 1
+    return
+
+// ==================
+// CLAIM REV TOKENS
+// ==================
+// Args: ["claim_rev_tokens", product_id, amount]
+handle_claim_tokens:
+    // Build box key
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    
+    // Get box value
+    box_get
+    assert // Box must exist
+    
+    // Extract rev_asa_id (first 8 bytes)
+    int 0
+    int 8
+    extract3
+    btoi
+    
+    // Store ASA ID for inner txn
+    store 0
+    
+    // Get claim amount
+    txna ApplicationArgs 2
+    btoi
+    store 1
+    
+    // Transfer tokens via inner txn
+    itxn_begin
+    
+    int axfer
+    itxn_field TypeEnum
+    
+    txn Sender
+    itxn_field AssetReceiver
+    
+    load 1
+    itxn_field AssetAmount
+    
+    load 0
+    itxn_field XferAsset
+    
+    int 0
+    itxn_field Fee
+    
+    itxn_submit
+    
+    int 1
+    return
+
+// ==================
+// OPT IN USDC
+// ==================
+handle_opt_in_usdc:
+    itxn_begin
+    
+    int axfer
+    itxn_field TypeEnum
+    
+    global CurrentApplicationAddress
+    itxn_field AssetReceiver
+    
+    int 0
+    itxn_field AssetAmount
+    
+    int 10458941  // USDC Testnet
+    itxn_field XferAsset
+    
+    int 0
+    itxn_field Fee
+    
+    itxn_submit
+    
+    int 1
+    return
+
+// ==================
+// DEPOSIT USDC
+// ==================
+// Group: [USDC transfer, AppCall]
+// Args: ["deposit_usdc", product_id]
+handle_deposit:
+    // Verify preceding USDC transfer
+    txn GroupIndex
+    int 0
+    >
+    assert
+    
+    txn GroupIndex
+    int 1
+    -
+    gtxns TypeEnum
+    int axfer
+    ==
+    assert
+    
+    txn GroupIndex
+    int 1
+    -
+    gtxns XferAsset
+    int 10458941  // USDC
+    ==
+    assert
+    
+    // Build box key
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    store 0  // box_key
+    
+    // Get current total_deposited (offset 8)
+    load 0
+    box_get
+    assert
+    int 8
+    int 8
+    extract3
+    btoi
+    store 1  // current_deposited
+    
+    // Get deposit amount
+    txn GroupIndex
+    int 1
+    -
+    gtxns AssetAmount
+    store 2  // deposit_amount
+    
+    // Update total_deposited
+    load 0
+    int 8
+    load 1
+    load 2
+    +
+    itob
+    box_replace
+    
+    // Log
+    byte "deposited:"
+    load 2
+    itob
+    concat
+    log
+    
+    int 1
+    return
+
+// ==================
+// CLAIM REVENUE
+// ==================
+// Args: ["claim_revenue", product_id, user_token_balance]
+handle_claim_revenue:
+    // Build box key
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    store 0  // box_key
+    
+    // Get box data
+    load 0
+    box_get
+    assert
+    store 1  // box_data
+    
+    // Get total_deposited (offset 8)
+    load 1
+    int 8
+    int 8
+    extract3
+    btoi
+    store 2  // total_deposited
+    
+    // Get total_claimed (offset 16)
+    load 1
+    int 16
+    int 8
+    extract3
+    btoi
+    store 3  // total_claimed
+    
+    // Calculate pool balance
+    load 2
+    load 3
+    -
+    store 4  // pool_balance
+    
+    // Get user token balance
+    txna ApplicationArgs 2
+    btoi
+    store 5  // user_tokens
+    
+    // Calculate claimable: (pool_balance * user_tokens) / 100
+    load 4
+    load 5
+    *
+    int 100
+    /
+    store 6  // claimable
+    
+    // Must have something to claim
+    load 6
+    int 0
+    >
+    assert
+    
+    // Transfer USDC
+    itxn_begin
+    
+    int axfer
+    itxn_field TypeEnum
+    
+    txn Sender
+    itxn_field AssetReceiver
+    
+    load 6
+    itxn_field AssetAmount
+    
+    int 10458941  // USDC
+    itxn_field XferAsset
+    
+    int 0
+    itxn_field Fee
+    
+    itxn_submit
+    
+    // Update total_claimed
+    load 0
+    int 16
+    load 3
+    load 6
+    +
+    itob
+    box_replace
+    
+    // Log
+    byte "claimed:"
+    load 6
+    itob
+    concat
+    log
+    
+    int 1
+    return
+
+// ==================
+// GET INFO
+// ==================
+// Args: ["get_info", product_id]
+handle_get_info:
+    byte "p_"
+    txna ApplicationArgs 1
+    concat
+    box_get
+    assert
+    log
+    int 1
+    return
+
+// ==================
+// UTILITY LABELS
+// ==================
+approve:
+    int 1
+    return
+
+reject:
+    int 0
+    return

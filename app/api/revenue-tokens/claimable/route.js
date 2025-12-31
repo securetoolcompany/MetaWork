@@ -1,159 +1,151 @@
 import { NextResponse } from 'next/server';
 import algosdk from 'algosdk';
-import { getAlgodClient, getTransactionParams } from '@/lib/algorand';
 import { connectToDatabase } from '@/lib/mongodb';
 import { safeJson } from '@/lib/utils';
 
-/**
- * GET /api/revenue-tokens/claimable
- * Get claimable revenue tokens for a user
- */
+export const dynamic = 'force-dynamic';
+
+function getLocalClient() {
+  return new algosdk.Algodv2(
+    process.env.ALGOD_TOKEN || '', 
+    process.env.ALGOD_SERVER || 'https://testnet-api.algonode.cloud', 
+    process.env.ALGOD_PORT || ''
+  );
+}
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const userAddress = searchParams.get('userAddress');
 
-    if (!userAddress) {
-      return NextResponse.json({ error: 'userAddress is required' }, { status: 400 });
-    }
-
-    console.log('[claimable] Searching for wallet:', userAddress);
+    if (!userAddress) return NextResponse.json({ error: 'userAddress is required' }, { status: 400 });
 
     const { db } = await connectToDatabase();
 
-    // Find all IPs where user is a stakeholder and has revenue tokens
-    // Use case-insensitive regex for address matching
-    // Support both field names: revenueTokenId (old) and revenueTokenAssetId (new)
-    const addressRegex = new RegExp('^' + userAddress + '$', 'i');
+    // 1. Fetch relevant IPs (Owner or Stakeholder)
+    const userRegex = new RegExp(`^${userAddress}$`, 'i');
     const ips = await db.collection('ip_assets').find({
-      'stakeholders.address': { $regex: addressRegex },
-      $or: [
-        { revenueTokenId: { $exists: true, $ne: null } },
-        { revenueTokenAssetId: { $exists: true, $ne: null } }
+      $and: [
+        { revenuePoolAppId: { $exists: true, $ne: null } },
+        {
+          $or: [
+            { 'stakeholders.address': { $regex: userRegex } },
+            { ownerWallet: { $regex: userRegex } }
+          ]
+        }
       ]
     }).toArray();
 
-    console.log('[claimable] Found IPs with revenue tokens:', ips.length);
+    const algodClient = getLocalClient();
 
-    // Also log all IPs where user is stakeholder (for debugging)
-    const allStakeholderIPs = await db.collection('ip_assets').find({
-      'stakeholders.address': { $regex: addressRegex }
-    }).toArray();
-    console.log('[claimable] Total IPs where user is stakeholder:', allStakeholderIPs.length);
-    
-    // Debug: Show what token IDs exist
-    for (const ip of allStakeholderIPs) {
-      const tokenId = ip.revenueTokenAssetId ?? ip.revenueTokenId;
-      console.log(`[claimable] IP "${ip.name}" (${ip.id}): tokenId=${tokenId}, status=${ip.status}`);
-    }
-
-    const algodClient = getAlgodClient();
-    
-    // Check user's account for opted-in assets
+    // 2. Fetch User's Wallet Assets
     let userAssets = [];
     try {
       const accountInfo = await algodClient.accountInformation(userAddress).do();
       userAssets = accountInfo.assets || [];
-      console.log('[claimable] User has', userAssets.length, 'opted-in assets');
     } catch (err) {
-      console.log('[claimable] Could not fetch user assets:', err.message);
+      console.error('Failed to fetch account info:', err.message);
     }
 
     const claimableTokens = [];
 
     for (const ip of ips) {
-      // Case-insensitive stakeholder matching
+      let revenueTokenId = Number(ip.revenueTokenAssetId || ip.revenueTokenId);
+
+      // --- SELF-HEALING LOGIC START ---
+      // Verify DB Token ID against Chain if pool exists
+      if (ip.revenuePoolAppId) {
+        try {
+           // If we don't have an ID, or if we have one but the user doesn't seem to have it...
+           // Let's check the TRUTH on the blockchain.
+           const userHasAsset = userAssets.some(a => Number(a['asset-id']) === revenueTokenId);
+
+           if (!revenueTokenId || !userHasAsset) {
+             const appInfo = await algodClient.getApplicationByID(Number(ip.revenuePoolAppId)).do();
+             const globalState = appInfo.params?.['global-state'] || [];
+             const idItem = globalState.find(k => Buffer.from(k.key, 'base64').toString() === 'rev_token_id');
+
+             if (idItem?.value?.uint) {
+               const realId = Number(idItem.value.uint);
+
+               // If DB is wrong, update it!
+               if (realId !== revenueTokenId) {
+                 console.log(`[Auto-Fix] IP ${ip.name}: Updating Token ID ${revenueTokenId} -> ${realId}`);
+                 await db.collection('ip_assets').updateOne({ _id: ip._id }, { $set: { revenueTokenAssetId: realId, revenueTokenId: realId } });
+                 revenueTokenId = realId; // Use the real ID for the rest of this request
+               }
+             }
+           }
+        } catch (e) { console.error(`Self-heal failed for ${ip.name}:`, e.message); }
+      }
+      // --- SELF-HEALING LOGIC END ---
+
+      if (!revenueTokenId) continue;
+
       const stakeholder = ip.stakeholders?.find(s => 
-        s.address.toLowerCase() === userAddress.toLowerCase()
+        s.address && s.address.toLowerCase() === userAddress.toLowerCase()
       );
-      
-      console.log('[claimable] Stakeholder match for', ip.name, ':', stakeholder ? `${stakeholder.percentage}%` : 'NOT FOUND');
-      
+
       if (!stakeholder) continue;
 
-      // Get revenue token ID (support both field names) and convert to Number
-      const revenueTokenId = Number(ip.revenueTokenAssetId ?? ip.revenueTokenId);
-      if (!revenueTokenId && revenueTokenId !== 0) {
-        console.log('[claimable] No token ID for IP:', ip.name);
-        continue;
-      }
-      
-      // Skip if token ID is 0 (invalid/not set)
-      if (revenueTokenId === 0) {
-        console.log('[claimable] Token ID is 0 (not set) for IP:', ip.name);
-        continue;
-      }
-
-      // Check if user has opted in to this token
+      // 3. Match Logic
       const userAsset = userAssets.find(a => Number(a['asset-id']) === revenueTokenId);
       const hasOptedIn = !!userAsset;
-      
-      // Check if user already has tokens (already claimed) - convert BigInt to Number
+
       const existingBalance = userAsset ? Number(userAsset.amount) : 0;
-      
-      // Calculate claimable amount
-      const totalTokens = 100; // 100 tokens = 100%
-      const allocatedTokens = Math.floor((stakeholder.percentage / 100) * totalTokens);
-      const claimableAmount = allocatedTokens - existingBalance;
 
-      console.log('[claimable] Token', revenueTokenId, ': allocated=', allocatedTokens, 'existing=', existingBalance, 'claimable=', claimableAmount, 'optedIn=', hasOptedIn);
+      // Calculate Claimable (Basis Points Logic: Percentage * 100 * 10000 Scale)
+      // Standard: 100 Tokens = 100,000,000 micro-units
+      // Allocation: (Percentage / 100) * 100,000,000
+      // Since percentage is stored as 0-100 float:
+      const totalSupplyMicro = 100000000; // 100 Tokens * 10^6
+      const allocatedMicro = Math.floor((Number(stakeholder.percentage) / 100) * totalSupplyMicro);
 
-      // Show ALL tokens where user is stakeholder (not just those with claimableAmount > 0)
+      const claimableAmount = Math.max(0, allocatedMicro - existingBalance);
+
+      // Format for UI (Display as "Tokens", not micro-units)
+      const displayClaimable = (claimableAmount / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
+      const displayAllocated = (allocatedMicro / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
+      const displayBalance = (existingBalance / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
+
       claimableTokens.push({
         ipId: ip.id,
         ipName: ip.name,
-        ipImage: ip.imageUrl || ip.image,
-        revenueTokenId: Number(revenueTokenId),
+        imageUrl: ip.imageUrl || ip.image,
+        revenueTokenId,
         revenuePoolAppId: Number(ip.revenuePoolAppId),
         stakeholderPercentage: Number(stakeholder.percentage),
-        allocatedTokens: Number(allocatedTokens),
-        existingBalance: Number(existingBalance),
-        claimableAmount: Math.max(0, Number(claimableAmount)),
+        allocatedTokens: displayAllocated,
+        existingBalance: displayBalance,
+        claimableAmount: displayClaimable, // String for UI
+        rawClaimable: claimableAmount,     // Number for Logic
         hasOptedIn,
         needsOptIn: !hasOptedIn
       });
     }
 
-    console.log('[claimable] Returning', claimableTokens.length, 'claimable tokens');
-
-    // Use safeJson to ensure no BigInt values in response
     return NextResponse.json(safeJson({
       success: true,
-      userAddress,
-      claimableTokens,
-      totalClaimable: claimableTokens.reduce((sum, t) => sum + t.claimableAmount, 0)
+      items: claimableTokens,
+      claimableTokens // Legacy support
     }));
 
   } catch (error) {
-    console.error('[claimable] Error:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Failed to fetch claimable tokens'
-    }, { status: 500 });
+    console.error('GET Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
-/**
- * POST /api/revenue-tokens/opt-in
- * Create opt-in transaction for a revenue token
- */
 export async function POST(request) {
   try {
     const body = await request.json();
     const { userAddress, revenueTokenId } = body;
 
-    if (!userAddress || !revenueTokenId) {
-      return NextResponse.json({ 
-        error: 'userAddress and revenueTokenId are required' 
-      }, { status: 400 });
-    }
+    if (!userAddress || !revenueTokenId) return NextResponse.json({ error: 'Missing requirements' }, { status: 400 });
 
-    if (!algosdk.isValidAddress(userAddress)) {
-      return NextResponse.json({ error: 'Invalid Algorand address' }, { status: 400 });
-    }
+    const algodClient = getLocalClient();
+    const suggestedParams = await algodClient.getTransactionParams().do();
 
-    const suggestedParams = await getTransactionParams();
-
-    // Create opt-in transaction (0-amount transfer to self)
     const optInTxn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
       sender: userAddress,
       receiver: userAddress,
@@ -162,20 +154,11 @@ export async function POST(request) {
       suggestedParams
     });
 
-    const txnBytes = algosdk.encodeUnsignedTransaction(optInTxn);
-    const txnBase64 = Buffer.from(txnBytes).toString('base64');
-
-    return NextResponse.json(safeJson({
-      success: true,
-      transaction: txnBase64,
-      txnId: optInTxn.txID(),
-      message: 'Sign this transaction to opt-in to the revenue token'
-    }));
+    const txnBase64 = Buffer.from(algosdk.encodeUnsignedTransaction(optInTxn)).toString('base64');
+    return NextResponse.json(safeJson({ success: true, transaction: txnBase64 }));
 
   } catch (error) {
-    console.error('Error creating opt-in transaction:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Failed to create opt-in transaction'
-    }, { status: 500 });
+    console.error('POST Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
