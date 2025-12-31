@@ -180,11 +180,11 @@ def approval_program():
         # Create box key
         box_key.store(product_box_key(product_id)),
         
-        # Verify box doesn't already exist
-        Assert(Not(App.box_exists(box_key.load()))),
+        # Verify box doesn't already exist (try to get returns hasValue=false)
+        Assert(Not(App.box_get(box_key.load()).hasValue())),
         
         # Create the product box
-        Pop(App.box_create(box_key.load(), box_size)),
+        Assert(App.box_create(box_key.load(), box_size)),
         
         # Create Revenue ASA via inner transaction
         InnerTxnBuilder.Begin(),
