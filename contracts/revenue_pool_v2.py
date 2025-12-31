@@ -21,7 +21,7 @@ from pyteal import *
 # ============================================================================
 
 USDC_ASSET_ID = Int(10458941)  # Testnet USDC
-TOTAL_REVENUE_TOKENS = Int(100)
+TOTAL_REVENUE_TOKENS = Int(100000000)
 
 # ============================================================================
 # GLOBAL STATE KEYS

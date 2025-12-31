@@ -71,7 +71,7 @@ load 7
 txna ApplicationArgs 2
 btoi
 *
-int 100
+int 100000000  // UPDATED: Divide by new Total Supply (100m)
 /
 store 8
 txna ApplicationArgs 1
@@ -217,7 +217,7 @@ app_global_get
 assert
 txna ApplicationArgs 2
 btoi
-int 100
+int 10000  // UPDATED: Check against 10000 Basis Points (100%)
 <=
 assert
 txna ApplicationArgs 2
@@ -230,6 +230,8 @@ txna ApplicationArgs 1
 concat
 txna ApplicationArgs 2
 btoi
+int 10000 // UPDATED: Scale BPS (2250) to Micro-Units (22,500,000)
+*
 itob
 int 0
 itob
@@ -276,9 +278,9 @@ assert
 itxn_begin
 int acfg
 itxn_field TypeEnum
-int 100
+int 100000000 // UPDATED: Total Supply 100m (allows decimals)
 itxn_field ConfigAssetTotal
-int 0
+int 6 // UPDATED: 6 Decimals (Standard)
 itxn_field ConfigAssetDecimals
 int 0
 itxn_field ConfigAssetDefaultFrozen

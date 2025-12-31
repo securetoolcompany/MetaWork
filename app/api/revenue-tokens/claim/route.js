@@ -1,163 +1,99 @@
 import { NextResponse } from 'next/server';
 import algosdk from 'algosdk';
-import { getAlgodClient, getTransactionParams, waitForConfirmation } from '@/lib/algorand';
 import { connectToDatabase } from '@/lib/mongodb';
 import { safeJson } from '@/lib/utils';
 
-/**
- * POST /api/revenue-tokens/claim
- * Create transaction to claim revenue tokens FROM THE POOL after opt-in
- * The pool holds all tokens and distributes based on allocation
- */
+export const dynamic = 'force-dynamic';
+
+function getLocalClient() {
+  return new algosdk.Algodv2(
+    process.env.ALGOD_TOKEN || '', 
+    process.env.ALGOD_SERVER || 'https://testnet-api.algonode.cloud', 
+    process.env.ALGOD_PORT || ''
+  );
+}
+
+async function waitForConfirmationLocal(txId) {
+  const client = getLocalClient();
+  const status = await client.status().do();
+  let lastRound = status['last-round'];
+  while (true) {
+    const pendingInfo = await client.pendingTransactionInformation(txId).do();
+    if (pendingInfo['confirmed-round'] !== null && pendingInfo['confirmed-round'] > 0) return pendingInfo;
+    if (pendingInfo['pool-error']) throw new Error(`Rejected: ${pendingInfo['pool-error']}`);
+    await client.statusAfterBlock(lastRound).do();
+    lastRound++;
+  }
+}
+
 export async function POST(request) {
   try {
-    const body = await request.json();
-    const { userAddress, ipId } = body;
-
-    if (!userAddress || !ipId) {
-      return NextResponse.json({ 
-        error: 'userAddress and ipId are required' 
-      }, { status: 400 });
-    }
-
-    if (!algosdk.isValidAddress(userAddress)) {
-      return NextResponse.json({ error: 'Invalid Algorand address' }, { status: 400 });
-    }
+    const { userAddress, ipId } = await request.json();
+    if (!userAddress || !ipId) return NextResponse.json({ error: 'Missing data' }, { status: 400 });
 
     const { db } = await connectToDatabase();
-
-    // Get IP asset
     const ip = await db.collection('ip_assets').findOne({ id: ipId });
-    if (!ip) {
-      return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
-    }
+    if (!ip) return NextResponse.json({ error: 'IP not found' }, { status: 404 });
 
-    // Support both field names: revenueTokenId (old) and revenueTokenAssetId (new)
     const revenueTokenId = Number(ip.revenueTokenAssetId || ip.revenueTokenId);
-    if (!revenueTokenId) {
-      return NextResponse.json({ error: 'IP has no revenue token' }, { status: 400 });
-    }
-
     const revenuePoolAppId = Number(ip.revenuePoolAppId);
-    if (!revenuePoolAppId) {
-      return NextResponse.json({ error: 'IP has no revenue pool' }, { status: 400 });
-    }
 
-    // Find stakeholder allocation - case-insensitive matching
-    const stakeholder = ip.stakeholders?.find(s => 
-      s.address.toLowerCase() === userAddress.toLowerCase()
-    );
-    if (!stakeholder) {
-      return NextResponse.json({ error: 'User is not a stakeholder of this IP' }, { status: 403 });
-    }
+    const stakeholder = ip.stakeholders?.find(s => s.address?.toLowerCase() === userAddress.toLowerCase());
+    if (!stakeholder) return NextResponse.json({ error: 'Not a stakeholder' }, { status: 403 });
 
-    // Calculate tokens allocated
-    const totalTokens = 100;
-    const allocatedTokens = Math.floor((stakeholder.percentage / 100) * totalTokens);
-
-    // Check if user has opted in to the revenue token
-    const algodClient = getAlgodClient();
+    const algodClient = getLocalClient();
     const accountInfo = await algodClient.accountInformation(userAddress).do();
-    const hasOptedIn = accountInfo.assets?.some(a => Number(a['asset-id']) === revenueTokenId);
-
-    if (!hasOptedIn) {
-      return NextResponse.json(safeJson({ 
-        error: 'You must opt-in to the revenue token first',
-        needsOptIn: true,
-        revenueTokenId,
-        revenuePoolAppId
-      }), { status: 400 });
-    }
-
-    // Check existing token balance - convert BigInt to Number
     const userAsset = accountInfo.assets?.find(a => Number(a['asset-id']) === revenueTokenId);
-    const existingBalance = userAsset ? Number(userAsset.amount) : 0;
-    const tokensToTransfer = allocatedTokens - existingBalance;
 
-    if (tokensToTransfer <= 0) {
-      return NextResponse.json(safeJson({ 
-        error: 'All allocated tokens already claimed',
-        allocatedTokens,
-        existingBalance
-      }), { status: 400 });
-    }
+    if (!userAsset) return NextResponse.json({ error: 'Opt-in required', needsOptIn: true }, { status: 400 });
 
-    // Create the claim_tokens transaction to call the pool contract
-    const suggestedParams = await getTransactionParams();
+    // Use Basis Points logic for amount
+    // Total Supply (V2) is 100,000,000
+    const totalTokens = 100000000;
+    const percentage = Number(stakeholder.percentage);
+    const allocated = Math.floor((percentage / 100) * totalTokens);
+    const balance = Number(userAsset.amount);
 
-    // The user calls the pool's claim_tokens function
-    // Use proper box reference with stk_ prefix
-    const boxName = new Uint8Array(Buffer.from(`stk_${userAddress}`));
-    
-    const claimTokensTxn = algosdk.makeApplicationNoOpTxnFromObject({
+    // Safety check: Don't claim if balance is close to allocation
+    const toTransfer = allocated - balance;
+    if (toTransfer <= 0) return NextResponse.json({ error: 'Nothing to claim' }, { status: 400 });
+
+    const params = await algodClient.getTransactionParams().do();
+
+    const boxName = new Uint8Array(Buffer.concat([Buffer.from('stk_'), algosdk.decodeAddress(userAddress).publicKey]));
+
+    // --- CRITICAL FEE FIX ---
+    // Fee: 3000 covers (Call + Inner Asset Transfer + Opcode Budget)
+    const txn = algosdk.makeApplicationNoOpTxnFromObject({
       sender: userAddress,
-      suggestedParams,
       appIndex: revenuePoolAppId,
-      appArgs: [
-        new Uint8Array(Buffer.from('claim_tokens'))
-      ],
+      appArgs: [new Uint8Array(Buffer.from('claim_tokens'))],
       foreignAssets: [revenueTokenId],
-      boxes: [
-        { appIndex: revenuePoolAppId, name: boxName }
-      ]
+      boxes: [{ appIndex: revenuePoolAppId, name: boxName }],
+      suggestedParams: { ...params, fee: 3000, flatFee: true } 
     });
 
-    const txnBytes = algosdk.encodeUnsignedTransaction(claimTokensTxn);
-    const txnBase64 = Buffer.from(txnBytes).toString('base64');
+    const txnBase64 = Buffer.from(algosdk.encodeUnsignedTransaction(txn)).toString('base64');
 
     return NextResponse.json(safeJson({
       success: true,
       transaction: txnBase64,
-      txnId: claimTokensTxn.txID(),
-      claimInfo: {
-        ipId: ip.id,
-        ipName: ip.name,
-        revenueTokenId,
-        revenuePoolAppId,
-        tokensToTransfer,
-        allocatedTokens,
-        existingBalance
-      },
-      message: 'Sign this transaction to claim your revenue tokens from the pool'
+      claimInfo: { tokensToTransfer: toTransfer }
     }));
 
   } catch (error) {
-    console.error('Error creating claim transaction:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Failed to create claim transaction'
-    }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
-/**
- * PUT /api/revenue-tokens/claim
- * Submit signed token claim transaction
- */
 export async function PUT(request) {
   try {
-    const body = await request.json();
-    const { signedTxn } = body;
-
-    if (!signedTxn) {
-      return NextResponse.json({ error: 'signedTxn is required' }, { status: 400 });
-    }
-
-    const signedTxnBytes = new Uint8Array(Buffer.from(signedTxn, 'base64'));
-    const algodClient = getAlgodClient();
-    const { txid } = await algodClient.sendRawTransaction(signedTxnBytes).do();
-    
-    await waitForConfirmation(txid, 10);
-
-    return NextResponse.json(safeJson({
-      success: true,
-      txId: txid,
-      message: 'Revenue tokens claimed successfully from the pool!'
-    }));
-
+    const { signedTxn } = await request.json();
+    const client = getLocalClient();
+    const { txid } = await client.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, 'base64'))).do();
+    await waitForConfirmationLocal(txid);
+    return NextResponse.json({ success: true, txId: txid });
   } catch (error) {
-    console.error('Error claiming tokens:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Failed to claim tokens'
-    }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
