@@ -37,6 +37,7 @@ export async function GET(request) {
     }).toArray();
 
     const algodClient = getLocalClient();
+    const currentPoolId = process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID; // ACTIVE POOL ID
 
     // 2. Fetch User's Wallet Assets
     let userAssets = [];
@@ -50,6 +51,12 @@ export async function GET(request) {
     const claimableTokens = [];
 
     for (const ip of ips) {
+      // FILTER: FLUSH OUT LEGACY MINTS
+      // If the IP's pool ID doesn't match the current active Global Pool, skip it.
+      if (currentPoolId && String(ip.revenuePoolAppId) !== String(currentPoolId)) {
+        continue; 
+      }
+
       let revenueTokenId = Number(ip.revenueTokenAssetId || ip.revenueTokenId);
       if (!revenueTokenId) continue;
 
@@ -65,9 +72,7 @@ export async function GET(request) {
 
       const existingBalance = userAsset ? Number(userAsset.amount) : 0;
 
-      // FIX: Contract uses 0 decimals. 1 Token = 1 Unit.
-      // Total Supply = 100. Allocation is direct percentage.
-      const totalTokens = 100;
+      // Standard: 100 Tokens Total.
       const allocated = Math.floor(Number(stakeholder.percentage)); // 80% = 80 tokens
       const claimableAmount = Math.max(0, allocated - existingBalance);
 
@@ -80,8 +85,8 @@ export async function GET(request) {
         stakeholderPercentage: Number(stakeholder.percentage),
         allocatedTokens: allocated.toString(),
         existingBalance: existingBalance.toString(),
-        claimableAmount: claimableAmount.toString(), // Display
-        rawClaimable: claimableAmount,     // Logic
+        claimableAmount: claimableAmount.toString(),
+        rawClaimable: claimableAmount,
         hasOptedIn,
         needsOptIn: !hasOptedIn
       });
@@ -98,7 +103,6 @@ export async function GET(request) {
   }
 }
 
-// POST endpoint for standalone opt-in (legacy support)
 export async function POST(request) {
   try {
     const body = await request.json();

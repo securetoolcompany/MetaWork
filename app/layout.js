@@ -4,6 +4,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import Sidebar from '@/components/layout/Sidebar';
+import Header from '@/components/layout/Header'; //
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
@@ -25,16 +26,20 @@ export default function RootLayout({ children }) {
             {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
               // Public layout - no sidebar
               <>
+                <Header /> {/* Added Header here */}
                 {children}
                 <Toaster position="top-right" duration={8000} closeButton richColors />
               </>
             ) : (
               // App layout - with sidebar
-              <div className="flex h-screen bg-background">
+              <div className="flex h-screen bg-background text-foreground">
                 <Sidebar />
-                <main className="flex-1 overflow-auto">
-                  {children}
-                </main>
+                <div className="flex-1 flex flex-col overflow-hidden">
+                  <Header /> {/* Added Header here */}
+                  <main className="flex-1 overflow-auto bg-slate-900/50">
+                    {children}
+                  </main>
+                </div>
                 <Toaster position="top-right" duration={8000} closeButton richColors />
               </div>
             )}
@@ -44,4 +49,3 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
-

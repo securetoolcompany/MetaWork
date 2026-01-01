@@ -4,23 +4,20 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Plus, CheckCircle, Clock, Globe, Lock, BarChart3, ArrowLeft, Loader2, Trash2, Image as ImageIcon } from 'lucide-react';
-import Header from '@/components/layout/Header';
+import { Plus, CheckCircle, Clock, Loader2, Trash2, AlertTriangle, Wallet } from 'lucide-react';
+import algosdk from 'algosdk';
 
-// --- BigInt Handling Pattern (Matches lib/utils.js) ---
-const bigintReplacer = (key, value) =>
+// Helper to prevent JSON stringify crashes on BigInts
+const bigintReplacer = (_key, value) =>
   typeof value === 'bigint' ? value.toString() : value;
 
 const IP_CATEGORIES = [
@@ -41,34 +38,52 @@ export default function MyIPPage() {
   const { isAuthenticated, getAuthHeader } = useAuth();
   const { accountAddress, isConnected, signTransactionGroup } = useWallet();
 
+  // --- STATE ---
   const [ipAssets, setIpAssets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [selectedIP, setSelectedIP] = useState(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  // Minting Steps: 1 = Details, 2 = Stakeholders
   const [mintStep, setMintStep] = useState(1);
+
+  // Wallet Balance Check
   const [walletBalance, setWalletBalance] = useState(null);
 
+  // Form Data
   const [formData, setFormData] = useState({
-    name: '', description: '', category: '', 
-    licensable: true, licenseFeeUsd: 2.50, isPublic: true, image: null
+    name: '', 
+    description: '', 
+    category: '', 
+    licensable: true, 
+    licenseFeeUsd: 2.50, 
+    isPublic: true, 
+    image: null
   });
   const [imagePreview, setImagePreview] = useState(null);
+
+  // Stakeholders
   const [stakeholders, setStakeholders] = useState([
     { address: '', allocationType: 2, allocationValue: 80 }
   ]);
-  const [editData, setEditData] = useState(null);
 
-  // Fetch Assets
+  // --- 1. FETCH ASSETS (Strictly Filtered) ---
   const fetchIPAssets = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
       const response = await fetch('/api/ip', { headers: getAuthHeader() });
       if (response.ok) {
         const data = await response.json();
-        setIpAssets(data.ipAssets || []);
+        const rawAssets = data.ipAssets || [];
+        const currentAppId = process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID;
+
+        // FILTER: Keep only unminted IPs OR IPs that match the current Global Pool
+        const cleanAssets = rawAssets.filter(ip => 
+            !ip.revenuePoolAppId || 
+            String(ip.revenuePoolAppId) === String(currentAppId)
+        );
+
+        setIpAssets(cleanAssets);
       }
     } catch (error) {
       console.error('Failed to fetch IP assets:', error);
@@ -77,125 +92,37 @@ export default function MyIPPage() {
     }
   }, [isAuthenticated, getAuthHeader]);
 
-  useEffect(() => { fetchIPAssets(); }, [fetchIPAssets]);
+  useEffect(() => { 
+    if (isAuthenticated) fetchIPAssets(); 
+  }, [isAuthenticated, fetchIPAssets]);
 
-  // Balance Check
-  useEffect(() => {
-    if (isConnected && accountAddress && showCreateDialog) {
-      fetch(`/api/wallet/check-balance?address=${accountAddress}&operation=mint`)
-        .then(res => res.json())
-        .then(setWalletBalance)
-        .catch(console.error);
-    }
-  }, [isConnected, accountAddress, showCreateDialog]);
-
-  // Handle Selection for Edit
-  useEffect(() => {
-    if (selectedIP) {
-      setEditData({
-        name: selectedIP.name || '',
-        description: selectedIP.description || '',
-        category: selectedIP.category || '',
-        licensable: selectedIP.licensable !== false,
-        licenseFeeUsd: selectedIP.licenseFeeUsd || 2.50,
-        isPublic: selectedIP.isPublic !== false
-      });
-    }
-  }, [selectedIP]);
-
-  // --- MINTING LOGIC ---
-  const handleCreateIP = async (e) => {
-    e.preventDefault();
-    if (!isConnected) return toast.error('Please connect your wallet');
-
-    if (mintStep === 1) {
-      if (!formData.image || !formData.name || !formData.category) return toast.error('Missing required fields');
-      if (stakeholders[0] && !stakeholders[0].address) {
-        setStakeholders([{ address: accountAddress, allocationType: 2, allocationValue: 80 }, ...stakeholders.slice(1)]);
-      }
-      return setMintStep(2);
-    }
-
-    const validStakeholders = stakeholders.filter(s => s.address && s.allocationValue > 0).map(s => ({
-      address: s.address, percentage: s.allocationValue, name: 'Stakeholder'
-    }));
-
-    setIsCreating(true);
-    const authHeaders = getAuthHeader();
-
+  // --- 2. WALLET BALANCE CHECK ---
+  const checkWalletBalance = useCallback(async () => {
+    if (!accountAddress) return;
     try {
-      // 1. Upload & Prepare NFT
-      toast.loading('Step 1/2: Preparing NFT...', { id: 'mint' });
-      const form = new FormData();
-      Object.entries(formData).forEach(([k, v]) => form.append(k, v));
-      form.append('stakeholders', JSON.stringify(validStakeholders));
-      form.append('walletAddress', accountAddress);
+      const algod = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
+      const acct = await algod.accountInformation(accountAddress).do();
+      const balanceAlgo = acct.amount / 1000000;
+      const minBalance = acct['min-balance'] / 1000000;
+      const available = balanceAlgo - minBalance;
 
-      const res1 = await fetch('/api/ip/mint-v2', { method: 'POST', body: form, headers: authHeaders });
-      if (!res1.ok) throw new Error((await res1.json()).error);
-      const data1 = await res1.json();
-
-      // 2. Sign NFT Mint
-      toast.loading('Sign NFT Transaction...', { id: 'mint' });
-      const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(data1.transaction, 'base64'))]);
-      if (!signedNft?.length) throw new Error('NFT signing cancelled');
-
-      // 3. Confirm NFT & Get Pool Txns
-      toast.loading('Creating Revenue Pool...', { id: 'mint' });
-      const res2 = await fetch('/api/ip/mint-v2', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        // CRITICAL FIX: Use bigintReplacer here
-        body: JSON.stringify({ 
-          step: 'confirm_nft', 
-          ipAssetId: data1.ipAssetId, 
-          signedTxn: Buffer.from(signedNft[0]).toString('base64') 
-        }, bigintReplacer)
+      // Need ~0.8 ALGO for Mint (0.1 NFT + 0.1 OptIn + 0.5 MBR + Fees)
+      setWalletBalance({
+        total: balanceAlgo,
+        available: available,
+        availableFormatted: available.toFixed(2),
+        isEnough: available > 0.8
       });
-      if (!res2.ok) throw new Error((await res2.json()).error);
-      const data2 = await res2.json();
-
-      // 4. Sign Pool Txns
-      toast.loading(`Sign ${data2.transactions.length} Pool Transactions...`, { id: 'mint' });
-      const poolTxns = data2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
-      const signedPool = await signTransactionGroup(poolTxns);
-      if (!signedPool?.length) throw new Error('Pool signing cancelled');
-
-      // 5. Finalize
-      toast.loading('Finalizing...', { id: 'mint' });
-      const res3 = await fetch('/api/ip/mint-v2', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        // CRITICAL FIX: Use bigintReplacer here
-        body: JSON.stringify({ 
-          step: 'confirm_pool', 
-          ipAssetId: data1.ipAssetId, 
-          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')) 
-        }, bigintReplacer)
-      });
-      if (!res3.ok) throw new Error((await res3.json()).error);
-
-      toast.success('Minted Successfully! 🎉', { id: 'mint' });
-      resetCreateForm();
-      setShowCreateDialog(false);
-      fetchIPAssets();
-
-    } catch (error) {
-      console.error(error);
-      toast.error(error.message || 'Mint failed', { id: 'mint' });
-    } finally {
-      setIsCreating(false);
+    } catch (e) {
+      console.error("Balance check failed:", e);
     }
-  };
+  }, [accountAddress]);
 
-  // Helper Functions
-  const resetCreateForm = () => {
-    setFormData({ name: '', description: '', category: '', licensable: true, licenseFeeUsd: 2.50, isPublic: true, image: null });
-    setImagePreview(null);
-    setMintStep(1);
-    setStakeholders([{ address: accountAddress || '', allocationType: 2, allocationValue: 80 }]);
-  };
+  useEffect(() => {
+    if (showCreateDialog) checkWalletBalance();
+  }, [showCreateDialog, checkWalletBalance]);
 
+  // --- 3. FORM HANDLERS ---
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -212,148 +139,329 @@ export default function MyIPPage() {
     setStakeholders(newStk);
   };
 
-  const canEditIP = (ip) => ip.ownerWallet === accountAddress && isConnected;
-
-  const handleSaveEdit = async () => {
-    if (!selectedIP || !editData || !canEditIP(selectedIP)) return;
-    setIsSaving(true);
-    try {
-      const response = await fetch(`/api/ip/${selectedIP.id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editData)
-      });
-      if (!response.ok) throw new Error((await response.json()).error);
-      const result = await response.json();
-      toast.success('Updated');
-      setSelectedIP(result.ipAsset);
-      setIpAssets(prev => prev.map(ip => ip.id === result.ipAsset.id ? result.ipAsset : ip));
-    } catch (error) { toast.error(error.message); } finally { setIsSaving(false); }
+  const resetCreateForm = () => {
+    setFormData({ name: '', description: '', category: '', licensable: true, licenseFeeUsd: 2.50, isPublic: true, image: null });
+    setImagePreview(null);
+    setMintStep(1);
+    setStakeholders([{ address: accountAddress || '', allocationType: 2, allocationValue: 80 }]);
   };
 
-  const handleDeleteIP = async () => {
-    if (!selectedIP || !canEditIP(selectedIP)) return;
+  // --- 4. MINTING LOGIC (GLOBAL POOL V2) ---
+  const handleCreateIP = async (e) => {
+    e.preventDefault();
+    if (!isConnected) return toast.error('Please connect your wallet');
+    if (walletBalance && !walletBalance.isEnough) return toast.error('Insufficient ALGO balance');
+
+    // Step 1 Validation
+    if (mintStep === 1) {
+      if (!formData.image || !formData.name || !formData.category) return toast.error('Missing required fields');
+      // Set default stakeholder if empty
+      if (stakeholders[0] && !stakeholders[0].address) {
+        setStakeholders([{ address: accountAddress, allocationType: 2, allocationValue: 80 }, ...stakeholders.slice(1)]);
+      }
+      return setMintStep(2);
+    }
+
+    // Step 2 Validation & Preparation
+    const validStakeholders = stakeholders
+      .filter(s => s.address && s.allocationValue > 0)
+      .map(s => ({
+        address: s.address, 
+        percentage: s.allocationValue, 
+        name: 'Stakeholder'
+      }));
+
+    // Check Total %
+    const totalAllocated = validStakeholders.reduce((sum, s) => sum + Number(s.percentage), 0);
+    // Platform takes 20%, so users can allocate up to 80%
+    if (totalAllocated > 80) return toast.error('Total allocation cannot exceed 80% (Platform takes 20%)');
+
+    setIsCreating(true);
+    const authHeaders = getAuthHeader();
+
     try {
-      const response = await fetch(`/api/ip/${selectedIP.id}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error((await response.json()).error);
-      toast.success('Deleted');
-      setIpAssets(prev => prev.filter(ip => ip.id !== selectedIP.id));
-      setSelectedIP(null);
-      setShowDeleteDialog(false);
-    } catch (error) { toast.error(error.message); }
+      // --- A. Upload to Pinata & Create DB Record ---
+      toast.loading('Step 1/3: Uploading & Preparing...', { id: 'mint' });
+      const form = new FormData();
+      Object.entries(formData).forEach(([k, v]) => form.append(k, v));
+      form.append('stakeholders', JSON.stringify(validStakeholders));
+      form.append('walletAddress', accountAddress);
+
+      const res1 = await fetch('/api/ip/mint-v2', { method: 'POST', body: form, headers: authHeaders });
+      if (!res1.ok) throw new Error((await res1.json()).error);
+      const data1 = await res1.json();
+
+      // --- B. Sign NFT Mint Transaction ---
+      toast.loading('Step 2/3: Sign NFT Creation...', { id: 'mint' });
+      const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(data1.transaction, 'base64'))]);
+      if (!signedNft?.length) throw new Error('NFT signing cancelled');
+
+      // --- C. Confirm NFT & Create Pool Box ---
+      toast.loading('Step 3/3: Creating Revenue Pool...', { id: 'mint' });
+
+      // 1. Send signed NFT txn to backend to confirm and prepare Pool Txns
+      const res2 = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ 
+          step: 'confirm_nft', 
+          ipAssetId: data1.ipAssetId, 
+          signedTxn: Buffer.from(signedNft[0]).toString('base64') 
+        }, bigintReplacer)
+      });
+
+      if (!res2.ok) throw new Error((await res2.json()).error);
+      const data2 = await res2.json();
+
+      // 2. Sign the Pool Creation Transactions
+      const poolTxns = data2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
+      const signedPool = await signTransactionGroup(poolTxns);
+      if (!signedPool?.length) throw new Error('Pool signing cancelled');
+
+      // 3. Finalize
+      const res3 = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ 
+          step: 'confirm_pool', 
+          ipAssetId: data1.ipAssetId, 
+          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')) 
+        }, bigintReplacer)
+      });
+
+      if (!res3.ok) throw new Error((await res3.json()).error);
+
+      toast.success('Minted Successfully! 🎉', { id: 'mint' });
+
+      // Reset & Refresh
+      resetCreateForm();
+      setShowCreateDialog(false);
+      fetchIPAssets();
+
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || 'Mint failed', { id: 'mint' });
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const getStatusBadge = (ip) => {
     if (ip.status === 'active') return <Badge className="bg-green-500"><CheckCircle className="w-3 h-3 mr-1"/> Active</Badge>;
+    if (ip.status === 'pending_pool_create') return <Badge className="bg-yellow-500 text-white"><Loader2 className="w-3 h-3 mr-1 animate-spin"/> Syncing</Badge>;
     return <Badge variant="outline"><Clock className="w-3 h-3 mr-1"/> {ip.status}</Badge>;
   };
 
-  if (!isAuthenticated) return <div className="flex h-screen items-center justify-center"><Button onClick={() => router.push('/login')}>Sign In</Button></div>;
+  // --- 5. RENDER ---
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex flex-col h-screen">
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
+          <div className="bg-muted p-4 rounded-full"><Wallet className="w-8 h-8 text-muted-foreground" /></div>
+          <h2 className="text-xl font-bold">Please Sign In</h2>
+          <p className="text-muted-foreground">You need to be signed in to manage your Intellectual Property.</p>
+          <Button onClick={() => router.push('/login')}>Sign In</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col h-full">
-      <Header title="My IP" />
-      <div className="flex-1 p-8 space-y-6 overflow-auto">
+    <div className="flex flex-col h-full bg-background min-h-screen">
+     <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
         <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Intellectual Property</h1>
-          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-            <DialogTrigger asChild><Button><Plus className="w-4 h-4 mr-2"/> Mint IP</Button></DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader><DialogTitle>{mintStep === 1 ? 'Details' : 'Stakeholders'}</DialogTitle></DialogHeader>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Intellectual Property</h1>
+            <p className="text-muted-foreground">Manage and monetize your creative assets</p>
+          </div>
 
+          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+            <DialogTrigger asChild>
+              <Button onClick={resetCreateForm}>
+                <Plus className="w-4 h-4 mr-2"/> Mint New IP
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>{mintStep === 1 ? 'Mint IP: Details' : 'Mint IP: Stakeholders'}</DialogTitle>
+              </DialogHeader>
+
+              {/* Wallet Warning */}
               {walletBalance && !walletBalance.isEnough && (
-                <div className="p-3 bg-yellow-100 text-yellow-800 rounded text-sm mb-4">
-                  ⚠️ Low Balance: You have {walletBalance.availableFormatted} ALGO. Need ~0.5.
+                <div className="p-3 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-md text-sm flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Low Balance</p>
+                    <p>You have {walletBalance.availableFormatted} ALGO available. Minting requires ~0.80 ALGO to cover network fees and storage.</p>
+                  </div>
                 </div>
               )}
 
-              <form onSubmit={handleCreateIP} className="space-y-6">
+              <form onSubmit={handleCreateIP} className="space-y-6 py-4">
                 {mintStep === 1 ? (
                   <div className="space-y-4">
-                    <div className="border-2 border-dashed rounded-lg p-6 text-center">
-                      {imagePreview ? <img src={imagePreview} className="max-h-48 mx-auto" /> : <Input type="file" accept="image/*" onChange={handleImageChange} />}
+                    {/* Image Upload */}
+                    <div className="border-2 border-dashed rounded-lg p-6 text-center hover:bg-muted/50 transition-colors">
+                      {imagePreview ? (
+                        <div className="relative group">
+                          <img src={imagePreview} className="max-h-48 mx-auto rounded shadow-sm" alt="Preview" />
+                          <Button 
+                            type="button" 
+                            variant="secondary" 
+                            size="sm" 
+                            className="absolute bottom-2 right-1/2 translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => { setImagePreview(null); setFormData(p => ({ ...p, image: null })); }}
+                          >
+                            Change
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Input 
+                            id="image-upload" 
+                            type="file" 
+                            accept="image/*" 
+                            className="hidden" 
+                            onChange={handleImageChange} 
+                          />
+                          <Label htmlFor="image-upload" className="cursor-pointer flex flex-col items-center gap-2">
+                            <div className="p-3 bg-muted rounded-full"><Plus className="w-6 h-6 text-muted-foreground" /></div>
+                            <span className="text-sm font-medium text-muted-foreground">Click to upload image</span>
+                          </Label>
+                        </div>
+                      )}
                     </div>
-                    <Input placeholder="Name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-                    <Textarea placeholder="Description" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
-                    <Select value={formData.category} onValueChange={v => setFormData({...formData, category: v})}>
-                      <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
-                      <SelectContent>{IP_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-                    </Select>
+
+                    {/* Basic Info */}
+                    <div className="grid gap-4">
+                      <div className="space-y-2">
+                        <Label>Name</Label>
+                        <Input 
+                          placeholder="e.g. CyberPunk Character #01" 
+                          value={formData.name} 
+                          onChange={e => setFormData({...formData, name: e.target.value})} 
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Category</Label>
+                        <Select value={formData.category} onValueChange={v => setFormData({...formData, category: v})}>
+                          <SelectTrigger><SelectValue placeholder="Select Category" /></SelectTrigger>
+                          <SelectContent>
+                            {IP_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Description</Label>
+                        <Textarea 
+                          placeholder="Describe your asset..." 
+                          value={formData.description} 
+                          onChange={e => setFormData({...formData, description: e.target.value})} 
+                        />
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <div className="p-4 bg-muted rounded-lg flex justify-between items-center">
-                      <span>MetaWork Platform</span><Badge>20%</Badge>
+                    {/* Stakeholders */}
+                    <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg flex justify-between items-center text-sm text-blue-800">
+                      <span>MetaWork Platform Fee</span>
+                      <Badge variant="secondary">20%</Badge>
                     </div>
-                    {stakeholders.map((s, i) => (
-                      <div key={i} className="flex gap-2 items-end border p-3 rounded">
-                        <div className="flex-1 space-y-1">
-                          <Label>Address</Label>
-                          <Input value={s.address} onChange={e => updateStakeholder(i, 'address', e.target.value)} placeholder="Addr" />
+
+                    <div className="space-y-3">
+                      {stakeholders.map((s, i) => (
+                        <div key={i} className="flex gap-2 items-end border p-3 rounded bg-card">
+                          <div className="flex-1 space-y-1">
+                            <Label className="text-xs">Wallet Address</Label>
+                            <Input 
+                              value={s.address} 
+                              onChange={e => updateStakeholder(i, 'address', e.target.value)} 
+                              placeholder="Algo Address" 
+                              className="font-mono text-xs"
+                            />
+                          </div>
+                          <div className="w-24 space-y-1">
+                            <Label className="text-xs">Share %</Label>
+                            <Input 
+                              type="number" 
+                              value={s.allocationValue} 
+                              onChange={e => updateStakeholder(i, 'allocationValue', Number(e.target.value))} 
+                            />
+                          </div>
+                          {i > 0 && (
+                            <Button type="button" variant="ghost" size="icon" onClick={() => setStakeholders(stakeholders.filter((_, idx) => idx !== i))}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          )}
                         </div>
-                        <div className="w-24 space-y-1">
-                          <Label>%</Label>
-                          <Input type="number" value={s.allocationValue} onChange={e => updateStakeholder(i, 'allocationValue', Number(e.target.value))} />
-                        </div>
-                        {i > 0 && <Button type="button" variant="destructive" size="icon" onClick={() => setStakeholders(stakeholders.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>}
-                      </div>
-                    ))}
-                    <Button type="button" variant="outline" onClick={() => setStakeholders([...stakeholders, { address: '', allocationValue: 0 }])} className="w-full"><Plus className="w-4 h-4 mr-2"/> Add</Button>
+                      ))}
+                    </div>
+
+                    <Button type="button" variant="outline" onClick={() => setStakeholders([...stakeholders, { address: '', allocationValue: 0 }])} className="w-full border-dashed">
+                      <Plus className="w-4 h-4 mr-2"/> Add Stakeholder
+                    </Button>
                   </div>
                 )}
-                <DialogFooter>
-                  {mintStep === 2 && <Button type="button" variant="outline" onClick={() => setMintStep(1)}>Back</Button>}
-                  <Button type="submit" disabled={isCreating}>{isCreating ? <Loader2 className="w-4 h-4 animate-spin"/> : (mintStep === 1 ? 'Next' : 'Mint')}</Button>
+
+                <DialogFooter className="gap-2">
+                  {mintStep === 2 && <Button type="button" variant="ghost" onClick={() => setMintStep(1)}>Back</Button>}
+                  <Button type="submit" disabled={isCreating} className="w-full sm:w-auto">
+                    {isCreating ? <Loader2 className="w-4 h-4 animate-spin mr-2"/> : (mintStep === 1 ? 'Next: Stakeholders' : 'Confirm & Mint')}
+                  </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {ipAssets.map(ip => (
-            <Card key={ip.id} onClick={() => setSelectedIP(ip)} className="cursor-pointer hover:border-primary">
-              <div className="aspect-square relative bg-muted">
-                <img src={ip.imageUrl} className="w-full h-full object-cover" />
-                <div className="absolute top-2 right-2">{getStatusBadge(ip)}</div>
-              </div>
-              <CardContent className="p-4">
-                <h3 className="font-semibold truncate">{ip.name}</h3>
-                <p className="text-sm text-muted-foreground capitalize">{ip.category}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-
-      {/* Edit IP Dialog */}
-      {selectedIP && editData && (
-        <Dialog open={!!selectedIP} onOpenChange={(open) => !open && setSelectedIP(null)}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader><DialogTitle>Edit IP</DialogTitle></DialogHeader>
-            <div className="grid md:grid-cols-2 gap-6">
-               <div className="aspect-square bg-muted rounded"><img src={selectedIP.imageUrl} className="w-full h-full object-cover"/></div>
-               <div className="space-y-4">
-                  <Input value={editData.name} onChange={e => setEditData({...editData, name: e.target.value})} disabled={!canEditIP(selectedIP)} />
-                  <Textarea value={editData.description} onChange={e => setEditData({...editData, description: e.target.value})} disabled={!canEditIP(selectedIP)} />
-                  <div className="flex justify-between">
-                     <Button variant="destructive" onClick={() => setShowDeleteDialog(true)} disabled={!canEditIP(selectedIP)}>Delete</Button>
-                     <Button onClick={handleSaveEdit} disabled={isSaving || !canEditIP(selectedIP)}>Save</Button>
-                  </div>
-               </div>
+        {/* Asset Grid */}
+        {isLoading ? (
+          <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+        ) : ipAssets.length === 0 ? (
+          <div className="text-center py-20 border-2 border-dashed rounded-xl">
+            <div className="p-4 bg-muted inline-block rounded-full mb-4">
+              <Plus className="w-8 h-8 text-muted-foreground" />
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
+            <h3 className="text-xl font-bold">No Assets Found</h3>
+            <p className="text-muted-foreground mt-2 max-w-sm mx-auto">
+              You haven't minted any intellectual property yet. Click "Mint New IP" to get started.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {ipAssets.map(ip => (
+              <Card key={ip.id} className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted">
+                <div className="aspect-square relative bg-muted overflow-hidden">
+                  <img 
+                    src={ip.imageUrl} 
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105" 
+                    alt={ip.name}
+                  />
+                  <div className="absolute top-2 right-2 flex gap-1">
+                    {getStatusBadge(ip)}
+                  </div>
+                </div>
+                <CardContent className="p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="font-bold truncate" title={ip.name}>{ip.name}</h3>
+                      <p className="text-sm text-muted-foreground capitalize flex items-center gap-1">
+                        {ip.category}
+                      </p>
+                    </div>
+                  </div>
 
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-           <AlertDialogHeader><AlertDialogTitle>Delete?</AlertDialogTitle></AlertDialogHeader>
-           <AlertDialogFooter>
-             <AlertDialogCancel>Cancel</AlertDialogCancel>
-             <AlertDialogAction onClick={handleDeleteIP}>Delete</AlertDialogAction>
-           </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+                  <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded font-mono truncate">
+                    ID: {ip.revenueTokenAssetId || 'Pending...'}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

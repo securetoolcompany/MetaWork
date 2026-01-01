@@ -7,7 +7,7 @@ import { uploadFileToPinata, uploadJsonToPinata, createARC3Metadata } from "@/li
 import { safeJson } from "@/lib/utils";
 import crypto from "crypto";
 
-// --- HELPER: Safe Uint64 Encoding ---
+// --- HELPER: Safe Uint64 Encoding (Fixes BigInt Crash) ---
 function encodeUint64(num) {
   try {
     const n = BigInt(Math.floor(Number(num) || 0));
@@ -20,7 +20,7 @@ function encodeUint64(num) {
   }
 }
 
-// Helper: Encode Allocations for the Smart Contract
+// --- HELPER: Encode Stakeholders for Smart Contract ---
 function encodeAllocations(stakeholders) {
   const buffers = [];
   for (const s of stakeholders) {
@@ -33,6 +33,9 @@ function encodeAllocations(stakeholders) {
   return Buffer.concat(buffers);
 }
 
+// =========================================================
+// POST: MINT IP NFT (Step 1)
+// =========================================================
 export async function POST(request) {
   try {
     // 1. Auth & Input Parsing
@@ -64,6 +67,7 @@ export async function POST(request) {
       stakeholders = JSON.parse(formData.get("stakeholders") || "[]");
     } catch (e) {}
 
+    // Ensure Platform Wallet is included
     const platformWallet = process.env.METAWORK_PLATFORM_WALLET || "WNXGR6DCD4FWCK62JHWNI6OE37XMJGZFHO42FYFEGW5P3G4MYO4AJYJGTI";
     const hasPlatform = stakeholders.some(s => s.address === platformWallet);
     if (!hasPlatform) {
@@ -73,8 +77,10 @@ export async function POST(request) {
        stakeholders.push({ address: platformWallet, percentage: 20, name: "Platform" });
     }
 
+    // 2. Upload to Pinata (IPFS)
     const imageBuf = Buffer.from(await imageFile.arrayBuffer());
     const imgRes = await uploadFileToPinata(imageBuf, name + "_img");
+
     const meta = createARC3Metadata({ 
         name, description, imageUrl: imgRes.ipfsUrl, category, 
         creator: user.walletAddress 
@@ -82,8 +88,10 @@ export async function POST(request) {
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
     const metadataHash = crypto.createHash("sha256").update(JSON.stringify(meta)).digest("base64");
 
+    // 3. Prepare Database Record
     const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
 
+    // 4. Create NFT Mint Transaction
     const params = await getTransactionParams();
     const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
       sender: String(user.walletAddress).trim(),
@@ -120,14 +128,20 @@ export async function POST(request) {
   }
 }
 
+// =========================================================
+// PUT: CONFIRM MINT & CREATE POOL (Step 2 & 3)
+// =========================================================
 export async function PUT(request) {
   try {
     const { step, ipAssetId, signedTxn, signedTxns } = await request.json();
     const { db } = await connectToDatabase();
     const algodClient = getAlgodClient();
 
-    // 1. Confirm NFT Mint -> Prepare Pool Creation
+    // -----------------------------------------------------
+    // STEP A: Confirm NFT Mint -> Prepare Pool Creation
+    // -----------------------------------------------------
     if (step === "confirm_nft") {
+      // 1. Submit the signed NFT Mint transaction
       const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
       const confirmed = await waitForConfirmation(txid, 10);
       const nftAssetId = confirmed["asset-index"] ?? confirmed["created-asset-index"];
@@ -138,23 +152,25 @@ export async function PUT(request) {
       const ipAsset = await db.collection("ip_assets").findOne({ id: ipAssetId });
       const creatorAddress = String(ipAsset.ownerWallet).trim();
 
-      const boxSize = 64 + (ipAsset.stakeholders.length * 40);
-      const keyLen = Buffer.from(ipAssetId).length + 2; // +2 for "p_" prefix
-      const mbr = 2500 + 400 * (keyLen + boxSize); 
-      const totalCost = mbr + 100000 + 4000; // Box MBR + ASA MBR + Safety
+      // 2. Prepare "Safety Deposit" Transaction Group
+      // We send 0.5 ALGO to cover all possible storage costs + opt-ins.
+      // The contract calculates actual usage and refunds the rest.
+      const SAFE_MBR_AMOUNT = 500_000; // 0.5 ALGO
 
       const params = await getTransactionParams();
 
+      // Transaction 1: Safety Deposit Payment
       const payTxn = algosdk.makePaymentTxnWithSuggestedParamsFromObject({
         sender: creatorAddress,
         receiver: algosdk.getApplicationAddress(poolAppId),
-        amount: totalCost,
-        suggestedParams: params // Fee: 1000
+        amount: SAFE_MBR_AMOUNT,
+        suggestedParams: params
       });
 
       // Construct box name with prefix "p_"
       const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(ipAssetId)]));
 
+      // Transaction 2: Create Pool Call
       const appTxn = algosdk.makeApplicationNoOpTxnFromObject({
         sender: creatorAddress,
         appIndex: poolAppId,
@@ -167,12 +183,16 @@ export async function PUT(request) {
             new Uint8Array(encodeAllocations(ipAsset.stakeholders))
         ],
         boxes: [{ appIndex: poolAppId, name: boxName }],
-        // CRITICAL FIX: Fee 2000 to cover this txn (1000) + inner asset create (1000)
-        suggestedParams: { ...params, fee: 2000, flatFee: true }
+        // CRITICAL: Fee 3000 to cover:
+        // 1. This App Call (1000)
+        // 2. Inner Asset Create (1000)
+        // 3. Inner Refund Payment (1000)
+        suggestedParams: { ...params, fee: 3000, flatFee: true }
       });
 
       algosdk.assignGroupID([payTxn, appTxn]);
 
+      // Update DB status
       await db.collection("ip_assets").updateOne(
          { id: ipAssetId }, 
          { $set: { nftAssetId: Number(nftAssetId), status: "pending_pool_create" } }
@@ -188,22 +208,28 @@ export async function PUT(request) {
       }));
     }
 
-    // 2. Confirm Pool Creation
+    // -----------------------------------------------------
+    // STEP B: Confirm Pool Creation -> Finalize
+    // -----------------------------------------------------
     if (step === "confirm_pool") {
+        // 1. Submit Group Transaction
         const rawTxns = signedTxns.map(t => new Uint8Array(Buffer.from(t, "base64")));
         const { txid } = await algodClient.sendRawTransaction(rawTxns).do();
         await waitForConfirmation(txid, 10);
 
         const poolAppId = parseInt(process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID);
 
-        // Use prefix "p_" when looking up the box
+        // 2. Read the new Box to get the Revenue Token ID
+        // This confirms everything worked on-chain.
         const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(ipAssetId)]));
         const boxVal = await algodClient.getApplicationBoxByName(poolAppId, boxName).do();
 
         const boxBytes = boxVal.value;
         const view = new DataView(boxBytes.buffer);
-        const revenueTokenId = Number(BigInt(view.getBigUint64(0, false))); // Offset 0 is ASA ID
+        // The first 8 bytes of the box are the Revenue Token Asset ID
+        const revenueTokenId = Number(BigInt(view.getBigUint64(0, false))); 
 
+        // 3. Final DB Update
         await db.collection("ip_assets").updateOne(
             { id: ipAssetId },
             { $set: { 
