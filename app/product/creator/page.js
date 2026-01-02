@@ -277,8 +277,6 @@ export default function ProductCreator() {
             }
           });
           
-          setEdmReady(true);
-          setEdmLoading(false);
           console.log('EDM initialized successfully');
         } else {
           throw new Error('Container element not found');
