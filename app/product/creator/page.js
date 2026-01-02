@@ -304,7 +304,18 @@ export default function ProductCreator() {
 
   const handleEdmError = useCallback((error) => {
     console.error('EDM error:', error);
-    toast.error('Design maker error: ' + (error.message || 'Unknown error'));
+    
+    // Check for specific error types
+    const errorMessage = typeof error === 'object' 
+      ? (error.message || error.data || JSON.stringify(error))
+      : error;
+    
+    if (errorMessage?.includes('not whitelisted') || errorMessage?.includes('invalidOrigin')) {
+      setEdmError('Domain not whitelisted. Please add this domain to your Printful Developer Portal settings.');
+      toast.error('Domain not authorized for Printful EDM. Contact your administrator.');
+    } else {
+      toast.error('Design maker error: ' + (errorMessage || 'Unknown error'));
+    }
   }, []);
 
   const handleCategoryToggle = (category) => {
