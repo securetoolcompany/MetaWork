@@ -297,9 +297,9 @@ export default function ProductCreator() {
     }
   };
 
-  const handleEdmSave = useCallback((designData) => {
-    console.log('EDM design saved:', designData);
-    setSavedDesign(designData);
+  const handleEdmSave = useCallback((templateId) => {
+    console.log('EDM template saved, templateId:', templateId);
+    setSavedDesign({ template_id: templateId });
     setStep('metadata');
     toast.success('Design saved! Now add product details.');
   }, []);
