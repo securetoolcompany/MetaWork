@@ -95,12 +95,15 @@ export default function ProductCreator() {
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
-      script.src = 'https://www.printful.com/static/js/external/embedded-designer.js';
+      script.src = 'https://files.cdn.printful.com/embed/embed.js';
       script.async = true;
       script.onload = () => {
-        console.log('Printful EDM script loaded');
+        console.log('Printful EDM script loaded successfully');
       };
-      document.body.appendChild(script);
+      script.onerror = (e) => {
+        console.error('Failed to load Printful EDM script:', e);
+      };
+      document.head.appendChild(script);
       
       return () => {
         // Cleanup on unmount
