@@ -291,6 +291,8 @@
 ## agent_communication:
     - agent: "main"
     - message: "Created /api/ip/reinitialize-pool endpoint and updated claim page UI. The root cause of tokenId=0 is that pools were deployed but the init/create_tokens group transaction failed or was never signed. The reinitialize flow allows users to fix this by signing transactions to init+create_tokens+set_stakeholders. Need Pera Wallet testing to verify. Existing minted IPs have poolAppId but 0 global state keys (empty pool)."
+    - agent: "testing"
+    - message: "Completed comprehensive testing of Printful EDM integration APIs. All 4 APIs tested successfully: 1) Catalog API works with all query parameters (all=true, category filter, search), 2) EDM Nonce API generates nonces for both anonymous and authenticated users, 3) Collections API properly requires authentication, 4) Create-from-EDM API properly requires authentication and validates tokens. All authentication flows working correctly. 12/12 tests passed (100% success rate)."
 
 ## known_issues:
   - issue: "2 minted IPs (tytuiyuiyuiyiyytr, rfcvbhgvbn) have revenueTokenAssetId=0"
