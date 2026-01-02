@@ -131,7 +131,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-## user_problem_statement: "MetaWork Creator Hub - Algorand Integration Fixes. Implement Sync-First logic to prevent re-initialization errors when a pool is already configured on-chain."
+## user_problem_statement: "MetaWork Creator Hub - Printful EDM Integration. Implement product creation flow at /product/creator using Printful Embedded Design Maker with anonymous design mode, wallet-auth save, MongoDB-backed collections, and edit-from-card functionality."
 
 ## backend:
   - task: "Mint V2 API - Sync-First Logic"
