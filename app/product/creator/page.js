@@ -1,6 +1,9 @@
 'use client';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
 import Header from '@/components/layout/Header';
@@ -28,7 +31,15 @@ const AVAILABLE_CATEGORIES = [
   'Bags', 'Posters', 'Art Prints', 'Limited Edition'
 ];
 
-export default function ProductCreator() {
+export default function ProductCreatorPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProductCreatorInner />
+    </Suspense>
+  );
+}
+
+function ProductCreatorInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editProductId = searchParams.get('productId');
