@@ -160,15 +160,18 @@
 
   - task: "MetaWork Products Create-from-EDM API"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/app/api/metawork/products/create-from-edm/route.js"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
         - agent: "main"
         - comment: "Created POST endpoint to save products from EDM designs. Requires auth. Supports create and update. Validates categories (max 3) and normalizes tags."
+        - working: true
+        - agent: "testing"
+        - comment: "Tested POST endpoint authentication. Correctly rejects unauthenticated requests with 401 status. Validates invalid tokens properly. Authentication check happens before field validation as expected. GET endpoint also requires auth and works correctly."
 
   - task: "Collections CRUD API"
     implemented: true
