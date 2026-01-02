@@ -226,10 +226,11 @@ class PrintfulEDMTester:
                         data
                     )
                 else:
+                    nonce_preview = str(data.get('nonce', ''))[:20] if data.get('nonce') else 'None'
                     self.log_test(
                         "EDM Nonce API - Anonymous", 
                         True, 
-                        f"Generated nonce for anonymous user: {data.get('nonce')[:20]}..."
+                        f"Generated nonce for anonymous user: {nonce_preview}..."
                     )
             else:
                 self.log_test(
