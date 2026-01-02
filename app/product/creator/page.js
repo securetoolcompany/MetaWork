@@ -221,34 +221,65 @@ export default function ProductCreator() {
         throw new Error(data.error || 'Failed to get EDM nonce');
       }
       
-      setEdmNonce(data.nonce);
+      // Extract the actual nonce string from the nested response
+      const nonceString = typeof data.nonce === 'object' ? data.nonce.nonce : data.nonce;
+      setEdmNonce(nonceString);
       
-      // Wait for DOM and script
-      setTimeout(() => {
-        if (window.PFDesignMaker && edmContainerRef.current) {
-          try {
-            pfDesignMakerRef.current = new window.PFDesignMaker({
-              elemId: 'edm-container',
-              nonce: data.nonce,
-              externalProductId: extProductId,
-              initProduct: {
-                catalog_product_id: catalogProductId
-              },
-              onSave: handleEdmSave,
-              onError: handleEdmError
-            });
-            setEdmReady(true);
-            console.log('EDM initialized successfully');
-          } catch (e) {
-            console.error('EDM init error:', e);
-            setEdmError('Failed to initialize design maker');
-          }
+      console.log('Got EDM nonce:', nonceString);
+      
+      // Wait for the script to be ready
+      const waitForScript = () => {
+        return new Promise((resolve, reject) => {
+          let attempts = 0;
+          const maxAttempts = 50; // 5 seconds max
+          
+          const checkScript = () => {
+            attempts++;
+            if (window.PFDesignMaker) {
+              resolve(true);
+            } else if (attempts >= maxAttempts) {
+              reject(new Error('Printful script did not load'));
+            } else {
+              setTimeout(checkScript, 100);
+            }
+          };
+          checkScript();
+        });
+      };
+      
+      try {
+        await waitForScript();
+        
+        if (edmContainerRef.current) {
+          console.log('Initializing PFDesignMaker with:', {
+            elemId: 'edm-container',
+            nonce: nonceString,
+            externalProductId: extProductId,
+            catalogProductId
+          });
+          
+          pfDesignMakerRef.current = new window.PFDesignMaker({
+            elemId: 'edm-container',
+            nonce: nonceString,
+            externalProductId: extProductId,
+            initProduct: {
+              catalog_product_id: catalogProductId
+            },
+            onSave: handleEdmSave,
+            onError: handleEdmError
+          });
+          
+          setEdmReady(true);
+          setEdmLoading(false);
+          console.log('EDM initialized successfully');
         } else {
-          console.error('PFDesignMaker not available or container missing');
-          setEdmError('Design maker not loaded. Please refresh the page.');
+          throw new Error('Container element not found');
         }
+      } catch (scriptError) {
+        console.error('Script loading error:', scriptError);
+        setEdmError('Design maker script failed to load. Please refresh the page.');
         setEdmLoading(false);
-      }, 1000);
+      }
       
     } catch (error) {
       console.error('EDM initialization error:', error);
