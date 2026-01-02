@@ -1,6 +1,9 @@
 'use client';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import ProductSelector from '@/components/designer/ProductSelector';
@@ -8,7 +11,15 @@ import DesignCanvas from '@/components/designer/DesignCanvas';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
 import { toast } from 'sonner';
 
-export default function ProductDesigner() {
+export default function ProductDesignerPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProductDesignerInner />
+    </Suspense>
+  );
+}
+
+function ProductDesignerInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';

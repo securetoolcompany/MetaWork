@@ -1,6 +1,9 @@
 'use client';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +24,15 @@ import { cn } from '@/lib/utils';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
 import { toast } from 'sonner';
 
-export default function MyProducts() {
+export default function MyProductsPage() {
+  return (
+    <Suspense fallback={null}>
+      <MyProductsInner />
+    </Suspense>
+  );
+}
+
+function MyProductsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';

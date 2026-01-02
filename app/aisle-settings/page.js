@@ -1,6 +1,9 @@
 'use client';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,7 +20,15 @@ import RevenueSettingsTab from '@/components/aisle/RevenueSettingsTab';
 import AislePreview from '@/components/aisle/AislePreview';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
 
-export default function AisleSettings() {
+export default function AisleSettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <AisleSettingsInner />
+    </Suspense>
+  );
+}
+
+function AisleSettingsInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [settings, setSettings] = useState(null);
