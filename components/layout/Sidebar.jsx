@@ -15,7 +15,8 @@ import {
   Wallet,
   LogOut,
   LogIn,
-  Coins
+  Coins,
+  Wand2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
