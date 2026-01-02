@@ -258,7 +258,7 @@ export default function ProductCreator() {
             elemId: 'edm-container',
             nonce: nonceString,
             externalProductId: extProductId,
-            catalogProductId
+            productId: catalogProductId
           });
           
           pfDesignMakerRef.current = new window.PFDesignMaker({
@@ -266,10 +266,15 @@ export default function ProductCreator() {
             nonce: nonceString,
             externalProductId: extProductId,
             initProduct: {
-              catalog_product_id: catalogProductId
+              productId: catalogProductId
             },
-            onSave: handleEdmSave,
-            onError: handleEdmError
+            onTemplateSaved: handleEdmSave,
+            onError: handleEdmError,
+            onIframeLoaded: () => {
+              console.log('EDM iframe loaded');
+              setEdmReady(true);
+              setEdmLoading(false);
+            }
           });
           
           setEdmReady(true);
