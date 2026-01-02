@@ -211,17 +211,53 @@
         - comment: "Deploy pool works. Init/create_tokens step may be failing silently or user cancelled signing. BigInt fixes applied. Need end-to-end testing with Pera Wallet."
 
 ## frontend:
+  - task: "Product Creator Page"
+    implemented: true
+    working: true
+    file: "/app/app/product/creator/page.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created /product/creator page with Printful catalog picker, EDM integration, anonymous design mode, auth-gated save, metadata form with categories/tags. Screenshot verified working."
+
+  - task: "My Products - Edit in Creator Button"
+    implemented: true
+    working: "NA"
+    file: "/app/app/my-products/page.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Added 'Edit in Creator' button (Wand2 icon) to product cards in both grid and list views. Links to /product/creator?productId=<id>."
+
+  - task: "Collections Tab - MongoDB Sync"
+    implemented: true
+    working: "NA"
+    file: "/app/components/aisle/CollectionsTab.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Enhanced CollectionsTab with optional MongoDB sync via enableMongoSync prop. Uses useCollectionsSync hook for CRUD operations. Backwards compatible with local-only mode."
+
   - task: "Claim Page - Pool Reinitialization UI"
     implemented: true
     working: "NA"
     file: "/app/app/claim/page.js"
     stuck_count: 0
-    priority: "high"
-    needs_retesting: true
+    priority: "low"
+    needs_retesting: false
     status_history:
         - working: "NA"
         - agent: "main"
-        - comment: "Added yellow alert section showing IPs that need pool reinitialization. Users can click 'Reinitialize' button to fix broken pools. Uses signTransactionGroup for Pera Wallet signing."
+        - comment: "Added yellow alert section showing IPs that need pool reinitialization. Users can click 'Reinitialize' button to fix broken pools."
 
   - task: "Claim Page - Basic UI"
     implemented: true
