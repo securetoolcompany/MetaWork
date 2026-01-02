@@ -134,40 +134,65 @@
 ## user_problem_statement: "MetaWork Creator Hub - Printful EDM Integration. Implement product creation flow at /product/creator using Printful Embedded Design Maker with anonymous design mode, wallet-auth save, MongoDB-backed collections, and edit-from-card functionality."
 
 ## backend:
-  - task: "Mint V2 API - Sync-First Logic"
+  - task: "Printful Catalog API"
+    implemented: true
+    working: true
+    file: "/app/app/api/printful/catalog/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created GET endpoint to fetch Printful product catalog. Supports search, category filtering. Returns product details with thumbnails."
+
+  - task: "Printful EDM Nonce API"
+    implemented: true
+    working: true
+    file: "/app/app/api/printful/edm-nonce/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created POST endpoint to generate EDM nonces. Supports both anonymous and authenticated users. Returns nonce for Printful Embedded Design Maker."
+
+  - task: "MetaWork Products Create-from-EDM API"
     implemented: true
     working: "NA"
-    file: "/app/app/api/ip/mint-v2/route.js"
+    file: "/app/app/api/metawork/products/create-from-edm/route.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
         - working: "NA"
         - agent: "main"
-        - comment: "Added 'sync' step that checks on-chain state before initializing. If pool already has rev_token_id > 0, skips init and goes to NFT minting or completes. Also added Sync-First check in confirm_deploy step."
+        - comment: "Created POST endpoint to save products from EDM designs. Requires auth. Supports create and update. Validates categories (max 3) and normalizes tags."
 
-  - task: "Pool Reinitialization API"
+  - task: "Collections CRUD API"
+    implemented: true
+    working: true
+    file: "/app/app/api/collections/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created full CRUD endpoints for collections. GET lists/gets, POST creates, PUT updates, DELETE removes. Syncs product<->collection relationships."
+
+  - task: "Mint V2 API - Sync-First Logic"
     implemented: true
     working: "NA"
-    file: "/app/app/api/ip/reinitialize-pool/route.js"
+    file: "/app/app/api/ip/mint-v2/route.js"
     stuck_count: 0
     priority: "medium"
     needs_retesting: false
     status_history:
         - working: "NA"
         - agent: "main"
-        - comment: "Created endpoint to reinitialize pools that were deployed but not initialized."
-
-  - task: "Repair Tokens API"
-    implemented: true
-    working: true
-    file: "/app/app/api/ip/repair-tokens/route.js"
-    stuck_count: 0
-    priority: "medium"
-    needs_retesting: false
-    status_history:
-        - working: true
-        - agent: "main"
+        - comment: "Added 'sync' step that checks on-chain state before initializing. If pool already has rev_token_id > 0, skips init and goes to NFT minting or completes."
         - comment: "Already existed. Backfills token IDs from on-chain pool state."
 
   - task: "Claimable Tokens API"
