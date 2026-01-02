@@ -287,6 +287,12 @@ export default function MyProducts() {
                         <Edit className="h-3 w-3 sm:mr-1" />
                         <span className="hidden sm:inline">Edit</span>
                       </Button>
+                      <Link href={`/product/creator?productId=${product.id}`}>
+                        <Button size="sm" variant="outline" className="gap-1" title="Edit in Creator">
+                          <Wand2 className="h-3 w-3" />
+                          <span className="hidden sm:inline text-xs">Design</span>
+                        </Button>
+                      </Link>
                       <Link href="/showroom" target="_blank">
                         <Button size="sm" variant="outline" className="gap-1">
                           <ExternalLink className="h-3 w-3" />
