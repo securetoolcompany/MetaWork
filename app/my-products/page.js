@@ -402,10 +402,16 @@ export default function MyProducts() {
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">No products yet</h3>
             <p className="text-muted-foreground mb-6">Create your first product to get started</p>
-            <Button onClick={() => router.push('/product-designer')}>
-              <Palette className="mr-2 h-4 w-4" />
-              Design Your First Product
-            </Button>
+            <div className="flex gap-3">
+              <Button onClick={() => router.push('/product/creator')}>
+                <Wand2 className="mr-2 h-4 w-4" />
+                Create with Printful
+              </Button>
+              <Button variant="outline" onClick={() => router.push('/product-designer')}>
+                <Palette className="mr-2 h-4 w-4" />
+                Use Basic Designer
+              </Button>
+            </div>
           </div>
         )}
       </div>
