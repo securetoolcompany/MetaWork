@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,7 +32,28 @@ const IP_CATEGORIES = [
   { value: 'other', label: 'Other' }
 ];
 
+<<<<<<< HEAD
 export default function MyIPPage() {
+=======
+// Tutorial steps for Edit IP flow
+const editTutorialSteps = [
+  { id: 1, title: 'Welcome to IP Management!', description: 'Here you can view and edit all your intellectual property assets. Click on any IP card to see details and make changes.' },
+  { id: 2, title: 'Edit IP Details', description: 'Update your IP name, description, and category. Keep descriptions clear and compelling for potential licensees.' },
+  { id: 3, title: 'Manage Licensing', description: 'Toggle licensing on/off and set your fee. Public IP earns royalties when others use it. Private IP is free for your own products.' },
+  { id: 4, title: 'Track Performance', description: 'Monitor usage count and total revenue earned from your IP. See which products are using your assets.' },
+  { id: 5, title: 'Save Your Changes', description: 'Click "Save Changes" to update your IP. Your edits take effect immediately!' }
+];
+
+export default function MyIPPageWrapper() {
+  return (
+    <Suspense fallback={null}>
+      <MyIPPage />
+    </Suspense>
+  );
+}
+
+function MyIPPage() {
+>>>>>>> edm
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, getAuthHeader } = useAuth();

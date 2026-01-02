@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,15 @@ import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
 import { useWallet } from '@/lib/WalletContext';
 import { useAuth } from '@/lib/AuthContext';
 
-export default function UploadIP() {
+export default function UploadIPPage() {
+  return (
+    <Suspense fallback={null}>
+      <UploadIPInner />
+    </Suspense>
+  );
+}
+
+function UploadIPInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';
@@ -79,7 +87,7 @@ export default function UploadIP() {
     }
   };
 
-  const handleSubmit = async (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!formData.name || !formData.category || !file) {
@@ -93,83 +101,82 @@ export default function UploadIP() {
     }
 
     setIsLoading(true);
-    const toastId = toast.loading("Starting IP creation...");
+    const toastId = toast.loading('Starting IP creation...');
 
     try {
       // 1. Prepare Data
       const data = new FormData();
-      data.append('walletAddress', accountAddress); 
+      data.append('walletAddress', accountAddress);
       data.append('name', formData.name);
       data.append('description', formData.description);
       data.append('category', formData.category);
-      // data.append('tags', formData.tags); // If you have tags input
-      data.append('licensable', formData.isPublic); // Map public to licensable for now
+      data.append('licensable', formData.isPublic);
       data.append('licenseFeeUsd', formData.licensingFee);
       data.append('isPublic', formData.isPublic);
       data.append('image', file);
 
-      // Default Stakeholder: 80% Creator, 20% Platform (handled by backend if not sent, but sending here for clarity)
       const stakeholders = [
-        { address: accountAddress, percentage: 80, name: "Creator" }
+        { address: accountAddress, percentage: 80, name: 'Creator' },
       ];
       data.append('stakeholders', JSON.stringify(stakeholders));
 
       // 2. STEP 1: Upload & Get NFT Mint Txn
-      toast.loading("Uploading & Preparing...", { id: toastId });
+      toast.loading('Uploading & Preparing...', { id: toastId });
 
       const res1 = await fetch('/api/ip/mint-v2', {
         method: 'POST',
-        body: data, 
-        headers: getAuthHeader()
+        body: data,
+        headers: getAuthHeader(),
       });
 
       const step1 = await res1.json();
-      if (!res1.ok) throw new Error(step1.error || "Deployment failed");
+      if (!res1.ok) throw new Error(step1.error || 'Deployment failed');
 
       // 3. Sign NFT Mint Txn
-      toast.loading("Sign NFT Mint Transaction...", { id: toastId });
-      const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(step1.transaction, 'base64'))]);
-      if (!signedNft || signedNft.length === 0) throw new Error("NFT signing cancelled");
+      toast.loading('Sign NFT Mint Transaction...', { id: toastId });
+      const signedNft = await signTransactionGroup([
+        new Uint8Array(Buffer.from(step1.transaction, 'base64')),
+      ]);
+      if (!signedNft || signedNft.length === 0) throw new Error('NFT signing cancelled');
 
       // 4. STEP 2: Confirm NFT & Get Pool Create Group
-      toast.loading("Confirming NFT & Preparing Pool...", { id: toastId });
+      toast.loading('Confirming NFT & Preparing Pool...', { id: toastId });
       const res2 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ 
-          step: 'confirm_nft', 
-          ipAssetId: step1.ipAssetId, 
-          signedTxn: Buffer.from(signedNft[0]).toString('base64') 
-        })
+        body: JSON.stringify({
+          step: 'confirm_nft',
+          ipAssetId: step1.ipAssetId,
+          signedTxn: Buffer.from(signedNft[0]).toString('base64'),
+        }),
       });
 
       const step2 = await res2.json();
-      if (!res2.ok) throw new Error(step2.error || "NFT Confirmation failed");
+      if (!res2.ok) throw new Error(step2.error || 'NFT Confirmation failed');
 
-      // 5. Sign Pool Setup Group (Payment + AppCall)
+      // 5. Sign Pool Setup Group
       toast.loading(`Sign ${step2.transactions.length} transactions to launch pool...`, { id: toastId });
-      const poolTxns = step2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
+      const poolTxns = step2.transactions.map((t) => new Uint8Array(Buffer.from(t, 'base64')));
       const signedPool = await signTransactionGroup(poolTxns);
-      if (!signedPool || signedPool.length === 0) throw new Error("Pool setup signing cancelled");
+      if (!signedPool || signedPool.length === 0) throw new Error('Pool setup signing cancelled');
 
       // 6. FINAL: Confirm Pool Creation
-      toast.loading("Finalizing Revenue Pool...", { id: toastId });
+      toast.loading('Finalizing Revenue Pool...', { id: toastId });
       const res3 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ 
-          step: 'confirm_pool', 
-          ipAssetId: step1.ipAssetId, 
-          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')) 
-        })
+        body: JSON.stringify({
+          step: 'confirm_pool',
+          ipAssetId: step1.ipAssetId,
+          signedTxns: signedPool.map((t) => Buffer.from(t).toString('base64')),
+        }),
       });
 
       const final = await res3.json();
       if (!res3.ok) throw new Error(final.error);
 
-      toast.success("IP Successfully Minted!", { id: toastId });
+      toast.success('IP Successfully Minted!', { id: toastId });
 
-      // Mark tutorial as complete
       if (isTutorial && typeof window !== 'undefined') {
         const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
         completed['upload-ip'] = true;
@@ -180,15 +187,17 @@ export default function UploadIP() {
       setTimeout(() => {
         router.push('/my-ip');
       }, 1000);
-
     } catch (error) {
       console.error(error);
-      const msg = error.message.includes('balance') ? 'Insufficient ALGO balance (Need ~0.5 ALGO)' : error.message;
+      const msg = error.message.includes('balance')
+        ? 'Insufficient ALGO balance (Need ~0.5 ALGO)'
+        : error.message;
       toast.error(msg, { id: toastId });
     } finally {
       setIsLoading(false);
     }
   };
+
 
   const tutorialSteps = [
     { id: 1, title: 'Welcome to IP Upload!', description: 'Let\'s upload your first IP asset. You can upload artwork, logos, patterns, and more!' },

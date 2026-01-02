@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink } from 'lucide-react';
+import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink, Wand2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/layout/Header';
@@ -21,7 +21,15 @@ import { cn } from '@/lib/utils';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
 import { toast } from 'sonner';
 
-export default function MyProducts() {
+export default function MyProductsPage() {
+  return (
+    <Suspense fallback={null}>
+      <MyProductsInner />
+    </Suspense>
+  );
+}
+
+function MyProductsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';
@@ -287,6 +295,12 @@ export default function MyProducts() {
                         <Edit className="h-3 w-3 sm:mr-1" />
                         <span className="hidden sm:inline">Edit</span>
                       </Button>
+                      <Link href={`/product/creator?productId=${product.id}`}>
+                        <Button size="sm" variant="outline" className="gap-1" title="Edit in Creator">
+                          <Wand2 className="h-3 w-3" />
+                          <span className="hidden sm:inline text-xs">Design</span>
+                        </Button>
+                      </Link>
                       <Link href="/showroom" target="_blank">
                         <Button size="sm" variant="outline" className="gap-1">
                           <ExternalLink className="h-3 w-3" />
@@ -361,6 +375,12 @@ export default function MyProducts() {
                             <Edit className="h-3 w-3 mr-1" />
                             Edit
                           </Button>
+                          <Link href={`/product/creator?productId=${product.id}`}>
+                            <Button size="sm" variant="outline" className="gap-1">
+                              <Wand2 className="h-3 w-3 mr-1" />
+                              Edit in Creator
+                            </Button>
+                          </Link>
                           <Link href="/showroom" target="_blank">
                             <Button size="sm" variant="outline" className="gap-1">
                               <ExternalLink className="h-3 w-3" />
@@ -390,10 +410,16 @@ export default function MyProducts() {
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">No products yet</h3>
             <p className="text-muted-foreground mb-6">Create your first product to get started</p>
-            <Button onClick={() => router.push('/product-designer')}>
-              <Palette className="mr-2 h-4 w-4" />
-              Design Your First Product
-            </Button>
+            <div className="flex gap-3">
+              <Button onClick={() => router.push('/product/creator')}>
+                <Wand2 className="mr-2 h-4 w-4" />
+                Create with Printful
+              </Button>
+              <Button variant="outline" onClick={() => router.push('/product-designer')}>
+                <Palette className="mr-2 h-4 w-4" />
+                Use Basic Designer
+              </Button>
+            </div>
           </div>
         )}
       </div>
