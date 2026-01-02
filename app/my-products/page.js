@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink } from 'lucide-react';
+import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink, Wand2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/layout/Header';
