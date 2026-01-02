@@ -1,6 +1,9 @@
 'use client';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -101,7 +104,15 @@ const editTutorialSteps = [
   { id: 5, title: 'Save Your Changes', description: 'Click "Save Changes" to update your IP. Your edits take effect immediately!' }
 ];
 
-export default function MyIPPage() {
+export default function MyIPPageWrapper() {
+  return (
+    <Suspense fallback={null}>
+      <MyIPPage />
+    </Suspense>
+  );
+}
+
+function MyIPPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isAuthenticated, getAuthHeader } = useAuth();
