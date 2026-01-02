@@ -260,10 +260,11 @@ class PrintfulEDMTester:
             if response.status_code == 200:
                 data = response.json()
                 if data.get('success') and 'nonce' in data:
+                    nonce_preview = str(data.get('nonce', ''))[:20] if data.get('nonce') else 'None'
                     self.log_test(
                         "EDM Nonce API - With Customer ID", 
                         True, 
-                        f"Generated nonce with customer ID: {data.get('nonce')[:20]}..."
+                        f"Generated nonce with customer ID: {nonce_preview}..."
                     )
                 else:
                     self.log_test(
