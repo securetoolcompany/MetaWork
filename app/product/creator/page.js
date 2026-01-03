@@ -788,7 +788,7 @@ function ProductCreatorInner() {
           />
         </div>
 
-        <div className="flex-1 relative bg-muted/30 min-h-0">
+        <div className="flex-1 relative min-h-0 bg-transparent">
           {edmLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
               <div className="text-center">
@@ -819,11 +819,11 @@ function ProductCreatorInner() {
             </div>
           )}
 
-          <div className="absolute inset-0 flex items-center justify-center p-4">
+          <div className="w-full h-full p-4">
             <div
               id="edm-container"
               ref={edmContainerRef}
-              className="absolute inset-0 w-full h-full bg-white rounded-none lg:rounded-lg shadow-lg overflow-hidden"
+              className="w-full h-full bg-white rounded-lg shadow-lg overflow-hidden block relative"
             />
           </div>
 
