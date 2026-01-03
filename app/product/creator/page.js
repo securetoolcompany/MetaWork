@@ -4,17 +4,20 @@ import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
 import Header from '@/components/layout/Header';
+import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
+import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { 
   Loader2, Search, Filter, X, Palette, Save, ArrowLeft, 
   Wallet, CheckCircle, AlertCircle, Tag, Layers, DollarSign,
-  Grid3x3, Info
+  Grid3x3, Info, Upload, Image as ImageIcon, Trash2, Eye,
+  FileDown, RotateCcw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
@@ -69,6 +72,9 @@ function ProductCreatorInner() {
   // Design saved from EDM
   const [savedDesign, setSavedDesign] = useState(null);
   
+  // IP Usage state - for tracking IP added to design
+  const [selectedIPs, setSelectedIPs] = useState([]);
+  
   // Product metadata form
   const [productForm, setProductForm] = useState({
     title: '',
@@ -83,9 +89,24 @@ function ProductCreatorInner() {
   // Auth prompt dialog
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   
+  // Save Design as IP dialog
+  const [showSaveAsIPDialog, setShowSaveAsIPDialog] = useState(false);
+  const [saveAsIPForm, setSaveAsIPForm] = useState({
+    name: '',
+    description: '',
+    category: 'artwork',
+    licensingFee: '2.50',
+    tags: []
+  });
+  const [savingAsIP, setSavingAsIP] = useState(false);
+  
   // Edit mode: load existing product
   const [editProduct, setEditProduct] = useState(null);
   const [loadingEditProduct, setLoadingEditProduct] = useState(false);
+  
+  // Pricing info
+  const [baseProductPrice, setBaseProductPrice] = useState(0);
+  const [adminMarkup, setAdminMarkup] = useState(0);
 
   // Load catalog on mount
   useEffect(() => {
@@ -114,7 +135,6 @@ function ProductCreatorInner() {
       document.head.appendChild(script);
       
       return () => {
-        // Cleanup on unmount
         if (script.parentNode) {
           script.parentNode.removeChild(script);
         }
@@ -127,10 +147,8 @@ function ProductCreatorInner() {
       setLoadingCatalog(true);
       setCatalogError(null);
       
-      const params = new URLSearchParams();
-      params.set('all', 'true'); // Fetch all products for filtering
-      
-      const response = await fetch(`/api/printful/catalog?${params.toString()}`);
+      // Use the products-with-pricing endpoint for admin markup
+      const response = await fetch('/api/printful/products-with-pricing');
       const data = await response.json();
       
       if (!response.ok) {
@@ -167,7 +185,6 @@ function ProductCreatorInner() {
       const product = data.product;
       setEditProduct(product);
       
-      // Pre-fill the form
       setProductForm({
         title: product.title || '',
         description: product.description || '',
@@ -176,18 +193,16 @@ function ProductCreatorInner() {
         tags: product.tags || []
       });
       
-      // Set the external product ID for EDM
       setExternalProductId(product.externalProductId);
       
-      // If we have catalog product info, select it
       if (product.catalogProductId) {
         const blank = catalogProducts.find(p => p.catalogProductId === product.catalogProductId);
         if (blank) {
           setSelectedBlank(blank);
+          setBaseProductPrice(blank.effectivePrice || blank.basePrice || 0);
         }
       }
       
-      // Go directly to design step for edit mode
       if (product.externalProductId) {
         setStep('design');
         initializeEDM(product.externalProductId, product.catalogProductId);
@@ -203,7 +218,9 @@ function ProductCreatorInner() {
 
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
-    // Generate external product ID
+    setBaseProductPrice(product.effectivePrice || product.basePrice || 0);
+    setAdminMarkup(product.flatMarkup || 0);
+    
     const extId = uuidv4();
     setExternalProductId(extId);
     setStep('design');
@@ -216,7 +233,6 @@ function ProductCreatorInner() {
       setEdmError(null);
       setEdmReady(false);
       
-      // Request nonce from our API
       const response = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -232,17 +248,13 @@ function ProductCreatorInner() {
         throw new Error(data.error || 'Failed to get EDM nonce');
       }
       
-      // Extract the actual nonce string from the nested response
       const nonceString = typeof data.nonce === 'object' ? data.nonce.nonce : data.nonce;
       setEdmNonce(nonceString);
       
-      console.log('Got EDM nonce:', nonceString);
-      
-      // Wait for the script to be ready
       const waitForScript = () => {
         return new Promise((resolve, reject) => {
           let attempts = 0;
-          const maxAttempts = 50; // 5 seconds max
+          const maxAttempts = 50;
           
           const checkScript = () => {
             attempts++;
@@ -262,13 +274,6 @@ function ProductCreatorInner() {
         await waitForScript();
         
         if (edmContainerRef.current) {
-          console.log('Initializing PFDesignMaker with:', {
-            elemId: 'edm-container',
-            nonce: nonceString,
-            externalProductId: extProductId,
-            productId: catalogProductId
-          });
-          
           pfDesignMakerRef.current = new window.PFDesignMaker({
             elemId: 'edm-container',
             nonce: nonceString,
@@ -312,8 +317,6 @@ function ProductCreatorInner() {
 
   const handleEdmError = useCallback((error) => {
     console.error('EDM error:', error);
-    
-    // Check for specific error types
     const errorMessage = typeof error === 'object' 
       ? (error.message || error.data || JSON.stringify(error))
       : error;
@@ -325,6 +328,45 @@ function ProductCreatorInner() {
       toast.error('Design maker error: ' + (errorMessage || 'Unknown error'));
     }
   }, []);
+
+  // Handle IP selection from library
+  const handleSelectIP = (ip) => {
+    setSelectedIPs(prev => [...prev, ip]);
+    
+    // Upload IP image to EDM (simulated - actual implementation depends on EDM API)
+    if (pfDesignMakerRef.current && ip.imageUrl) {
+      // The EDM should have an API to add an image
+      // This would be called here to inject the IP image
+      console.log('Would upload IP to EDM:', ip.name, ip.imageUrl);
+    }
+  };
+
+  // Handle IP removal
+  const handleRemoveIP = (ipId) => {
+    setSelectedIPs(prev => {
+      const index = prev.findIndex(ip => ip.id === ipId);
+      if (index > -1) {
+        const newList = [...prev];
+        newList.splice(index, 1);
+        return newList;
+      }
+      return prev;
+    });
+  };
+
+  // Handle IP quantity change
+  const handleUpdateIPQuantity = (ipId, delta) => {
+    if (delta > 0) {
+      // Add another instance
+      const ip = selectedIPs.find(ip => ip.id === ipId);
+      if (ip) {
+        setSelectedIPs(prev => [...prev, ip]);
+      }
+    } else {
+      // Remove one instance
+      handleRemoveIP(ipId);
+    }
+  };
 
   const handleCategoryToggle = (category) => {
     setProductForm(prev => {
@@ -358,14 +400,79 @@ function ProductCreatorInner() {
     }));
   };
 
-  const handleSaveProduct = async () => {
-    // Check authentication
+  // Save Design as Unlisted IP
+  const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
       return;
     }
 
-    // Validate form
+    if (!saveAsIPForm.name.trim()) {
+      toast.error('Design name is required');
+      return;
+    }
+
+    try {
+      setSavingAsIP(true);
+      
+      const payload = {
+        name: saveAsIPForm.name.trim(),
+        description: saveAsIPForm.description.trim(),
+        category: saveAsIPForm.category,
+        tags: saveAsIPForm.tags,
+        licensingFee: parseFloat(saveAsIPForm.licensingFee) || 2.50,
+        imageUrl: null, // Would capture from EDM preview
+        edmDesignData: savedDesign,
+        printfulProductId: selectedBlank?.catalogProductId,
+        printfulTemplateId: savedDesign?.template_id
+      };
+
+      const response = await fetch('/api/ip/save-design', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save design');
+      }
+
+      toast.success('Design saved as Unlisted IP!', {
+        description: 'Go to My IP to mint and list it.',
+        action: {
+          label: 'View My IP',
+          onClick: () => router.push('/my-ip')
+        }
+      });
+      
+      setShowSaveAsIPDialog(false);
+      setSaveAsIPForm({
+        name: '',
+        description: '',
+        category: 'artwork',
+        licensingFee: '2.50',
+        tags: []
+      });
+      
+    } catch (error) {
+      console.error('Save as IP error:', error);
+      toast.error(error.message || 'Failed to save design');
+    } finally {
+      setSavingAsIP(false);
+    }
+  };
+
+  const handleSaveProduct = async () => {
+    if (!isConnected) {
+      setShowAuthPrompt(true);
+      return;
+    }
+
     if (!productForm.title.trim()) {
       toast.error('Product title is required');
       return;
@@ -379,6 +486,21 @@ function ProductCreatorInner() {
     try {
       setSaving(true);
       
+      // Calculate IP usage data
+      const ipUsageMap = new Map();
+      selectedIPs.forEach(ip => {
+        const existing = ipUsageMap.get(ip.id);
+        if (existing) {
+          existing.quantity += 1;
+        } else {
+          ipUsageMap.set(ip.id, {
+            ipAssetId: ip.id,
+            licensingFee: ip.licensingFee || 0,
+            quantity: 1
+          });
+        }
+      });
+      
       const payload = {
         productId: editProduct?.id || undefined,
         externalProductId,
@@ -390,7 +512,10 @@ function ProductCreatorInner() {
         description: productForm.description.trim(),
         price: parseFloat(productForm.price),
         categories: productForm.categories,
-        tags: productForm.tags
+        tags: productForm.tags,
+        ipUsages: Array.from(ipUsageMap.values()),
+        baseProductCost: baseProductPrice,
+        adminMarkup: adminMarkup
       };
 
       const response = await fetch('/api/metawork/products/create-from-edm', {
@@ -409,8 +534,6 @@ function ProductCreatorInner() {
       }
 
       toast.success(data.updated ? 'Product updated!' : 'Product created!');
-      
-      // Navigate to my products page
       router.push('/my-products');
       
     } catch (error) {
@@ -425,12 +548,25 @@ function ProductCreatorInner() {
     setShowAuthPrompt(false);
     try {
       await connect();
-      // After connecting, try to save again
-      if (isConnected) {
-        handleSaveProduct();
-      }
     } catch (error) {
       toast.error('Failed to connect wallet');
+    }
+  };
+
+  const handleDiscardChanges = () => {
+    if (confirm('Are you sure you want to discard all changes?')) {
+      setSelectedIPs([]);
+      setSavedDesign(null);
+      setProductForm({
+        title: '',
+        description: '',
+        price: '',
+        categories: [],
+        tags: []
+      });
+      setStep('catalog');
+      setSelectedBlank(null);
+      toast.info('Changes discarded');
     }
   };
 
@@ -440,10 +576,14 @@ function ProductCreatorInner() {
       product.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       product.type?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = !selectedCategory || 
+      product.allCategories?.some(c => c.toLowerCase().includes(selectedCategory.toLowerCase())) ||
       product.mainCategory === selectedCategory ||
       product.type === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  // Calculate total licensing cost
+  const totalLicensingCost = selectedIPs.reduce((sum, ip) => sum + (ip.licensingFee || 0), 0);
 
   // Render catalog picker
   const renderCatalogPicker = () => (
@@ -461,7 +601,6 @@ function ProductCreatorInner() {
         )}
       </div>
 
-      {/* Search and Filter */}
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -493,7 +632,6 @@ function ProductCreatorInner() {
         </div>
       </div>
 
-      {/* Loading state */}
       {loadingCatalog && (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -501,7 +639,6 @@ function ProductCreatorInner() {
         </div>
       )}
 
-      {/* Error state */}
       {catalogError && (
         <Card className="bg-destructive/10 border-destructive">
           <CardContent className="p-6 text-center">
@@ -514,7 +651,6 @@ function ProductCreatorInner() {
         </Card>
       )}
 
-      {/* Product grid */}
       {!loadingCatalog && !catalogError && (
         <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filteredProducts.map((product) => (
@@ -532,6 +668,11 @@ function ProductCreatorInner() {
                 <Badge className="absolute top-2 left-2 text-xs">
                   {product.mainCategory}
                 </Badge>
+                {product.effectivePrice > 0 && (
+                  <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">
+                    ${product.effectivePrice?.toFixed(2)}
+                  </Badge>
+                )}
               </div>
               <CardContent className="p-3">
                 <h3 className="font-medium text-sm line-clamp-2">{product.name}</h3>
@@ -555,11 +696,11 @@ function ProductCreatorInner() {
     </div>
   );
 
-  // Render EDM design step
+  // Render EDM design step with three-panel layout
   const renderDesignStep = () => (
     <div className="flex flex-col h-full">
-      {/* Header bar */}
-      <div className="border-b bg-card p-4 flex items-center justify-between">
+      {/* Header bar with actions */}
+      <div className="border-b bg-card px-4 py-2 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="sm" onClick={() => {
             if (pfDesignMakerRef.current) {
@@ -569,69 +710,131 @@ function ProductCreatorInner() {
             setSelectedBlank(null);
             setEdmNonce(null);
             setEdmReady(false);
+            setSelectedIPs([]);
           }}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Catalog
+            Back
           </Button>
           {selectedBlank && (
-            <div className="hidden sm:block">
-              <span className="text-muted-foreground">Designing: </span>
-              <span className="font-medium">{selectedBlank.name}</span>
+            <div className="hidden sm:flex items-center gap-2">
+              <span className="text-muted-foreground text-sm">Designing:</span>
+              <Badge variant="secondary">{selectedBlank.name}</Badge>
             </div>
           )}
         </div>
         
+        {/* Action buttons */}
         <div className="flex items-center gap-2">
-          {!isConnected && (
-            <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
-              <Wallet className="w-3 h-3 mr-1" />
-              Design mode (connect to save)
-            </Badge>
-          )}
-          {edmReady && (
-            <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
-              <CheckCircle className="w-3 h-3 mr-1" />
-              Designer Ready
-            </Badge>
+          {!isConnected ? (
+            <Button variant="outline" size="sm" onClick={() => connect()}>
+              <Wallet className="h-4 w-4 mr-2" />
+              Connect to Save
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={handleDiscardChanges}>
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Discard
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowSaveAsIPDialog(true)}>
+                <FileDown className="h-4 w-4 mr-2" />
+                Save as IP
+              </Button>
+              <Button size="sm" onClick={() => setStep('metadata')}>
+                <Save className="h-4 w-4 mr-2" />
+                Save Design
+              </Button>
+            </>
           )}
         </div>
       </div>
 
-      {/* EDM Container */}
-      <div className="flex-1 relative">
-        {edmLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-            <div className="text-center">
-              <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-              <p className="text-muted-foreground">Loading Design Maker...</p>
+      {/* Three-panel layout */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left panel - IP Library */}
+        <div className="w-64 flex-shrink-0 hidden lg:block">
+          <IPLibraryPanel
+            onSelectIP={handleSelectIP}
+            selectedIPs={selectedIPs}
+            isConnected={isConnected}
+          />
+        </div>
+
+        {/* Center - EDM Editor */}
+        <div className="flex-1 relative bg-muted/30">
+          {edmLoading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+              <div className="text-center">
+                <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+                <p className="text-muted-foreground">Loading Design Maker...</p>
+              </div>
             </div>
+          )}
+          
+          {edmError && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
+              <Card className="max-w-md bg-destructive/10 border-destructive">
+                <CardContent className="p-6 text-center">
+                  <AlertCircle className="h-12 w-12 mx-auto text-destructive mb-4" />
+                  <p className="text-destructive mb-4">{edmError}</p>
+                  <Button onClick={() => initializeEDM(externalProductId, selectedBlank?.catalogProductId)}>
+                    Retry
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+          
+          {/* EDM Container - centered and scaled */}
+          <div className="h-full flex items-center justify-center p-4">
+            <div 
+              id="edm-container" 
+              ref={edmContainerRef}
+              className="w-full max-w-4xl h-full max-h-[700px] bg-white rounded-lg shadow-lg overflow-hidden"
+              style={{ minHeight: '500px' }}
+            />
           </div>
-        )}
-        
-        {edmError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
-            <Card className="max-w-md bg-destructive/10 border-destructive">
-              <CardContent className="p-6 text-center">
-                <AlertCircle className="h-12 w-12 mx-auto text-destructive mb-4" />
-                <p className="text-destructive mb-4">{edmError}</p>
-                <Button onClick={() => initializeEDM(externalProductId, selectedBlank?.catalogProductId)}>
-                  Retry
-                </Button>
-              </CardContent>
-            </Card>
+
+          {/* Status badges */}
+          <div className="absolute top-4 right-4 flex gap-2">
+            {edmReady && (
+              <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
+                <CheckCircle className="w-3 h-3 mr-1" />
+                Designer Ready
+              </Badge>
+            )}
           </div>
-        )}
-        
-        <div 
-          id="edm-container" 
-          ref={edmContainerRef}
-          className="w-full h-full min-h-[600px]"
-        />
+        </div>
+
+        {/* Right panel - Design Properties */}
+        <div className="w-72 flex-shrink-0 hidden lg:block">
+          <DesignPropertiesPanel
+            selectedIPs={selectedIPs}
+            onRemoveIP={handleRemoveIP}
+            onUpdateIPQuantity={handleUpdateIPQuantity}
+            baseProductPrice={baseProductPrice}
+            adminMarkup={adminMarkup}
+            productName={selectedBlank?.name || 'Product'}
+          />
+        </div>
       </div>
 
-      {/* Help text */}
-      <div className="border-t bg-card p-3 text-center text-sm text-muted-foreground">
-        <p>Use the design tools above to create your product. Click "Save" in the designer when done.</p>
+      {/* Mobile: IP Usage summary bar */}
+      <div className="lg:hidden border-t bg-card p-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm">{selectedIPs.length} IP selected</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-green-600 font-medium">
+              +${totalLicensingCost.toFixed(2)} licensing
+            </span>
+            <Button size="sm" variant="outline">
+              <Eye className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -651,9 +854,34 @@ function ProductCreatorInner() {
         <p className="text-muted-foreground mt-1">Add information about your product</p>
       </div>
 
+      {/* Cost summary card */}
+      {selectedIPs.length > 0 && (
+        <Card className="bg-blue-500/10 border-blue-500/30">
+          <CardContent className="p-4">
+            <h3 className="font-medium text-sm mb-2 flex items-center gap-2">
+              <DollarSign className="h-4 w-4" />
+              Cost Breakdown
+            </h3>
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Base Product:</span>
+                <span>${baseProductPrice.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">IP Licensing ({selectedIPs.length}×):</span>
+                <span className="text-green-600">${totalLicensingCost.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-semibold pt-1 border-t">
+                <span>Total Production Cost:</span>
+                <span>${(baseProductPrice + totalLicensingCost).toFixed(2)}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardContent className="p-6 space-y-6">
-          {/* Title */}
           <div className="space-y-2">
             <Label htmlFor="title" className="flex items-center gap-2">
               Product Title <span className="text-destructive">*</span>
@@ -666,7 +894,6 @@ function ProductCreatorInner() {
             />
           </div>
 
-          {/* Description */}
           <div className="space-y-2">
             <Label htmlFor="description">Description</Label>
             <Textarea
@@ -678,7 +905,6 @@ function ProductCreatorInner() {
             />
           </div>
 
-          {/* Price */}
           <div className="space-y-2">
             <Label htmlFor="price" className="flex items-center gap-2">
               <DollarSign className="h-4 w-4" />
@@ -697,9 +923,13 @@ function ProductCreatorInner() {
                 onChange={(e) => setProductForm(prev => ({ ...prev, price: e.target.value }))}
               />
             </div>
+            {productForm.price && parseFloat(productForm.price) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Your profit: ${(parseFloat(productForm.price) - baseProductPrice - totalLicensingCost).toFixed(2)} per sale
+              </p>
+            )}
           </div>
 
-          {/* Categories */}
           <div className="space-y-2">
             <Label className="flex items-center gap-2">
               <Layers className="h-4 w-4" />
@@ -722,7 +952,6 @@ function ProductCreatorInner() {
             </div>
           </div>
 
-          {/* Tags */}
           <div className="space-y-2">
             <Label className="flex items-center gap-2">
               <Tag className="h-4 w-4" />
@@ -756,7 +985,6 @@ function ProductCreatorInner() {
         </CardContent>
       </Card>
 
-      {/* Save button */}
       <div className="flex justify-end gap-4">
         <Button variant="outline" onClick={() => setStep('design')}>
           Back to Designer
@@ -779,7 +1007,6 @@ function ProductCreatorInner() {
         </Button>
       </div>
 
-      {/* Auth requirement notice */}
       {!isConnected && (
         <Card className="bg-yellow-500/10 border-yellow-500/30">
           <CardContent className="p-4 flex items-center justify-between">
@@ -787,7 +1014,7 @@ function ProductCreatorInner() {
               <Wallet className="h-5 w-5 text-yellow-600" />
               <div>
                 <p className="font-medium text-yellow-600">Wallet Connection Required</p>
-                <p className="text-sm text-muted-foreground">Connect your wallet to save products and mint IP</p>
+                <p className="text-sm text-muted-foreground">Connect your wallet to save products</p>
               </div>
             </div>
             <Button onClick={() => connect()}>
@@ -810,9 +1037,6 @@ function ProductCreatorInner() {
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-4">
-          <p className="text-sm text-muted-foreground">
-            Your design has been saved locally. Connect your wallet to:
-          </p>
           <ul className="text-sm space-y-2">
             <li className="flex items-center gap-2">
               <CheckCircle className="h-4 w-4 text-green-500" />
@@ -828,24 +1052,101 @@ function ProductCreatorInner() {
             </li>
           </ul>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" className="flex-1" onClick={() => setShowAuthPrompt(false)}>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowAuthPrompt(false)}>
             Continue Designing
           </Button>
-          <Button className="flex-1" onClick={handleConnectWallet}>
+          <Button onClick={handleConnectWallet}>
             <Wallet className="h-4 w-4 mr-2" />
             Connect Wallet
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  // Save as IP dialog
+  const renderSaveAsIPDialog = () => (
+    <Dialog open={showSaveAsIPDialog} onOpenChange={setShowSaveAsIPDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Save Design as IP Asset</DialogTitle>
+          <DialogDescription>
+            Save this design as an Unlisted IP. You can mint it later from My IP page to list it in the global library.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>Design Name *</Label>
+            <Input
+              placeholder="e.g., Abstract Waves Pattern"
+              value={saveAsIPForm.name}
+              onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, name: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Description</Label>
+            <Textarea
+              placeholder="Describe your design..."
+              rows={2}
+              value={saveAsIPForm.description}
+              onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, description: e.target.value }))}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Category</Label>
+              <select
+                className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={saveAsIPForm.category}
+                onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, category: e.target.value }))}
+              >
+                <option value="artwork">Artwork</option>
+                <option value="pattern">Pattern</option>
+                <option value="logo">Logo</option>
+                <option value="illustration">Illustration</option>
+                <option value="typography">Typography</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>Licensing Fee ($)</Label>
+              <Input
+                type="number"
+                step="0.25"
+                min="0.50"
+                value={saveAsIPForm.licensingFee}
+                onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, licensingFee: e.target.value }))}
+              />
+            </div>
+          </div>
         </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowSaveAsIPDialog(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSaveAsIP} disabled={savingAsIP || !saveAsIPForm.name}>
+            {savingAsIP ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save as Unlisted IP
+              </>
+            )}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-screen bg-background">
       <Header title="Product Creator" />
       
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-hidden">
         {loadingEditProduct && (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -853,12 +1154,21 @@ function ProductCreatorInner() {
           </div>
         )}
         
-        {!loadingEditProduct && step === 'catalog' && renderCatalogPicker()}
+        {!loadingEditProduct && step === 'catalog' && (
+          <div className="h-full overflow-auto">
+            {renderCatalogPicker()}
+          </div>
+        )}
         {!loadingEditProduct && step === 'design' && renderDesignStep()}
-        {!loadingEditProduct && step === 'metadata' && renderMetadataForm()}
+        {!loadingEditProduct && step === 'metadata' && (
+          <div className="h-full overflow-auto">
+            {renderMetadataForm()}
+          </div>
+        )}
       </div>
 
       {renderAuthPrompt()}
+      {renderSaveAsIPDialog()}
     </div>
   );
 }
