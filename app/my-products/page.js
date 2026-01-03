@@ -410,16 +410,10 @@ function MyProductsInner() {
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">No products yet</h3>
             <p className="text-muted-foreground mb-6">Create your first product to get started</p>
-            <div className="flex gap-3">
-              <Button onClick={() => router.push('/product/creator')}>
-                <Wand2 className="mr-2 h-4 w-4" />
-                Create with Printful
-              </Button>
-              <Button variant="outline" onClick={() => router.push('/product-designer')}>
-                <Palette className="mr-2 h-4 w-4" />
-                Use Basic Designer
-              </Button>
-            </div>
+            <Button onClick={() => router.push('/product/creator')}>
+              <Wand2 className="mr-2 h-4 w-4" />
+              Create Product
+            </Button>
           </div>
         )}
       </div>
@@ -430,6 +424,11 @@ function MyProductsInner() {
         open={editDialogOpen}
         onOpenChange={handleEditDialogClose}
         tutorialStep={tutorialStep}
+        onSaveSuccess={() => {
+          // Refresh data when product is saved (for real API data)
+          // Currently using mock data, but this is ready for real API integration
+          toast.success('Product updated!');
+        }}
       />
 
       {/* Tutorial Overlay */}
