@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
-import Header from '@/components/layout/Header';
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1079,7 +1078,6 @@ function ProductCreatorInner() {
   // Root layout: full-height flex with min-h-0 so design step can size EDM correctly
   return (
     <div className="flex flex-col h-screen bg-background overflow-hidden">
-      <Header title="Product Creator" />
       <div className="flex-1 min-h-0">
         {loadingEditProduct ? (
           <div className="flex items-center justify-center h-full">
