@@ -119,13 +119,15 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
         },
+        credentials: 'include',
         body: JSON.stringify({
           title: formData.name,
           description: formData.description,
           price: parseFloat(formData.price),
           tags: tagsArray,
           isPublic: formData.isPublic,
-          showroomListed: formData.isPublic
+          showroomListed: formData.isPublic,
+          status: formData.isPublic ? 'live' : 'draft'
         })
       });
 
