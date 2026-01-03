@@ -1,0 +1,116 @@
+import { NextResponse } from 'next/server';
+import { connectToDatabase } from '@/lib/mongodb';
+import { verifyToken } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * GET /api/ip/library
+ * Get global IP library - only listed (minted) IP from all creators
+ * Supports search, category filter, and pagination
+ */
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get('search') || '';
+    const category = searchParams.get('category') || '';
+    const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '50');
+    const excludeOwner = searchParams.get('excludeOwner'); // Exclude own IP from global view
+    const includeOwn = searchParams.get('includeOwn') === 'true'; // Include user's own IP
+
+    // Optional auth to identify current user
+    let currentUserId = null;
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
+    
+    if (token) {
+      try {
+        const decoded = verifyToken(token);
+        currentUserId = decoded?.userId;
+      } catch (e) {
+        // Token invalid, continue without user context
+      }
+    }
+
+    const { db } = await connectToDatabase();
+
+    // Build query for listed IP only
+    const query = {
+      status: 'listed',
+      isMinted: true
+    };
+
+    // Exclude current user's IP from global view if requested
+    if (excludeOwner && currentUserId) {
+      query.ownerId = { $ne: currentUserId };
+    }
+
+    // Search by name or description
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Filter by category
+    if (category) {
+      query.category = category;
+    }
+
+    // Filter by tags
+    if (tags.length > 0) {
+      query.tags = { $in: tags };
+    }
+
+    // Get total count for pagination
+    const totalCount = await db.collection('ip_assets').countDocuments(query);
+
+    // Fetch IP assets with pagination
+    const ipAssets = await db.collection('ip_assets')
+      .find(query)
+      .sort({ usageCount: -1, createdAt: -1 }) // Popular first
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray();
+
+    // Get unique categories for filter UI
+    const categories = await db.collection('ip_assets').distinct('category', {
+      status: 'listed',
+      isMinted: true
+    });
+
+    // Get popular tags
+    const popularTags = await db.collection('ip_assets').aggregate([
+      { $match: { status: 'listed', isMinted: true } },
+      { $unwind: '$tags' },
+      { $group: { _id: '$tags', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 20 }
+    ]).toArray();
+
+    return NextResponse.json({
+      success: true,
+      ipAssets,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limit)
+      },
+      filters: {
+        categories: categories.filter(Boolean),
+        popularTags: popularTags.map(t => ({ tag: t._id, count: t.count }))
+      }
+    });
+
+  } catch (error) {
+    console.error('IP Library API Error:', error);
+    return NextResponse.json(
+      { error: 'Internal server error', message: error.message },
+      { status: 500 }
+    );
+  }
+}
