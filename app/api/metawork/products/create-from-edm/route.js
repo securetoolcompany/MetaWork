@@ -144,6 +144,17 @@ export async function POST(request) {
     // Create new product
     const newProductId = uuidv4();
     const now = new Date();
+    
+    // Normalize IP usages
+    const normalizedIPUsages = Array.isArray(ipUsages)
+      ? ipUsages.map(usage => ({
+          ipAssetId: usage.ipAssetId,
+          name: usage.name || 'IP Asset',
+          licensingFee: parseFloat(usage.licensingFee) || 0,
+          quantity: parseInt(usage.quantity) || 1,
+          imageUrl: usage.imageUrl || null
+        }))
+      : [];
 
     const newProduct = {
       id: newProductId,
@@ -151,6 +162,7 @@ export async function POST(request) {
       externalProductId,
       printfulTemplateId: printfulTemplateId || null,
       catalogProductId: catalogProductId || null,
+      catalogProductName: catalogProductName || null,
       catalogVariantIds: catalogVariantIds || [],
       designs: placements || [],
       title,
@@ -158,8 +170,13 @@ export async function POST(request) {
       price: numericPrice,
       categories: normalizedCategories,
       tags: normalizedTags,
+      ipUsages: normalizedIPUsages,
+      baseProductCost: baseProductCost !== undefined ? parseFloat(baseProductCost) : 0,
+      adminMarkup: adminMarkup !== undefined ? parseFloat(adminMarkup) : 0,
       minted: false,
       showroomListed: false,
+      isPublic: false,
+      status: 'draft',
       collections: [],
       ipAssetId: null,
       revenuePoolId: null,
