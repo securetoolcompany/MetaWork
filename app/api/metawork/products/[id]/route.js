@@ -74,7 +74,8 @@ export async function PUT(request, { params }) {
       tags,
       categories,
       isPublic,
-      showroomListed
+      showroomListed,
+      status
     } = body;
 
     const { db } = await connectToDatabase();
@@ -107,6 +108,7 @@ export async function PUT(request, { params }) {
     }
     if (isPublic !== undefined) updateData.isPublic = isPublic;
     if (showroomListed !== undefined) updateData.showroomListed = showroomListed;
+    if (status !== undefined) updateData.status = status;
 
     // Update the product
     await db.collection('products').updateOne(
