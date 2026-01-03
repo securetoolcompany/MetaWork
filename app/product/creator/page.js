@@ -120,6 +120,28 @@ function ProductCreatorInner() {
     }
   }, [editProductId]);
 
+  // Initialize EDM when entering design step
+  useEffect(() => {
+    if (step === 'design' && externalProductId && selectedBlank) {
+      // Small timeout to allow the new layout (calc height) to paint
+      const timer = setTimeout(() => {
+        // Guard: Prevent double initialization
+        if (!pfDesignMakerRef.current) {
+          initializeEDM(externalProductId, selectedBlank.catalogProductId);
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+
+    // Cleanup when leaving design step
+    return () => {
+      if (step !== 'design' && pfDesignMakerRef.current) {
+         pfDesignMakerRef.current = null;
+         setEdmReady(false);
+      }
+    };
+  }, [step, externalProductId, selectedBlank]);
+
   // Load Printful EDM script
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
@@ -205,7 +227,7 @@ function ProductCreatorInner() {
       
       if (product.externalProductId) {
         setStep('design');
-        initializeEDM(product.externalProductId, product.catalogProductId);
+        // Initialized via useEffect now
       }
       
     } catch (error) {
@@ -224,7 +246,7 @@ function ProductCreatorInner() {
     const extId = uuidv4();
     setExternalProductId(extId);
     setStep('design');
-    initializeEDM(extId, product.catalogProductId);
+    // Initialized via useEffect now
   };
 
   const initializeEDM = async (extProductId, catalogProductId) => {
@@ -834,13 +856,12 @@ function ProductCreatorInner() {
             </div>
           )}
           
-          {/* EDM Container - centered and scaled */}
-          <div className="h-full flex items-center justify-center p-4">
+          {/* EDM Container - FIXED CSS to prevent collapse */}
+          <div className="p-4 h-[calc(100vh-160px)]">
             <div 
               id="edm-container" 
               ref={edmContainerRef}
-              className="w-full max-w-4xl h-full max-h-[700px] bg-white rounded-lg shadow-lg overflow-hidden"
-              style={{ minHeight: '500px' }}
+              className="w-full h-full bg-white rounded-lg shadow-lg overflow-hidden"
             />
           </div>
 
