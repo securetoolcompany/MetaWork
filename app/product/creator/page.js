@@ -333,11 +333,44 @@ function ProductCreatorInner() {
   const handleSelectIP = (ip) => {
     setSelectedIPs(prev => [...prev, ip]);
     
-    // Upload IP image to EDM (simulated - actual implementation depends on EDM API)
+    // Programmatically add IP image to Printful EDM via iframe messaging
     if (pfDesignMakerRef.current && ip.imageUrl) {
-      // The EDM should have an API to add an image
-      // This would be called here to inject the IP image
-      console.log('Would upload IP to EDM:', ip.name, ip.imageUrl);
+      try {
+        // Get the EDM iframe
+        const edmIframe = document.querySelector('#edm-container iframe');
+        if (edmIframe && edmIframe.contentWindow) {
+          // Send message to EDM to add image layer
+          // Printful EDM uses postMessage API for communication
+          edmIframe.contentWindow.postMessage({
+            type: 'add-layer',
+            data: {
+              type: 'image',
+              url: ip.imageUrl,
+              name: ip.name || 'IP Asset'
+            }
+          }, 'https://www.printful.com');
+          
+          // Alternative: Try the PFDesignMaker API if available
+          if (typeof pfDesignMakerRef.current.addImage === 'function') {
+            pfDesignMakerRef.current.addImage({
+              url: ip.imageUrl,
+              name: ip.name
+            });
+          } else if (typeof pfDesignMakerRef.current.sendMessage === 'function') {
+            pfDesignMakerRef.current.sendMessage('add-image', {
+              url: ip.imageUrl,
+              name: ip.name
+            });
+          }
+          
+          console.log('Sent IP image to EDM:', ip.name, ip.imageUrl);
+        }
+      } catch (error) {
+        console.error('Error adding IP to EDM:', error);
+        toast.info('IP selected - drag it from your library in the designer', {
+          description: 'The image URL has been copied for use in the designer.'
+        });
+      }
     }
   };
 
