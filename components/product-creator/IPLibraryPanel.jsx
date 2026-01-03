@@ -60,7 +60,7 @@ export default function IPLibraryPanel({
       setGlobalLoading(true);
       const params = new URLSearchParams();
       if (searchQuery) params.set('search', searchQuery);
-      if (selectedCategory) params.set('category', selectedCategory);
+      if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
       params.set('excludeOwner', 'true'); // Don't show own IP in global tab
       
       const response = await fetch(`/api/ip/library?${params.toString()}`);
