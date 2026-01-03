@@ -120,6 +120,10 @@ export async function POST(request) {
         designs: placements || existingProduct.designs,
         catalogVariantIds: catalogVariantIds || existingProduct.catalogVariantIds,
         printfulTemplateId: printfulTemplateId || existingProduct.printfulTemplateId,
+        catalogProductName: catalogProductName || existingProduct.catalogProductName,
+        ipUsages: ipUsages || existingProduct.ipUsages || [],
+        baseProductCost: baseProductCost !== undefined ? parseFloat(baseProductCost) : existingProduct.baseProductCost,
+        adminMarkup: adminMarkup !== undefined ? parseFloat(adminMarkup) : existingProduct.adminMarkup,
         updatedAt: new Date()
       };
 
