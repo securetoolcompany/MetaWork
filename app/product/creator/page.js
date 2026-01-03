@@ -528,6 +528,7 @@ function ProductCreatorInner() {
   };
 
   const handleSaveProduct = async () => {
+    // 1. Validation Checks
     if (!isConnected) {
       setShowAuthPrompt(true);
       return;
@@ -543,9 +544,10 @@ function ProductCreatorInner() {
       return;
     }
 
+    setSaving(true);
+
     try {
-      setSaving(true);
-      
+      // 2. Prepare Payload
       // Calculate IP usage data with licensing fees
       const ipUsageMap = new Map();
       selectedIPs.forEach(ip => {
@@ -565,11 +567,11 @@ function ProductCreatorInner() {
       
       // Get base product cost from selected blank product
       const baseProductCostValue = selectedBlank?.effectivePrice || 
-                                    selectedBlank?.basePrice || 
-                                    (selectedBlank?.variants?.[0]?.price) || 
-                                    baseProductPrice || 
-                                    0;
-      
+                                   selectedBlank?.basePrice || 
+                                   (selectedBlank?.variants?.[0]?.price) || 
+                                   baseProductPrice || 
+                                   0;
+
       const payload = {
         productId: editProduct?.id || undefined,
         externalProductId,
@@ -583,16 +585,17 @@ function ProductCreatorInner() {
         price: parseFloat(productForm.price),
         categories: productForm.categories,
         tags: productForm.tags,
-        ipUsages: Array.from(ipUsageMap.values()),
+        ipUsages: Array.from(ipUsageMap.values()), // Send user's claim (server will verify)
         baseProductCost: baseProductCostValue,
         adminMarkup: adminMarkup
       };
 
+      // 3. API Call (Auth Fix applied here)
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
+          'Content-Type': 'application/json'
+          // REMOVED: 'Authorization' header. We rely on credentials: 'include'
         },
         credentials: 'include',
         body: JSON.stringify(payload)
@@ -604,9 +607,28 @@ function ProductCreatorInner() {
         throw new Error(data.error || 'Failed to save product');
       }
 
-      toast.success(data.updated ? 'Product updated!' : 'Product created!');
-      router.push('/my-products');
+      // 4. Verification Feedback (Did server correct the bill?)
+      if (data.verificationStatus === 'corrected_by_server') {
+        toast.warning('Product Saved with Adjustments', {
+          description: data.message,
+          duration: 6000
+        });
+      } else if (data.verificationStatus === 'verification_failed') {
+        toast.info('Product Saved', {
+          description: 'Note: Verification service was unavailable, but your product is safe.'
+        });
+      } else {
+        toast.success(data.updated ? 'Product updated!' : 'Product created!');
+      }
+
+      // 5. Cache Fix (Force refresh of My Products list)
+      router.refresh(); 
       
+      // Navigate after a tiny delay to allow refresh to trigger
+      setTimeout(() => {
+        router.push('/my-products');
+      }, 100);
+
     } catch (error) {
       console.error('Save product error:', error);
       toast.error(error.message || 'Failed to save product');
@@ -614,7 +636,7 @@ function ProductCreatorInner() {
       setSaving(false);
     }
   };
-
+  
   const handleConnectWallet = async () => {
     setShowAuthPrompt(false);
     try {
