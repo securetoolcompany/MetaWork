@@ -333,44 +333,49 @@ function ProductCreatorInner() {
   const handleSelectIP = (ip) => {
     setSelectedIPs(prev => [...prev, ip]);
     
-    // Programmatically add IP image to Printful EDM via iframe messaging
+    // Programmatically add IP image to Printful EDM via sendMessage API
     if (pfDesignMakerRef.current && ip.imageUrl) {
       try {
-        // Get the EDM iframe
-        const edmIframe = document.querySelector('#edm-container iframe');
-        if (edmIframe && edmIframe.contentWindow) {
-          // Send message to EDM to add image layer
-          // Printful EDM uses postMessage API for communication
-          edmIframe.contentWindow.postMessage({
-            type: 'add-layer',
-            data: {
-              type: 'image',
-              url: ip.imageUrl,
-              name: ip.name || 'IP Asset'
-            }
-          }, 'https://www.printful.com');
-          
-          // Alternative: Try the PFDesignMaker API if available
-          if (typeof pfDesignMakerRef.current.addImage === 'function') {
-            pfDesignMakerRef.current.addImage({
-              url: ip.imageUrl,
-              name: ip.name
+        // Use the Printful EDM sendMessage API to add layer
+        if (typeof pfDesignMakerRef.current.sendMessage === 'function') {
+          pfDesignMakerRef.current.sendMessage('add-layer', { 
+            url: ip.imageUrl,
+            name: ip.name || 'IP Asset'
+          });
+          console.log('Added IP image to EDM via sendMessage:', ip.name, ip.imageUrl);
+          toast.success(`Added "${ip.name}" to design`, {
+            description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+          });
+        } else {
+          // Fallback: Try postMessage to iframe
+          const edmIframe = document.querySelector('#edm-container iframe');
+          if (edmIframe && edmIframe.contentWindow) {
+            edmIframe.contentWindow.postMessage({
+              type: 'add-layer',
+              data: {
+                type: 'image',
+                url: ip.imageUrl,
+                name: ip.name || 'IP Asset'
+              }
+            }, '*');
+            console.log('Sent IP image to EDM via postMessage:', ip.name);
+            toast.success(`Added "${ip.name}" to design`, {
+              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
             });
-          } else if (typeof pfDesignMakerRef.current.sendMessage === 'function') {
-            pfDesignMakerRef.current.sendMessage('add-image', {
-              url: ip.imageUrl,
-              name: ip.name
-            });
+          } else {
+            throw new Error('EDM not ready');
           }
-          
-          console.log('Sent IP image to EDM:', ip.name, ip.imageUrl);
         }
       } catch (error) {
         console.error('Error adding IP to EDM:', error);
-        toast.info('IP selected - drag it from your library in the designer', {
-          description: 'The image URL has been copied for use in the designer.'
+        toast.info(`IP "${ip.name}" selected`, {
+          description: 'Upload the image manually in the designer or use the image URL.'
         });
       }
+    } else if (!pfDesignMakerRef.current) {
+      toast.warning('Designer not ready', {
+        description: 'Please wait for the designer to load before adding IP.'
+      });
     }
   };
 
