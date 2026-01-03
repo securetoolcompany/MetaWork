@@ -621,20 +621,20 @@ function ProductCreatorInner() {
         toast.success(data.updated ? 'Product updated!' : 'Product created!');
       }
 
-      // 5. Cache Fix (Force refresh of My Products list)
-      router.refresh(); 
-      
-      // Navigate after a tiny delay to allow refresh to trigger
-      setTimeout(() => {
-        router.push('/my-products');
-      }, 100);
+      // 5. CACHE FIX: Use Hard Navigation
+      // We use window.location.href instead of router.push() to bypass 
+      // the Next.js Client Router Cache entirely. This guarantees the 
+      // My Products page loads the freshest data from the server.
+      window.location.href = '/my-products';
 
     } catch (error) {
       console.error('Save product error:', error);
       toast.error(error.message || 'Failed to save product');
-    } finally {
-      setSaving(false);
-    }
+      setSaving(false); // Ensure loading state stops on error
+    } 
+    // Note: We removed the 'finally' block for setSaving(false) because 
+    // window.location.href triggers a page load, and we want the 
+    // spinner to keep spinning until the user leaves the page.
   };
   
   const handleConnectWallet = async () => {
