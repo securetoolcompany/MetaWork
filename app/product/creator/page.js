@@ -780,7 +780,7 @@ function ProductCreatorInner() {
       </div>
 
       <div className="flex-1 flex overflow-hidden min-h-0">
-        <div className="w-64 flex-shrink-0 hidden lg:block">
+        <div className="w-64 flex-shrink-0 hidden lg:block border-r bg-card/50 overflow-y-auto">
           <IPLibraryPanel
             onSelectIP={handleSelectIP}
             selectedIPs={selectedIPs}
@@ -840,7 +840,7 @@ function ProductCreatorInner() {
           </div>
         </div>
 
-        <div className="w-72 flex-shrink-0 hidden lg:block">
+        <div className="w-72 flex-shrink-0 hidden lg:block border-l bg-card/50 overflow-y-auto">
           <DesignPropertiesPanel
             selectedIPs={selectedIPs}
             onRemoveIP={handleRemoveIP}
