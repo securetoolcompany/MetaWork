@@ -16,7 +16,8 @@ import {
   LogOut,
   LogIn,
   Coins,
-  Wand2
+  Wand2,
+  Shield
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
@@ -42,6 +43,10 @@ const navigation = [
   { name: 'Aisle Settings', href: '/aisle-settings', icon: Store },
   { name: 'Earnings', href: '/earnings', icon: DollarSign },
   { name: 'Settings', href: '/settings', icon: Settings },
+];
+
+const adminNavigation = [
+  { name: 'Admin: Pricing', href: '/admin/pricing', icon: Shield },
 ];
 
 export default function Sidebar() {
