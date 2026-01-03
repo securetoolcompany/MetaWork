@@ -169,6 +169,30 @@ function ProductCreatorInner() {
     }
   }, []);
 
+  // --- NEW: Initialize EDM via Effect with Hardening ---
+  useEffect(() => {
+    // Only initialize if we are on the design step, have IDs, and the container ref is present
+    if (step === 'design' && externalProductId && selectedBlank) {
+      // Small timeout to allow the new layout (calc height) to paint
+      const timer = setTimeout(() => {
+        // Guard: Prevent double initialization
+        if (!pfDesignMakerRef.current) {
+          initializeEDM(externalProductId, selectedBlank.catalogProductId);
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+
+    // Cleanup when leaving design step
+    return () => {
+      if (step !== 'design' && pfDesignMakerRef.current) {
+         pfDesignMakerRef.current = null;
+         setEdmReady(false);
+      }
+    };
+  }, [step, externalProductId, selectedBlank]); 
+  // -----------------------------------------------------------
+
   const fetchCatalog = async () => {
     try {
       setLoadingCatalog(true);
@@ -229,7 +253,7 @@ function ProductCreatorInner() {
 
       if (product.externalProductId) {
         setStep('design');
-        initializeEDM(product.externalProductId, product.catalogProductId);
+        // Initialized via useEffect now
       }
     } catch (error) {
       console.error('Load product error:', error);
@@ -247,7 +271,7 @@ function ProductCreatorInner() {
     const extId = uuidv4();
     setExternalProductId(extId);
     setStep('design');
-    initializeEDM(extId, product.catalogProductId);
+    // Initialized via useEffect now
   };
 
   const initializeEDM = async (extProductId, catalogProductId) => {
@@ -290,20 +314,34 @@ function ProductCreatorInner() {
       await waitForScript();
 
       if (edmContainerRef.current) {
-        pfDesignMakerRef.current = new window.PFDesignMaker({
-          elemId: 'edm-container',
-          nonce: nonceString,
-          externalProductId: extProductId,
-          initProduct: { productId: catalogProductId },
-          onTemplateSaved: handleEdmSave,
-          onError: handleEdmError,
-          onIframeLoaded: () => {
-            console.log('EDM iframe loaded');
-            setEdmReady(true);
-            setEdmLoading(false);
-          },
-        });
-        console.log('EDM initialized successfully');
+        // --- LAYOUT SANITY CHECK ---
+        const rect = edmContainerRef.current.getBoundingClientRect();
+        console.log('EDM container before init:', rect);
+        if (rect.height < 400 || rect.width < 400) {
+            console.warn('EDM container too small at init; check layout.');
+        }
+        // ---------------------------
+
+        if (!pfDesignMakerRef.current) {
+            pfDesignMakerRef.current = new window.PFDesignMaker({
+              elemId: 'edm-container',
+              nonce: nonceString,
+              externalProductId: extProductId,
+              initProduct: { productId: catalogProductId },
+              onTemplateSaved: handleEdmSave,
+              onError: handleEdmError,
+              onIframeLoaded: () => {
+                console.log('EDM iframe loaded');
+                setEdmReady(true);
+                setEdmLoading(false);
+                // Extra Hardening: Force resize dispatch
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('resize'));
+                }
+              },
+            });
+            console.log('EDM initialized successfully');
+        }
       } else {
         throw new Error('Container element not found');
       }
@@ -344,16 +382,13 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // Handle IP selection from library
   const handleSelectIP = (ip) => {
     setSelectedIPs((prev) => [...prev, ip]);
-
     if (pfDesignMakerRef.current && ip.imageUrl) {
       console.log('Would upload IP to EDM:', ip.name, ip.imageUrl);
     }
   };
 
-  // Handle IP removal
   const handleRemoveIP = (ipId) => {
     setSelectedIPs((prev) => {
       const index = prev.findIndex((ip) => ip.id === ipId);
@@ -366,7 +401,6 @@ function ProductCreatorInner() {
     });
   };
 
-  // Handle IP quantity change
   const handleUpdateIPQuantity = (ipId, delta) => {
     if (delta > 0) {
       const ip = selectedIPs.find((ip) => ip.id === ipId);
@@ -404,7 +438,6 @@ function ProductCreatorInner() {
     }));
   };
 
-  // Save Design as Unlisted IP
   const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -788,7 +821,8 @@ function ProductCreatorInner() {
           />
         </div>
 
-        <div className="flex-1 relative min-h-0 bg-transparent">
+        {/* Updated Container Structure with Fixed Height Calculation */}
+        <div className="flex-1 relative bg-muted/30 min-h-0">
           {edmLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
               <div className="text-center">
@@ -819,11 +853,12 @@ function ProductCreatorInner() {
             </div>
           )}
 
-          <div className="w-full h-full p-4">
+          {/* Forced height container to ensure Printful script sees dimensions */}
+          <div className="p-4 h-[calc(100vh-160px)]">
             <div
               id="edm-container"
               ref={edmContainerRef}
-              className="w-full h-full bg-white rounded-lg shadow-lg overflow-hidden block relative"
+              className="w-full h-full bg-white rounded-lg shadow-lg overflow-hidden"
             />
           </div>
 
