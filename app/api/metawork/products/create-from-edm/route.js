@@ -37,13 +37,17 @@ export async function POST(request) {
       externalProductId,
       printfulTemplateId,
       catalogProductId,
+      catalogProductName,     // Name of the blank product
       catalogVariantIds,
       placements,
       title,
       description,
       price,
       categories,
-      tags
+      tags,
+      ipUsages,               // Array of { ipAssetId, name, licensingFee, quantity, imageUrl }
+      baseProductCost,        // Cost of the blank product
+      adminMarkup             // Admin markup amount
     } = body;
 
     // Validate required fields
