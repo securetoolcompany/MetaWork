@@ -24,7 +24,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 const MAX_CATEGORIES = 3;
 
-// Predefined categories for selection
 const AVAILABLE_CATEGORIES = [
   'Apparel', 'T-Shirts', 'Hoodies', 'Hats', 'Accessories',
   'Home & Living', 'Drinkware', 'Wall Art', 'Stickers', 'Phone Cases',
@@ -48,34 +47,28 @@ function ProductCreatorInner() {
   const edmContainerRef = useRef(null);
   const pfDesignMakerRef = useRef(null);
 
-  // Step state: 'catalog' | 'design' | 'metadata'
   const [step, setStep] = useState('catalog');
-  
-  // Catalog state
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  
-  // Selected blank product
   const [selectedBlank, setSelectedBlank] = useState(null);
-  
-  // EDM state
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmNonce, setEdmNonce] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
   const [edmReady, setEdmReady] = useState(false);
   const [edmError, setEdmError] = useState(null);
-  
-  // Design saved from EDM
   const [savedDesign, setSavedDesign] = useState(null);
+<<<<<<< Updated upstream
   
   // IP Usage state - for tracking IP added to design
   const [selectedIPs, setSelectedIPs] = useState([]);
   
   // Product metadata form
+=======
+>>>>>>> Stashed changes
   const [productForm, setProductForm] = useState({
     title: '',
     description: '',
@@ -85,9 +78,8 @@ function ProductCreatorInner() {
   });
   const [tagInput, setTagInput] = useState('');
   const [saving, setSaving] = useState(false);
-  
-  // Auth prompt dialog
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+<<<<<<< Updated upstream
   
   // Save Design as IP dialog
   const [showSaveAsIPDialog, setShowSaveAsIPDialog] = useState(false);
@@ -101,6 +93,8 @@ function ProductCreatorInner() {
   const [savingAsIP, setSavingAsIP] = useState(false);
   
   // Edit mode: load existing product
+=======
+>>>>>>> Stashed changes
   const [editProduct, setEditProduct] = useState(null);
   const [loadingEditProduct, setLoadingEditProduct] = useState(false);
   
@@ -108,36 +102,32 @@ function ProductCreatorInner() {
   const [baseProductPrice, setBaseProductPrice] = useState(0);
   const [adminMarkup, setAdminMarkup] = useState(0);
 
-  // Load catalog on mount
   useEffect(() => {
     fetchCatalog();
   }, []);
 
-  // Load product if editing
   useEffect(() => {
     if (editProductId) {
       loadProductForEdit(editProductId);
     }
   }, [editProductId]);
 
-  // Load Printful EDM script
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
       script.src = 'https://files.cdn.printful.com/embed/embed.js';
       script.async = true;
-      script.onload = () => {
-        console.log('Printful EDM script loaded successfully');
-      };
-      script.onerror = (e) => {
-        console.error('Failed to load Printful EDM script:', e);
-      };
+      script.onload = () => console.log('Printful EDM script loaded');
+      script.onerror = (e) => console.error('Failed to load Printful EDM script:', e);
       document.head.appendChild(script);
-      
       return () => {
+<<<<<<< Updated upstream
         if (script.parentNode) {
           script.parentNode.removeChild(script);
         }
+=======
+        if (script.parentNode) script.parentNode.removeChild(script);
+>>>>>>> Stashed changes
       };
     }
   }, []);
@@ -146,19 +136,20 @@ function ProductCreatorInner() {
     try {
       setLoadingCatalog(true);
       setCatalogError(null);
+<<<<<<< Updated upstream
       
       // Use the products-with-pricing endpoint for admin markup
       const response = await fetch('/api/printful/products-with-pricing');
+=======
+      const params = new URLSearchParams();
+      params.set('all', 'true');
+      const response = await fetch(`/api/printful/catalog?${params.toString()}`);
+>>>>>>> Stashed changes
       const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to load catalog');
-      }
-      
+      if (!response.ok) throw new Error(data.error || 'Failed to load catalog');
       setCatalogProducts(data.products || []);
       setCategories(data.categories || []);
     } catch (error) {
-      console.error('Catalog fetch error:', error);
       setCatalogError(error.message);
       toast.error('Failed to load product catalog');
     } finally {
@@ -169,22 +160,17 @@ function ProductCreatorInner() {
   const loadProductForEdit = async (productId) => {
     try {
       setLoadingEditProduct(true);
-      
       const response = await fetch(`/api/metawork/products/create-from-edm?productId=${productId}`, {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
+        headers: { 'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}` }
       });
-      
       const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to load product');
-      }
-      
+      if (!response.ok) throw new Error(data.error || 'Failed to load product');
       const product = data.product;
       setEditProduct(product);
+<<<<<<< Updated upstream
       
+=======
+>>>>>>> Stashed changes
       setProductForm({
         title: product.title || '',
         description: product.description || '',
@@ -192,6 +178,7 @@ function ProductCreatorInner() {
         categories: product.categories || [],
         tags: product.tags || []
       });
+<<<<<<< Updated upstream
       
       setExternalProductId(product.externalProductId);
       
@@ -203,13 +190,18 @@ function ProductCreatorInner() {
         }
       }
       
+=======
+      setExternalProductId(product.externalProductId);
+      if (product.catalogProductId) {
+        const blank = catalogProducts.find(p => p.catalogProductId === product.catalogProductId);
+        if (blank) setSelectedBlank(blank);
+      }
+>>>>>>> Stashed changes
       if (product.externalProductId) {
         setStep('design');
         initializeEDM(product.externalProductId, product.catalogProductId);
       }
-      
     } catch (error) {
-      console.error('Load product error:', error);
       toast.error('Failed to load product for editing');
     } finally {
       setLoadingEditProduct(false);
@@ -218,9 +210,12 @@ function ProductCreatorInner() {
 
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
+<<<<<<< Updated upstream
     setBaseProductPrice(product.effectivePrice || product.basePrice || 0);
     setAdminMarkup(product.flatMarkup || 0);
     
+=======
+>>>>>>> Stashed changes
     const extId = uuidv4();
     setExternalProductId(extId);
     setStep('design');
@@ -232,17 +227,17 @@ function ProductCreatorInner() {
       setEdmLoading(true);
       setEdmError(null);
       setEdmReady(false);
+<<<<<<< Updated upstream
       
+=======
+>>>>>>> Stashed changes
       const response = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          externalProductId: extProductId,
-          externalCustomerId: accountAddress || null
-        })
+        body: JSON.stringify({ externalProductId: extProductId, externalCustomerId: accountAddress || null })
       });
-      
       const data = await response.json();
+<<<<<<< Updated upstream
       
       if (!response.ok) {
         throw new Error(data.error || 'Failed to get EDM nonce');
@@ -256,19 +251,25 @@ function ProductCreatorInner() {
           let attempts = 0;
           const maxAttempts = 50;
           
+=======
+      if (!response.ok) throw new Error(data.error || 'Failed to get EDM nonce');
+      const nonceString = typeof data.nonce === 'object' ? data.nonce.nonce : data.nonce;
+      setEdmNonce(nonceString);
+
+      const waitForScript = () => {
+        return new Promise((resolve, reject) => {
+          let attempts = 0;
+>>>>>>> Stashed changes
           const checkScript = () => {
             attempts++;
-            if (window.PFDesignMaker) {
-              resolve(true);
-            } else if (attempts >= maxAttempts) {
-              reject(new Error('Printful script did not load'));
-            } else {
-              setTimeout(checkScript, 100);
-            }
+            if (window.PFDesignMaker) resolve(true);
+            else if (attempts >= 50) reject(new Error('Printful script did not load'));
+            else setTimeout(checkScript, 100);
           };
           checkScript();
         });
       };
+<<<<<<< Updated upstream
       
       try {
         await waitForScript();
@@ -298,34 +299,50 @@ function ProductCreatorInner() {
         console.error('Script loading error:', scriptError);
         setEdmError('Design maker script failed to load. Please refresh the page.');
         setEdmLoading(false);
+=======
+
+      await waitForScript();
+      if (edmContainerRef.current) {
+        pfDesignMakerRef.current = new window.PFDesignMaker({
+          elemId: 'edm-container',
+          nonce: nonceString,
+          externalProductId: extProductId,
+          initProduct: { productId: catalogProductId },
+          onTemplateSaved: handleEdmSave,
+          onError: handleEdmError,
+          onIframeLoaded: () => {
+            setEdmReady(true);
+            setEdmLoading(false);
+          }
+        });
+>>>>>>> Stashed changes
       }
-      
     } catch (error) {
-      console.error('EDM initialization error:', error);
       setEdmError(error.message);
       setEdmLoading(false);
-      toast.error('Failed to initialize design maker');
     }
   };
 
   const handleEdmSave = useCallback((templateId) => {
-    console.log('EDM template saved, templateId:', templateId);
     setSavedDesign({ template_id: templateId });
     setStep('metadata');
     toast.success('Design saved! Now add product details.');
   }, []);
 
   const handleEdmError = useCallback((error) => {
+<<<<<<< Updated upstream
     console.error('EDM error:', error);
     const errorMessage = typeof error === 'object' 
       ? (error.message || error.data || JSON.stringify(error))
       : error;
     
+=======
+    const errorMessage = typeof error === 'object' ? (error.message || error.data || JSON.stringify(error)) : error;
+>>>>>>> Stashed changes
     if (errorMessage?.includes('not whitelisted') || errorMessage?.includes('invalidOrigin')) {
-      setEdmError('Domain not whitelisted. Please add this domain to your Printful Developer Portal settings.');
-      toast.error('Domain not authorized for Printful EDM. Contact your administrator.');
+      setEdmError('Domain not whitelisted. Please update Printful settings.');
     } else {
-      toast.error('Design maker error: ' + (errorMessage || 'Unknown error'));
+      toast.error('Design maker error: ' + errorMessage);
     }
   }, []);
 
@@ -371,35 +388,24 @@ function ProductCreatorInner() {
   const handleCategoryToggle = (category) => {
     setProductForm(prev => {
       const current = prev.categories;
-      if (current.includes(category)) {
-        return { ...prev, categories: current.filter(c => c !== category) };
-      }
-      if (current.length >= MAX_CATEGORIES) {
-        toast.error(`Maximum ${MAX_CATEGORIES} categories allowed`);
-        return prev;
-      }
+      if (current.includes(category)) return { ...prev, categories: current.filter(c => c !== category) };
+      if (current.length >= MAX_CATEGORIES) return prev;
       return { ...prev, categories: [...current, category] };
     });
   };
 
   const handleAddTag = () => {
     const tag = tagInput.trim().toLowerCase();
-    if (!tag) return;
-    if (productForm.tags.includes(tag)) {
-      toast.error('Tag already added');
-      return;
-    }
+    if (!tag || productForm.tags.includes(tag)) return;
     setProductForm(prev => ({ ...prev, tags: [...prev.tags, tag] }));
     setTagInput('');
   };
 
   const handleRemoveTag = (tag) => {
-    setProductForm(prev => ({
-      ...prev,
-      tags: prev.tags.filter(t => t !== tag)
-    }));
+    setProductForm(prev => ({ ...prev, tags: prev.tags.filter(t => t !== tag) }));
   };
 
+<<<<<<< Updated upstream
   // Save Design as Unlisted IP
   const handleSaveAsIP = async () => {
     if (!isConnected) {
@@ -501,6 +507,16 @@ function ProductCreatorInner() {
         }
       });
       
+=======
+  const handleSaveProduct = async () => {
+    if (!isConnected) { setShowAuthPrompt(true); return; }
+    if (!productForm.title.trim() || !productForm.price || parseFloat(productForm.price) <= 0) {
+      toast.error('Please complete all required fields');
+      return;
+    }
+    try {
+      setSaving(true);
+>>>>>>> Stashed changes
       const payload = {
         productId: editProduct?.id || undefined,
         externalProductId,
@@ -517,7 +533,6 @@ function ProductCreatorInner() {
         baseProductCost: baseProductPrice,
         adminMarkup: adminMarkup
       };
-
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
         headers: {
@@ -526,6 +541,7 @@ function ProductCreatorInner() {
         },
         body: JSON.stringify(payload)
       });
+<<<<<<< Updated upstream
 
       const data = await response.json();
 
@@ -534,16 +550,19 @@ function ProductCreatorInner() {
       }
 
       toast.success(data.updated ? 'Product updated!' : 'Product created!');
+=======
+      if (!response.ok) throw new Error('Failed to save product');
+      toast.success('Product saved!');
+>>>>>>> Stashed changes
       router.push('/my-products');
-      
     } catch (error) {
-      console.error('Save product error:', error);
-      toast.error(error.message || 'Failed to save product');
+      toast.error(error.message);
     } finally {
       setSaving(false);
     }
   };
 
+<<<<<<< Updated upstream
   const handleConnectWallet = async () => {
     setShowAuthPrompt(false);
     try {
@@ -586,51 +605,39 @@ function ProductCreatorInner() {
   const totalLicensingCost = selectedIPs.reduce((sum, ip) => sum + (ip.licensingFee || 0), 0);
 
   // Render catalog picker
+=======
+  const filteredProducts = catalogProducts.filter(product => {
+    const matchesSearch = !searchQuery || product.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = !selectedCategory || product.mainCategory === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+>>>>>>> Stashed changes
   const renderCatalogPicker = () => (
     <div className="p-4 md:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Choose Your Product</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">Choose Your Product</h1>
           <p className="text-muted-foreground mt-1">Select a blank product to start designing</p>
         </div>
-        {!isConnected && (
-          <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
-            <Info className="w-3 h-3 mr-1" />
-            Connect wallet to save designs
-          </Badge>
-        )}
       </div>
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search products..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
+          <Input placeholder="Search products..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button
-            variant={selectedCategory ? 'outline' : 'default'}
-            size="sm"
-            onClick={() => setSelectedCategory('')}
-          >
-            All
-          </Button>
+          <Button variant={selectedCategory ? 'outline' : 'default'} size="sm" onClick={() => setSelectedCategory('')}>All</Button>
           {categories.slice(0, 6).map(cat => (
-            <Button
-              key={cat}
-              variant={selectedCategory === cat ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setSelectedCategory(cat)}
-            >
-              {cat}
-            </Button>
+            <Button key={cat} variant={selectedCategory === cat ? 'default' : 'outline'} size="sm" onClick={() => setSelectedCategory(cat)}>{cat}</Button>
           ))}
         </div>
       </div>
+<<<<<<< Updated upstream
 
       {loadingCatalog && (
         <div className="flex items-center justify-center py-12">
@@ -673,29 +680,28 @@ function ProductCreatorInner() {
                     ${product.effectivePrice?.toFixed(2)}
                   </Badge>
                 )}
+=======
+      {loadingCatalog ? (
+        <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+      ) : (
+        <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {filteredProducts.map((product) => (
+            <Card key={product.catalogProductId} className="group cursor-pointer hover:shadow-lg transition-all overflow-hidden" onClick={() => handleSelectBlank(product)}>
+              <div className="aspect-square relative bg-muted p-4">
+                <img src={product.thumbnailUrl} alt={product.name} className="object-contain w-full h-full group-hover:scale-105 transition-transform" />
+>>>>>>> Stashed changes
               </div>
               <CardContent className="p-3">
                 <h3 className="font-medium text-sm line-clamp-2">{product.name}</h3>
-                {product.variantCount > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {product.variantCount} variants
-                  </p>
-                )}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
-
-      {!loadingCatalog && !catalogError && filteredProducts.length === 0 && (
-        <div className="text-center py-12">
-          <Palette className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <p className="text-muted-foreground">No products found matching your search</p>
-        </div>
-      )}
     </div>
   );
 
+<<<<<<< Updated upstream
   // Render EDM design step with three-panel layout
   const renderDesignStep = () => (
     <div className="flex flex-col h-full">
@@ -835,12 +841,48 @@ function ProductCreatorInner() {
             </Button>
           </div>
         </div>
+=======
+  const renderDesignStep = () => (
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-none shrink-0 border-b bg-card p-4 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="sm" onClick={() => { pfDesignMakerRef.current = null; setStep('catalog'); }}>
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back
+          </Button>
+          <span className="font-medium hidden sm:block">{selectedBlank?.name}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {edmReady && <Badge className="bg-green-500/10 text-green-600 border-green-500/30">Designer Ready</Badge>}
+        </div>
+      </div>
+
+      <div className="flex-1 relative bg-muted min-h-0">
+        {edmLoading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          </div>
+        )}
+        {edmError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background z-10 p-6">
+            <Card className="max-w-md border-destructive text-center p-6">
+              <AlertCircle className="h-12 w-12 mx-auto text-destructive mb-4" />
+              <p className="text-destructive mb-4">{edmError}</p>
+              <Button onClick={() => initializeEDM(externalProductId, selectedBlank?.catalogProductId)}>Retry</Button>
+            </Card>
+          </div>
+        )}
+        <div id="edm-container" ref={edmContainerRef} className="absolute inset-0 w-full h-full" />
+      </div>
+
+      <div className="flex-none shrink-0 border-t bg-card p-3 text-center text-sm text-muted-foreground">
+        Click "Save" in the designer when your design is finished.
+>>>>>>> Stashed changes
       </div>
     </div>
   );
 
-  // Render metadata form
   const renderMetadataForm = () => (
+<<<<<<< Updated upstream
     <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="sm" onClick={() => setStep('design')}>
@@ -882,28 +924,26 @@ function ProductCreatorInner() {
 
       <Card>
         <CardContent className="p-6 space-y-6">
+=======
+    <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6 overflow-auto">
+      <Button variant="ghost" size="sm" onClick={() => setStep('design')}><ArrowLeft className="h-4 w-4 mr-2" /> Back</Button>
+      <Card>
+        <CardHeader><CardTitle>Product Details</CardTitle></CardHeader>
+        <CardContent className="space-y-6">
+>>>>>>> Stashed changes
           <div className="space-y-2">
-            <Label htmlFor="title" className="flex items-center gap-2">
-              Product Title <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="title"
-              placeholder="e.g., Abstract Art Premium Tee"
-              value={productForm.title}
-              onChange={(e) => setProductForm(prev => ({ ...prev, title: e.target.value }))}
-            />
+            <Label>Title *</Label>
+            <Input value={productForm.title} onChange={(e) => setProductForm(prev => ({ ...prev, title: e.target.value }))} />
           </div>
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              placeholder="Describe your product..."
-              rows={3}
-              value={productForm.description}
-              onChange={(e) => setProductForm(prev => ({ ...prev, description: e.target.value }))}
-            />
+            <Label>Description</Label>
+            <Textarea rows={3} value={productForm.description} onChange={(e) => setProductForm(prev => ({ ...prev, description: e.target.value }))} />
           </div>
+<<<<<<< Updated upstream
 
           <div className="space-y-2">
             <Label htmlFor="price" className="flex items-center gap-2">
@@ -1169,6 +1209,43 @@ function ProductCreatorInner() {
 
       {renderAuthPrompt()}
       {renderSaveAsIPDialog()}
+=======
+          <div className="space-y-2">
+            <Label>Price ($) *</Label>
+            <Input type="number" step="0.01" value={productForm.price} onChange={(e) => setProductForm(prev => ({ ...prev, price: e.target.value }))} />
+          </div>
+        </CardContent>
+      </Card>
+      <div className="flex justify-end gap-4 pb-10">
+        <Button onClick={handleSaveProduct} disabled={saving}>{saving ? 'Saving...' : 'Create Product'}</Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col h-screen overflow-hidden">
+      <div className="flex-none shrink-0">
+        <Header title="Product Creator" />
+      </div>
+      <div className="flex-1 min-h-0">
+        {loadingEditProduct ? (
+           <div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>
+        ) : (
+          <>
+            {step === 'catalog' && <div className="h-full overflow-auto">{renderCatalogPicker()}</div>}
+            {step === 'design' && renderDesignStep()}
+            {step === 'metadata' && <div className="h-full overflow-auto">{renderMetadataForm()}</div>}
+          </>
+        )}
+      </div>
+      <Dialog open={showAuthPrompt} onOpenChange={setShowAuthPrompt}>
+        <DialogContent>
+          <DialogTitle>Connect Wallet</DialogTitle>
+          <DialogDescription>Please connect your wallet to save your product design.</DialogDescription>
+          <Button onClick={() => { setShowAuthPrompt(false); connect(); }} className="w-full">Connect Wallet</Button>
+        </DialogContent>
+      </Dialog>
+>>>>>>> Stashed changes
     </div>
   );
 }
