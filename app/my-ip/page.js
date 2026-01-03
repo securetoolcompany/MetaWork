@@ -32,9 +32,7 @@ const IP_CATEGORIES = [
   { value: 'other', label: 'Other' }
 ];
 
-<<<<<<< HEAD
 export default function MyIPPage() {
-=======
 // Tutorial steps for Edit IP flow
 const editTutorialSteps = [
   { id: 1, title: 'Welcome to IP Management!', description: 'Here you can view and edit all your intellectual property assets. Click on any IP card to see details and make changes.' },
@@ -53,7 +51,6 @@ export default function MyIPPageWrapper() {
 }
 
 function MyIPPage() {
->>>>>>> edm
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, getAuthHeader } = useAuth();
