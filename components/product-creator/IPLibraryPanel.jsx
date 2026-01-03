@@ -41,7 +41,7 @@ export default function IPLibraryPanel({
 }) {
   const [activeTab, setActiveTab] = useState('global');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   
   // Global library state
   const [globalIPs, setGlobalIPs] = useState([]);
