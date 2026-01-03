@@ -524,7 +524,7 @@ function ProductCreatorInner() {
     try {
       setSaving(true);
       
-      // Calculate IP usage data
+      // Calculate IP usage data with licensing fees
       const ipUsageMap = new Map();
       selectedIPs.forEach(ip => {
         const existing = ipUsageMap.get(ip.id);
@@ -533,17 +533,27 @@ function ProductCreatorInner() {
         } else {
           ipUsageMap.set(ip.id, {
             ipAssetId: ip.id,
+            name: ip.name || 'IP Asset',
             licensingFee: ip.licensingFee || 0,
-            quantity: 1
+            quantity: 1,
+            imageUrl: ip.imageUrl
           });
         }
       });
+      
+      // Get base product cost from selected blank product
+      const baseProductCostValue = selectedBlank?.effectivePrice || 
+                                    selectedBlank?.basePrice || 
+                                    (selectedBlank?.variants?.[0]?.price) || 
+                                    baseProductPrice || 
+                                    0;
       
       const payload = {
         productId: editProduct?.id || undefined,
         externalProductId,
         printfulTemplateId: savedDesign?.template_id || null,
         catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
+        catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
         catalogVariantIds: savedDesign?.variant_ids || [],
         placements: savedDesign?.placements || [],
         title: productForm.title.trim(),
@@ -552,7 +562,7 @@ function ProductCreatorInner() {
         categories: productForm.categories,
         tags: productForm.tags,
         ipUsages: Array.from(ipUsageMap.values()),
-        baseProductCost: baseProductPrice,
+        baseProductCost: baseProductCostValue,
         adminMarkup: adminMarkup
       };
 
@@ -562,6 +572,7 @@ function ProductCreatorInner() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
         },
+        credentials: 'include',
         body: JSON.stringify(payload)
       });
 
