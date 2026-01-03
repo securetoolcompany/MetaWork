@@ -11,7 +11,7 @@ import time
 from typing import Dict, Any, Optional
 
 # Base URL from environment
-BASE_URL = "https://metawork-flow.preview.emergentagent.com"
+BASE_URL = "https://product-design-edm.preview.emergentagent.com"
 
 class PrintfulEDMTester:
     def __init__(self):
