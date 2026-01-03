@@ -33,24 +33,6 @@ const IP_CATEGORIES = [
 ];
 
 function MyIPPage() {
-// Tutorial steps for Edit IP flow
-const editTutorialSteps = [
-  { id: 1, title: 'Welcome to IP Management!', description: 'Here you can view and edit all your intellectual property assets. Click on any IP card to see details and make changes.' },
-  { id: 2, title: 'Edit IP Details', description: 'Update your IP name, description, and category. Keep descriptions clear and compelling for potential licensees.' },
-  { id: 3, title: 'Manage Licensing', description: 'Toggle licensing on/off and set your fee. Public IP earns royalties when others use it. Private IP is free for your own products.' },
-  { id: 4, title: 'Track Performance', description: 'Monitor usage count and total revenue earned from your IP. See which products are using your assets.' },
-  { id: 5, title: 'Save Your Changes', description: 'Click "Save Changes" to update your IP. Your edits take effect immediately!' }
-];
-
-export default function MyIPPageWrapper() {
-  return (
-    <Suspense fallback={null}>
-      <MyIPPage />
-    </Suspense>
-  );
-}
-
-function MyIPPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, getAuthHeader } = useAuth();
@@ -70,12 +52,12 @@ function MyIPPage() {
 
   // Form Data
   const [formData, setFormData] = useState({
-    name: '', 
-    description: '', 
-    category: '', 
-    licensable: true, 
-    licenseFeeUsd: 2.50, 
-    isPublic: true, 
+    name: '',
+    description: '',
+    category: '',
+    licensable: true,
+    licenseFeeUsd: 2.5,
+    isPublic: true,
     image: null
   });
   const [imagePreview, setImagePreview] = useState(null);
@@ -96,8 +78,9 @@ function MyIPPage() {
         const currentAppId = process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID;
 
         // FILTER: Keep only unminted IPs OR IPs that match the current Global Pool
-        const cleanAssets = rawAssets.filter(ip => 
-            !ip.revenuePoolAppId || 
+        const cleanAssets = rawAssets.filter(
+          (ip) =>
+            !ip.revenuePoolAppId ||
             String(ip.revenuePoolAppId) === String(currentAppId)
         );
 
@@ -110,8 +93,8 @@ function MyIPPage() {
     }
   }, [isAuthenticated, getAuthHeader]);
 
-  useEffect(() => { 
-    if (isAuthenticated) fetchIPAssets(); 
+  useEffect(() => {
+    if (isAuthenticated) fetchIPAssets();
   }, [isAuthenticated, fetchIPAssets]);
 
   // --- 2. WALLET BALANCE CHECK ---
@@ -132,7 +115,7 @@ function MyIPPage() {
         isEnough: available > 0.8
       });
     } catch (e) {
-      console.error("Balance check failed:", e);
+      console.error('Balance check failed:', e);
     }
   }, [accountAddress]);
 
@@ -144,7 +127,7 @@ function MyIPPage() {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      setFormData(prev => ({ ...prev, image: file }));
+      setFormData((prev) => ({ ...prev, image: file }));
       const reader = new FileReader();
       reader.onloadend = () => setImagePreview(reader.result);
       reader.readAsDataURL(file);
@@ -158,41 +141,62 @@ function MyIPPage() {
   };
 
   const resetCreateForm = () => {
-    setFormData({ name: '', description: '', category: '', licensable: true, licenseFeeUsd: 2.50, isPublic: true, image: null });
+    setFormData({
+      name: '',
+      description: '',
+      category: '',
+      licensable: true,
+      licenseFeeUsd: 2.5,
+      isPublic: true,
+      image: null
+    });
     setImagePreview(null);
     setMintStep(1);
-    setStakeholders([{ address: accountAddress || '', allocationType: 2, allocationValue: 80 }]);
+    setStakeholders([
+      { address: accountAddress || '', allocationType: 2, allocationValue: 80 }
+    ]);
   };
 
   // --- 4. MINTING LOGIC (GLOBAL POOL V2) ---
   const handleCreateIP = async (e) => {
     e.preventDefault();
     if (!isConnected) return toast.error('Please connect your wallet');
-    if (walletBalance && !walletBalance.isEnough) return toast.error('Insufficient ALGO balance');
+    if (walletBalance && !walletBalance.isEnough)
+      return toast.error('Insufficient ALGO balance');
 
     // Step 1 Validation
     if (mintStep === 1) {
-      if (!formData.image || !formData.name || !formData.category) return toast.error('Missing required fields');
+      if (!formData.image || !formData.name || !formData.category)
+        return toast.error('Missing required fields');
       // Set default stakeholder if empty
       if (stakeholders[0] && !stakeholders[0].address) {
-        setStakeholders([{ address: accountAddress, allocationType: 2, allocationValue: 80 }, ...stakeholders.slice(1)]);
+        setStakeholders([
+          { address: accountAddress, allocationType: 2, allocationValue: 80 },
+          ...stakeholders.slice(1)
+        ]);
       }
       return setMintStep(2);
     }
 
     // Step 2 Validation & Preparation
     const validStakeholders = stakeholders
-      .filter(s => s.address && s.allocationValue > 0)
-      .map(s => ({
-        address: s.address, 
-        percentage: s.allocationValue, 
+      .filter((s) => s.address && s.allocationValue > 0)
+      .map((s) => ({
+        address: s.address,
+        percentage: s.allocationValue,
         name: 'Stakeholder'
       }));
 
     // Check Total %
-    const totalAllocated = validStakeholders.reduce((sum, s) => sum + Number(s.percentage), 0);
+    const totalAllocated = validStakeholders.reduce(
+      (sum, s) => sum + Number(s.percentage),
+      0
+    );
     // Platform takes 20%, so users can allocate up to 80%
-    if (totalAllocated > 80) return toast.error('Total allocation cannot exceed 80% (Platform takes 20%)');
+    if (totalAllocated > 80)
+      return toast.error(
+        'Total allocation cannot exceed 80% (Platform takes 20%)'
+      );
 
     setIsCreating(true);
     const authHeaders = getAuthHeader();
@@ -205,13 +209,19 @@ function MyIPPage() {
       form.append('stakeholders', JSON.stringify(validStakeholders));
       form.append('walletAddress', accountAddress);
 
-      const res1 = await fetch('/api/ip/mint-v2', { method: 'POST', body: form, headers: authHeaders });
+      const res1 = await fetch('/api/ip/mint-v2', {
+        method: 'POST',
+        body: form,
+        headers: authHeaders
+      });
       if (!res1.ok) throw new Error((await res1.json()).error);
       const data1 = await res1.json();
 
       // --- B. Sign NFT Mint Transaction ---
       toast.loading('Step 2/3: Sign NFT Creation...', { id: 'mint' });
-      const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(data1.transaction, 'base64'))]);
+      const signedNft = await signTransactionGroup([
+        new Uint8Array(Buffer.from(data1.transaction, 'base64'))
+      ]);
       if (!signedNft?.length) throw new Error('NFT signing cancelled');
 
       // --- C. Confirm NFT & Create Pool Box ---
@@ -221,18 +231,23 @@ function MyIPPage() {
       const res2 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ 
-          step: 'confirm_nft', 
-          ipAssetId: data1.ipAssetId, 
-          signedTxn: Buffer.from(signedNft[0]).toString('base64') 
-        }, bigintReplacer)
+        body: JSON.stringify(
+          {
+            step: 'confirm_nft',
+            ipAssetId: data1.ipAssetId,
+            signedTxn: Buffer.from(signedNft[0]).toString('base64')
+          },
+          bigintReplacer
+        )
       });
 
       if (!res2.ok) throw new Error((await res2.json()).error);
       const data2 = await res2.json();
 
       // 2. Sign the Pool Creation Transactions
-      const poolTxns = data2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
+      const poolTxns = data2.transactions.map(
+        (t) => new Uint8Array(Buffer.from(t, 'base64'))
+      );
       const signedPool = await signTransactionGroup(poolTxns);
       if (!signedPool?.length) throw new Error('Pool signing cancelled');
 
@@ -240,11 +255,16 @@ function MyIPPage() {
       const res3 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ 
-          step: 'confirm_pool', 
-          ipAssetId: data1.ipAssetId, 
-          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')) 
-        }, bigintReplacer)
+        body: JSON.stringify(
+          {
+            step: 'confirm_pool',
+            ipAssetId: data1.ipAssetId,
+            signedTxns: signedPool.map((t) =>
+              Buffer.from(t).toString('base64')
+            )
+          },
+          bigintReplacer
+        )
       });
 
       if (!res3.ok) throw new Error((await res3.json()).error);
@@ -255,7 +275,6 @@ function MyIPPage() {
       resetCreateForm();
       setShowCreateDialog(false);
       fetchIPAssets();
-
     } catch (error) {
       console.error(error);
       toast.error(error.message || 'Mint failed', { id: 'mint' });
@@ -265,20 +284,37 @@ function MyIPPage() {
   };
 
   const getStatusBadge = (ip) => {
-    if (ip.status === 'active') return <Badge className="bg-green-500"><CheckCircle className="w-3 h-3 mr-1"/> Active</Badge>;
-    if (ip.status === 'pending_pool_create') return <Badge className="bg-yellow-500 text-white"><Loader2 className="w-3 h-3 mr-1 animate-spin"/> Syncing</Badge>;
-    return <Badge variant="outline"><Clock className="w-3 h-3 mr-1"/> {ip.status}</Badge>;
+    if (ip.status === 'active')
+      return (
+        <Badge className="bg-green-500">
+          <CheckCircle className="w-3 h-3 mr-1" /> Active
+        </Badge>
+      );
+    if (ip.status === 'pending_pool_create')
+      return (
+        <Badge className="bg-yellow-500 text-white">
+          <Loader2 className="w-3 h-3 mr-1 animate-spin" /> Syncing
+        </Badge>
+      );
+    return (
+      <Badge variant="outline">
+        <Clock className="w-3 h-3 mr-1" /> {ip.status}
+      </Badge>
+    );
   };
 
   // --- 5. RENDER ---
-
   if (!isAuthenticated) {
     return (
       <div className="flex flex-col h-screen">
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-          <div className="bg-muted p-4 rounded-full"><Wallet className="w-8 h-8 text-muted-foreground" /></div>
+          <div className="bg-muted p-4 rounded-full">
+            <Wallet className="w-8 h-8 text-muted-foreground" />
+          </div>
           <h2 className="text-xl font-bold">Please Sign In</h2>
-          <p className="text-muted-foreground">You need to be signed in to manage your Intellectual Property.</p>
+          <p className="text-muted-foreground">
+            You need to be signed in to manage your Intellectual Property.
+          </p>
           <Button onClick={() => router.push('/login')}>Sign In</Button>
         </div>
       </div>
@@ -287,22 +323,30 @@ function MyIPPage() {
 
   return (
     <div className="flex flex-col h-full bg-background min-h-screen">
-     <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
+      <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Intellectual Property</h1>
-            <p className="text-muted-foreground">Manage and monetize your creative assets</p>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Intellectual Property
+            </h1>
+            <p className="text-muted-foreground">
+              Manage and monetize your creative assets
+            </p>
           </div>
 
           <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
             <DialogTrigger asChild>
               <Button onClick={resetCreateForm}>
-                <Plus className="w-4 h-4 mr-2"/> Mint New IP
+                <Plus className="w-4 h-4 mr-2" /> Mint New IP
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>{mintStep === 1 ? 'Mint IP: Details' : 'Mint IP: Stakeholders'}</DialogTitle>
+                <DialogTitle>
+                  {mintStep === 1
+                    ? 'Mint IP: Details'
+                    : 'Mint IP: Stakeholders'}
+                </DialogTitle>
               </DialogHeader>
 
               {/* Wallet Warning */}
@@ -311,7 +355,11 @@ function MyIPPage() {
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                   <div>
                     <p className="font-semibold">Low Balance</p>
-                    <p>You have {walletBalance.availableFormatted} ALGO available. Minting requires ~0.80 ALGO to cover network fees and storage.</p>
+                    <p>
+                      You have {walletBalance.availableFormatted} ALGO
+                      available. Minting requires ~0.80 ALGO to cover network
+                      fees and storage.
+                    </p>
                   </div>
                 </div>
               )}
@@ -323,29 +371,43 @@ function MyIPPage() {
                     <div className="border-2 border-dashed rounded-lg p-6 text-center hover:bg-muted/50 transition-colors">
                       {imagePreview ? (
                         <div className="relative group">
-                          <img src={imagePreview} className="max-h-48 mx-auto rounded shadow-sm" alt="Preview" />
-                          <Button 
-                            type="button" 
-                            variant="secondary" 
-                            size="sm" 
+                          <img
+                            src={imagePreview}
+                            className="max-h-48 mx-auto rounded shadow-sm"
+                            alt="Preview"
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
                             className="absolute bottom-2 right-1/2 translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={() => { setImagePreview(null); setFormData(p => ({ ...p, image: null })); }}
+                            onClick={() => {
+                              setImagePreview(null);
+                              setFormData((p) => ({ ...p, image: null }));
+                            }}
                           >
                             Change
                           </Button>
                         </div>
                       ) : (
                         <div className="space-y-2">
-                          <Input 
-                            id="image-upload" 
-                            type="file" 
-                            accept="image/*" 
-                            className="hidden" 
-                            onChange={handleImageChange} 
+                          <Input
+                            id="image-upload"
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleImageChange}
                           />
-                          <Label htmlFor="image-upload" className="cursor-pointer flex flex-col items-center gap-2">
-                            <div className="p-3 bg-muted rounded-full"><Plus className="w-6 h-6 text-muted-foreground" /></div>
-                            <span className="text-sm font-medium text-muted-foreground">Click to upload image</span>
+                          <Label
+                            htmlFor="image-upload"
+                            className="cursor-pointer flex flex-col items-center gap-2"
+                          >
+                            <div className="p-3 bg-muted rounded-full">
+                              <Plus className="w-6 h-6 text-muted-foreground" />
+                            </div>
+                            <span className="text-sm font-medium text-muted-foreground">
+                              Click to upload image
+                            </span>
                           </Label>
                         </div>
                       )}
@@ -355,27 +417,48 @@ function MyIPPage() {
                     <div className="grid gap-4">
                       <div className="space-y-2">
                         <Label>Name</Label>
-                        <Input 
-                          placeholder="e.g. CyberPunk Character #01" 
-                          value={formData.name} 
-                          onChange={e => setFormData({...formData, name: e.target.value})} 
+                        <Input
+                          placeholder="e.g. CyberPunk Character #01"
+                          value={formData.name}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              name: e.target.value
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Category</Label>
-                        <Select value={formData.category} onValueChange={v => setFormData({...formData, category: v})}>
-                          <SelectTrigger><SelectValue placeholder="Select Category" /></SelectTrigger>
+                        <Select
+                          value={formData.category}
+                          onValueChange={(v) =>
+                            setFormData({ ...formData, category: v })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select Category" />
+                          </SelectTrigger>
                           <SelectContent>
-                            {IP_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                            {IP_CATEGORIES.map((c) => (
+                              <SelectItem key={c.value} value={c.value}>
+                                {c.label}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="space-y-2">
                         <Label>Description</Label>
-                        <Textarea 
-                          placeholder="Describe your asset..." 
-                          value={formData.description} 
-                          onChange={e => setFormData({...formData, description: e.target.value})} 
+                        <Textarea
+                          placeholder="Describe your asset..."
+                          value={formData.description}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              description: e.target.value
+                            })
+                          }
                         />
                       </div>
                     </div>
@@ -390,26 +473,50 @@ function MyIPPage() {
 
                     <div className="space-y-3">
                       {stakeholders.map((s, i) => (
-                        <div key={i} className="flex gap-2 items-end border p-3 rounded bg-card">
+                        <div
+                          key={i}
+                          className="flex gap-2 items-end border p-3 rounded bg-card"
+                        >
                           <div className="flex-1 space-y-1">
                             <Label className="text-xs">Wallet Address</Label>
-                            <Input 
-                              value={s.address} 
-                              onChange={e => updateStakeholder(i, 'address', e.target.value)} 
-                              placeholder="Algo Address" 
+                            <Input
+                              value={s.address}
+                              onChange={(e) =>
+                                updateStakeholder(
+                                  i,
+                                  'address',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="Algo Address"
                               className="font-mono text-xs"
                             />
                           </div>
                           <div className="w-24 space-y-1">
                             <Label className="text-xs">Share %</Label>
-                            <Input 
-                              type="number" 
-                              value={s.allocationValue} 
-                              onChange={e => updateStakeholder(i, 'allocationValue', Number(e.target.value))} 
+                            <Input
+                              type="number"
+                              value={s.allocationValue}
+                              onChange={(e) =>
+                                updateStakeholder(
+                                  i,
+                                  'allocationValue',
+                                  Number(e.target.value)
+                                )
+                              }
                             />
                           </div>
                           {i > 0 && (
-                            <Button type="button" variant="ghost" size="icon" onClick={() => setStakeholders(stakeholders.filter((_, idx) => idx !== i))}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                setStakeholders(
+                                  stakeholders.filter((_, idx) => idx !== i)
+                                )
+                              }
+                            >
                               <Trash2 className="w-4 h-4 text-destructive" />
                             </Button>
                           )}
@@ -417,16 +524,40 @@ function MyIPPage() {
                       ))}
                     </div>
 
-                    <Button type="button" variant="outline" onClick={() => setStakeholders([...stakeholders, { address: '', allocationValue: 0 }])} className="w-full border-dashed">
-                      <Plus className="w-4 h-4 mr-2"/> Add Stakeholder
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setStakeholders([
+                          ...stakeholders,
+                          { address: '', allocationValue: 0 }
+                        ])
+                      }
+                      className="w-full border-dashed"
+                    >
+                      <Plus className="w-4 h-4 mr-2" /> Add Stakeholder
                     </Button>
                   </div>
                 )}
 
                 <DialogFooter className="gap-2">
-                  {mintStep === 2 && <Button type="button" variant="ghost" onClick={() => setMintStep(1)}>Back</Button>}
+                  {mintStep === 2 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setMintStep(1)}
+                    >
+                      Back
+                    </Button>
+                  )}
                   <Button type="submit" disabled={isCreating} className="w-full sm:w-auto">
-                    {isCreating ? <Loader2 className="w-4 h-4 animate-spin mr-2"/> : (mintStep === 1 ? 'Next: Stakeholders' : 'Confirm & Mint')}
+                    {isCreating ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : mintStep === 1 ? (
+                      'Next: Stakeholders'
+                    ) : (
+                      'Confirm & Mint'
+                    )}
                   </Button>
                 </DialogFooter>
               </form>
@@ -436,7 +567,9 @@ function MyIPPage() {
 
         {/* Asset Grid */}
         {isLoading ? (
-          <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+          <div className="flex justify-center p-12">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
         ) : ipAssets.length === 0 ? (
           <div className="text-center py-20 border-2 border-dashed rounded-xl">
             <div className="p-4 bg-muted inline-block rounded-full mb-4">
@@ -444,17 +577,21 @@ function MyIPPage() {
             </div>
             <h3 className="text-xl font-bold">No Assets Found</h3>
             <p className="text-muted-foreground mt-2 max-w-sm mx-auto">
-              You haven't minted any intellectual property yet. Click "Mint New IP" to get started.
+              You haven&apos;t minted any intellectual property yet. Click
+              &quot;Mint New IP&quot; to get started.
             </p>
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {ipAssets.map(ip => (
-              <Card key={ip.id} className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted">
+            {ipAssets.map((ip) => (
+              <Card
+                key={ip.id}
+                className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted"
+              >
                 <div className="aspect-square relative bg-muted overflow-hidden">
-                  <img 
-                    src={ip.imageUrl} 
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105" 
+                  <img
+                    src={ip.imageUrl}
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
                     alt={ip.name}
                   />
                   <div className="absolute top-2 right-2 flex gap-1">
@@ -464,7 +601,12 @@ function MyIPPage() {
                 <CardContent className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div>
-                      <h3 className="font-bold truncate" title={ip.name}>{ip.name}</h3>
+                      <h3
+                        className="font-bold truncate"
+                        title={ip.name}
+                      >
+                        {ip.name}
+                      </h3>
                       <p className="text-sm text-muted-foreground capitalize flex items-center gap-1">
                         {ip.category}
                       </p>
@@ -481,5 +623,13 @@ function MyIPPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function MyIPPageWrapper() {
+  return (
+    <Suspense fallback={null}>
+      <MyIPPage />
+    </Suspense>
   );
 }

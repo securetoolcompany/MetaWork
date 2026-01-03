@@ -1,6 +1,5 @@
 'use client';
 
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import Sidebar from '@/components/layout/Sidebar';
@@ -8,8 +7,6 @@ import Header from '@/components/layout/Header'; //
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
-
-const inter = Inter({ subsets: ['latin'] });
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
@@ -20,7 +17,7 @@ export default function RootLayout({ children }) {
 
   return (
     <html lang="en" className="dark">
-      <body className={inter.className}>
+      <body className={"font-sans"}>
         <AuthProvider>
           <WalletProvider>
             {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
