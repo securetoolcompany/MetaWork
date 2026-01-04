@@ -6,21 +6,19 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/ip/library
- * Get global IP library - only listed (minted) IP from all creators
- * Supports search, category filter, and pagination
+ * Get global IP library with filters for Category AND Creator
  */
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
+    const creator = searchParams.get('creator') || ''; // New creator filter
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
-    const excludeOwner = searchParams.get('excludeOwner'); // Exclude own IP from global view
-    const includeOwn = searchParams.get('includeOwn') === 'true'; // Include user's own IP
+    const excludeOwner = searchParams.get('excludeOwner'); 
 
-    // Optional auth to identify current user
     let currentUserId = null;
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
@@ -29,81 +27,68 @@ export async function GET(request) {
       try {
         const decoded = verifyToken(token);
         currentUserId = decoded?.userId;
-      } catch (e) {
-        // Token invalid, continue without user context
-      }
+      } catch (e) {}
     }
 
     const { db } = await connectToDatabase();
 
-    // Build query for listed IP only
-    // Support both old format (isMinted, status: 'listed') and new format (minted, status: 'minted')
     const query = {
       $or: [
         { status: 'listed', isMinted: true },
         { status: 'minted', minted: true },
-        { minted: true, isPublic: true }
+        { minted: true, isPublic: true },
+        { status: 'active', isPublic: true }
       ]
     };
 
-    // Exclude current user's IP from global view if requested
     if (excludeOwner && currentUserId) {
       query.ownerId = { $ne: currentUserId };
     }
 
-    // Search by name or description
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { description: { $regex: search, $options: 'i' } },
+        { ownerName: { $regex: search, $options: 'i' } } // Also search creator name
       ];
     }
 
-    // Filter by category
-    if (category) {
+    if (category && category !== 'all') {
       query.category = category;
     }
 
-    // Filter by tags
+    // Filter by Creator
+    if (creator && creator !== 'all') {
+      query.ownerName = creator;
+    }
+
     if (tags.length > 0) {
       query.tags = { $in: tags };
     }
 
-    // Get total count for pagination
     const totalCount = await db.collection('ip_assets').countDocuments(query);
 
-    // Fetch IP assets with pagination
     const ipAssets = await db.collection('ip_assets')
       .find(query)
-      .sort({ usageCount: -1, createdAt: -1 }) // Popular first
+      .sort({ usageCount: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .toArray();
 
-    // Get unique categories for filter UI
-    const categories = await db.collection('ip_assets').distinct('category', {
-      $or: [
+    // Get filters: Categories and Creators
+    const categories = await db.collection('ip_assets').distinct('category', query);
+    
+    // Get distinct creators (owners) for the dropdown
+    const creators = await db.collection('ip_assets').distinct('ownerName', {
+       // We use the base query (public/listed) but ignore specific filters to populate the full list
+       $or: [
         { status: 'listed', isMinted: true },
         { status: 'minted', minted: true },
-        { minted: true, isPublic: true }
+        { minted: true, isPublic: true },
+        { status: 'active', isPublic: true }
       ]
     });
-
-    // Get popular tags
-    const popularTags = await db.collection('ip_assets').aggregate([
-      { $match: { 
-        $or: [
-          { status: 'listed', isMinted: true },
-          { status: 'minted', minted: true },
-          { minted: true, isPublic: true }
-        ]
-      }},
-      { $unwind: '$tags' },
-      { $group: { _id: '$tags', count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 20 }
-    ]).toArray();
-
+    
     return NextResponse.json({
       success: true,
       ipAssets,
@@ -115,7 +100,8 @@ export async function GET(request) {
       },
       filters: {
         categories: categories.filter(Boolean),
-        popularTags: popularTags.map(t => ({ tag: t._id, count: t.count }))
+        creators: creators.filter(Boolean).sort(), // Return list of creators
+        popularTags: [] 
       }
     });
 
