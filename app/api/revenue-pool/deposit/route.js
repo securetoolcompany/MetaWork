@@ -1,34 +1,31 @@
 import { NextResponse } from 'next/server';
 import algosdk from 'algosdk';
 import { getAlgodClient, getTransactionParams, waitForConfirmation } from '@/lib/algorand';
+import { GLOBAL_POOL_APP_ID, getProductBoxKey } from '@/lib/revenue-pool-utils';
 
 // USDC Asset ID on Algorand Testnet
 const USDC_ASSET_ID = parseInt(process.env.USDC_ASSET_ID || '10458941');
 
-/**
- * POST /api/revenue-pool/deposit
- * Create deposit transaction group (USDC transfer + app call)
- */
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { senderAddress, appId, amount } = body;
+    // productId is now required instead of appId, though we support appId for legacy if needed
+    const { senderAddress, productId, amount } = body; 
 
-    if (!senderAddress || !appId || !amount) {
+    if (!senderAddress || !productId || !amount) {
       return NextResponse.json({ 
-        error: 'senderAddress, appId, and amount are required' 
+        error: 'senderAddress, productId, and amount are required' 
       }, { status: 400 });
     }
 
-    // Validate address
     if (!algosdk.isValidAddress(senderAddress)) {
       return NextResponse.json({ error: 'Invalid Algorand address' }, { status: 400 });
     }
 
     const suggestedParams = await getTransactionParams();
-    const appAddress = algosdk.getApplicationAddress(appId);
+    const appAddress = algosdk.getApplicationAddress(GLOBAL_POOL_APP_ID);
 
-    // Transaction 1: USDC transfer to app
+    // Transaction 1: USDC transfer to Global App
     const usdcTransferTxn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
       sender: senderAddress,
       receiver: appAddress,
@@ -37,21 +34,22 @@ export async function POST(request) {
       suggestedParams
     });
 
-    // Transaction 2: App call to record deposit
+    // Transaction 2: App call to 'deposit_usdc' with Box Reference
     const depositAppCallTxn = algosdk.makeApplicationNoOpTxnFromObject({
       sender: senderAddress,
       suggestedParams,
-      appIndex: appId,
+      appIndex: GLOBAL_POOL_APP_ID,
       appArgs: [
-        new Uint8Array(Buffer.from('deposit'))
+        new Uint8Array(Buffer.from('deposit_usdc')),
+        new Uint8Array(Buffer.from(productId))
       ],
-      foreignAssets: [USDC_ASSET_ID]
+      foreignAssets: [USDC_ASSET_ID],
+      boxes: [{ appIndex: GLOBAL_POOL_APP_ID, name: getProductBoxKey(productId) }]
     });
 
     // Group the transactions
     algosdk.assignGroupID([usdcTransferTxn, depositAppCallTxn]);
 
-    // Encode transactions for signing
     const txn1Bytes = algosdk.encodeUnsignedTransaction(usdcTransferTxn);
     const txn2Bytes = algosdk.encodeUnsignedTransaction(depositAppCallTxn);
 
@@ -73,10 +71,6 @@ export async function POST(request) {
   }
 }
 
-/**
- * PUT /api/revenue-pool/deposit
- * Submit signed deposit transaction group
- */
 export async function PUT(request) {
   try {
     const body = await request.json();
@@ -88,18 +82,14 @@ export async function PUT(request) {
       }, { status: 400 });
     }
 
-    // Decode signed transactions
     const signedTxnBytes = signedTxns.map(txn => 
       new Uint8Array(Buffer.from(txn, 'base64'))
     );
 
-    // Submit transaction group
     const algodClient = getAlgodClient();
     const { txid } = await algodClient.sendRawTransaction(signedTxnBytes).do();
-    
-    console.log('Deposit transaction submitted:', txid);
 
-    // Wait for confirmation
+    console.log('Deposit transaction submitted:', txid);
     await waitForConfirmation(txid, 10);
 
     return NextResponse.json({

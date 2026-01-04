@@ -6,6 +6,9 @@ import { useWallet } from '@/lib/WalletContext';
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 import BlankProductDetailsDialog from '@/components/product-creator/BlankProductDetailsDialog';
+// Import our new card component
+import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +62,26 @@ const AVAILABLE_CATEGORIES = [
   'Art Prints',
   'Limited Edition',
 ];
+
+// --- AUTH HELPERS (Moved outside component) ---
+const getCookie = (name) => {
+  if (typeof document === 'undefined') return '';
+  return (
+    document.cookie
+      .split(';')
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(name + '='))
+      ?.split('=')[1] || ''
+  );
+};
+
+const getAuthHeaders = () => {
+  const authToken = getCookie('auth_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  };
+};
 
 export default function ProductCreatorPage() {
   return (
@@ -141,23 +164,20 @@ function ProductCreatorInner() {
   // --- HELPER: Get Price from Product Object ---
   const getProductPrice = (product) => {
     if (!product) return 0;
-    // 1. Check direct properties
     if (product.effectivePrice) return parseFloat(product.effectivePrice);
     if (product.basePrice) return parseFloat(product.basePrice);
     
-    // 2. Check nested variants (Printful usually puts it here)
+    // Check nested variants
     if (product.variants && product.variants.length > 0) {
-      // Find the cheapest variant to show "Starting at" price
       const prices = product.variants
-        .map(v => parseFloat(v.price || v.retail_price || 0))
-        .filter(p => p > 0);
+        .map((v) => parseFloat(v.price || v.retail_price || 0))
+        .filter((p) => p > 0);
       
       if (prices.length > 0) return Math.min(...prices);
     }
     
-    return 0; // Fallback
+    return 0; 
   };
-  // ---------------------------------------------
 
   // Load catalog on mount
   useEffect(() => {
@@ -187,13 +207,10 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // --- Initialize EDM via Effect with Hardening ---
+  // Initialize EDM
   useEffect(() => {
-    // Only initialize if we are on the design step, have IDs, and the container ref is present
     if (step === 'design' && externalProductId && selectedBlank) {
-      // Small timeout to allow the new layout (calc height) to paint
       const timer = setTimeout(() => {
-        // Guard: Prevent double initialization
         if (!pfDesignMakerRef.current) {
           initializeEDM(externalProductId, selectedBlank.catalogProductId);
         }
@@ -201,7 +218,6 @@ function ProductCreatorInner() {
       return () => clearTimeout(timer);
     }
 
-    // Cleanup when leaving design step
     return () => {
       if (step !== 'design' && pfDesignMakerRef.current) {
          pfDesignMakerRef.current = null;
@@ -229,18 +245,19 @@ function ProductCreatorInner() {
     }
   };
 
+  // --- FIXED: loadProductForEdit ---
   const loadProductForEdit = async (productId) => {
     try {
       setLoadingEditProduct(true);
       
-      // Use credentials: include to handle auth cookie automatically
       const response = await fetch(
         `/api/metawork/products/create-from-edm?productId=${productId}`,
         {
-           headers: { 'Content-Type': 'application/json' },
-           credentials: 'include'
+          headers: getAuthHeaders(),
+          credentials: 'include',
         }
       );
+      
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to load product');
 
@@ -258,19 +275,16 @@ function ProductCreatorInner() {
       setExternalProductId(product.externalProductId);
 
       if (product.catalogProductId) {
-        // We need to fetch catalog to get the full blank object if not already loaded
-        // For now, assume catalog is loaded or loading. 
-        // Ideally, we'd wait for catalog, but for edit mode let's just use what data we have.
-        // If catalogProducts is empty, we might miss the base price temporarily.
+        // Try to find blank in current catalog, else use data from product
         const blank = catalogProducts.find(
           (p) => p.catalogProductId === product.catalogProductId
         );
+        
         if (blank) {
           setSelectedBlank(blank);
           setBaseProductPrice(getProductPrice(blank));
         } else {
-            // Fallback if catalog not loaded yet - trust the product's stored cost
-            setBaseProductPrice(product.baseProductCost || 0);
+           setBaseProductPrice(product.baseProductCost || 0);
         }
       }
 
@@ -288,10 +302,8 @@ function ProductCreatorInner() {
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
     
-    // Use the helper to get the price
     const price = getProductPrice(product);
     setBaseProductPrice(price);
-    
     setAdminMarkup(product.flatMarkup || 0);
 
     const extId = uuidv4();
@@ -371,7 +383,6 @@ function ProductCreatorInner() {
   const handleEdmSave = useCallback((templateId) => {
     console.log('EDM template saved, templateId:', templateId);
     setSavedDesign({ template_id: templateId });
-    // Intercept Save: Warn user about billing
     toast.success('Design saved!', {
         description: 'Review the "Design Properties" panel to remove any unused IPs so you aren\'t charged for them.',
         duration: 6000
@@ -409,14 +420,12 @@ function ProductCreatorInner() {
         return;
     }
     
-    // 1. Try to add layer
     try {
         pfDesignMakerRef.current.sendMessage('add-layer', { 
             url: ip.imageUrl,
             name: ip.name 
         });
         
-        // 2. Only add to bill if successful
         setSelectedIPs((prev) => [...prev, ip]);
         toast.success(`Added "${ip.name}"`, {
             description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
@@ -476,6 +485,7 @@ function ProductCreatorInner() {
     }));
   };
 
+  // --- FIXED: handleSaveAsIP (Using helper & clean headers) ---
   const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -504,9 +514,7 @@ function ProductCreatorInner() {
 
       const response = await fetch('/api/ip/save-design', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: getAuthHeaders(),
         credentials: 'include',
         body: JSON.stringify(payload),
       });
@@ -538,6 +546,7 @@ function ProductCreatorInner() {
     }
   };
 
+  // --- FIXED: handleSaveProduct (Duplicated payload removed, Headers fixed) ---
   const handleSaveProduct = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -593,9 +602,7 @@ function ProductCreatorInner() {
 
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: getAuthHeaders(),
         credentials: 'include',
         body: JSON.stringify(payload),
       });
@@ -617,8 +624,8 @@ function ProductCreatorInner() {
         toast.success(data.updated ? 'Product updated!' : 'Product created!');
       }
       
-      // Hard Navigation to clear cache
-      window.location.href = '/my-products';
+      // Navigate to products
+      router.push('/my-products');
 
     } catch (error) {
       console.error('Save product error:', error);
@@ -748,56 +755,14 @@ function ProductCreatorInner() {
 
       {!loadingCatalog && !catalogError && (
         <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {/* --- Using the BlankProductCard we built earlier --- */}
           {filteredProducts.map((product) => (
-            <Card
-              key={product.catalogProductId}
-              className="group hover:shadow-lg transition-all duration-200 overflow-hidden relative"
-            >
-              {/* Clickable Area for Selection */}
-              <div 
-                className="cursor-pointer"
-                onClick={() => handleSelectBlank(product)}
-              >
-                <div className="aspect-square relative bg-muted">
-                    <img
-                        src={product.thumbnailUrl}
-                        alt={product.name}
-                        className="object-contain w-full h-full p-4 group-hover:scale-105 transition-transform"
-                    />
-                    <Badge className="absolute top-2 left-2 text-xs">
-                        {product.mainCategory}
-                    </Badge>
-                    
-                    {/* Price Badge using Helper */}
-                    <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs shadow-sm">
-                        from ${getProductPrice(product).toFixed(2)}
-                    </Badge>
-                </div>
-                <CardContent className="p-3">
-                    <h3 className="font-medium text-sm line-clamp-2">
-                        {product.name}
-                    </h3>
-                    {product.variantCount > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                            {product.variantCount} variants
-                        </p>
-                    )}
-                </CardContent>
-              </div>
-
-              {/* Info Button (Top Right) */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-2 right-2 h-8 w-8 bg-white/80 hover:bg-white text-muted-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={(e) => {
-                    e.stopPropagation(); 
-                    setViewingBlank(product);
-                }}
-              >
-                <Info className="h-4 w-4" />
-              </Button>
-            </Card>
+            <BlankProductCard
+              key={product.catalogProductId || product.id}
+              product={product}
+              onSelect={handleSelectBlank}
+              onViewDetails={() => setViewingBlank(product)}
+            />
           ))}
         </div>
       )}
@@ -917,7 +882,7 @@ function ProductCreatorInner() {
             </div>
           )}
 
-          {/* Forced height container to ensure Printful script sees dimensions */}
+          {/* Forced height container */}
           <div className="p-4 h-[calc(100vh-160px)]">
             <div
               id="edm-container"

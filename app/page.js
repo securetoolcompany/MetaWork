@@ -14,7 +14,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ArrowUpRight, Upload, Palette } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import Header from '@/components/layout/Header';
 import { salesData } from '@/lib/mock-data';
 import OnboardingDialog from '@/components/onboarding/OnboardingDialog';
 
@@ -65,7 +64,9 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col h-full">
-      <Header title="Dashboard" />
+      <div className="px-8 pt-8">
+        <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+      </div>
       
       <div className="flex-1 space-y-6 p-8">
         {/* Metrics Cards */}
