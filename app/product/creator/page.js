@@ -420,9 +420,22 @@ function ProductCreatorInner() {
         return;
     }
     
+    // Fix: Handle cases where ip.imageUrl might be missing or relative
+    const rawUrl = ip.imageUrl || ip.thumbnailUrl;
+    
+    if (!rawUrl) {
+         toast.error("Image URL not found for this asset");
+         return;
+    }
+
+    // Printful requires an absolute URL for the editor to fetch it
+    const fullUrl = rawUrl.startsWith('http') 
+        ? rawUrl 
+        : `${window.location.origin}${rawUrl}`;
+    
     try {
         pfDesignMakerRef.current.sendMessage('add-layer', { 
-            url: ip.imageUrl,
+            url: fullUrl,
             name: ip.name 
         });
         
