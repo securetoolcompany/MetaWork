@@ -11,13 +11,13 @@ import { Save, X, Eye, Maximize2, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
-import { getAisleTutorial } from '@/lib/tutorials/aisle-tutorials'; // Tutorial Import
+import { getAisleTutorial } from '@/lib/tutorials/aisle-tutorials';
 import ThemeBrandingTab from '@/components/aisle/ThemeBrandingTab';
 import CollectionsTab from '@/components/aisle/CollectionsTab';
 import LayoutDisplayTab from '@/components/aisle/LayoutDisplayTab';
 import RevenueSettingsTab from '@/components/aisle/RevenueSettingsTab';
 import AislePreview from '@/components/aisle/AislePreview';
-import TutorialOverlay from '@/components/onboarding/TutorialOverlay'; // Tutorial Import
+import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
 
 export default function AisleSettingsPage() {
   return (
@@ -35,6 +35,7 @@ function AisleSettingsInner() {
   // --- Data State ---
   const [settings, setSettings] = useState(null);
   const [originalSettings, setOriginalSettings] = useState(null);
+  const [userProducts, setUserProducts] = useState([]); // Store real products
   const [hasChanges, setHasChanges] = useState(false);
   const [activeTab, setActiveTab] = useState('theme');
   const [lastSaved, setLastSaved] = useState(null);
@@ -98,7 +99,25 @@ function AisleSettingsInner() {
     fetchSettings();
   }, [user, authLoading, router]);
 
-  // 2. Initialize Tutorial (from URL params)
+  // 2. Fetch User Products (For Preview)
+  useEffect(() => {
+    if (!user) return;
+    
+    const fetchProducts = async () => {
+       try {
+         const res = await fetch('/api/products');
+         const data = await res.json();
+         if (data.success) {
+            setUserProducts(data.products || []);
+         }
+       } catch (e) {
+         console.error("Failed to load products", e);
+       }
+    };
+    fetchProducts();
+  }, [user]);
+
+  // 3. Initialize Tutorial (from URL params)
   useEffect(() => {
     const tutorial = searchParams.get('tutorial');
     const tab = searchParams.get('tab');
@@ -129,7 +148,7 @@ function AisleSettingsInner() {
     }
   }, [searchParams]);
 
-  // 3. Change Detection
+  // 4. Change Detection
   useEffect(() => {
     if (settings && originalSettings) {
       const changed = JSON.stringify(settings) !== JSON.stringify(originalSettings);
@@ -173,7 +192,8 @@ function AisleSettingsInner() {
 
   const handleSave = async () => {
     try {
-        // Mock save for now, normally would be a PUT to API
+        // Here we simulate saving the full settings object
+        // In a production app, this would be a PUT to /api/aisle/settings
         console.log("Saving settings...", settings);
         
         toast.success('Settings saved successfully!');
@@ -271,7 +291,7 @@ function AisleSettingsInner() {
                 </div>
               </div>
 
-              {/* Tabs with Tutorial Hooks */}
+              {/* Tabs */}
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" data-tutorial="aisle-tabs">
                 <TabsList className="grid w-full grid-cols-4 bg-muted">
                   <TabsTrigger value="theme" data-tutorial="theme-tab">Theme & Branding</TabsTrigger>
@@ -285,16 +305,16 @@ function AisleSettingsInner() {
                     <ThemeBrandingTab settings={settings} updateSettings={updateSettings} />
                   </TabsContent>
                   
-                <TabsContent value="collections" className="space-y-6 m-0">
-                  <CollectionsTab
-                    settings={settings}
-                    updateSettings={updateSettings}
-                    tutorialActive={showTutorial && tutorialId === 'aisle-collections'}
-                    tutorialStep={tutorialStep}
-                    onTutorialAdvance={handleTutorialNext}
-                    enableMongoSync={true}  // <--- IMPORTANT: This forces it to use the API
-                  />
-                </TabsContent>
+                  <TabsContent value="collections" className="space-y-6 m-0">
+                    <CollectionsTab
+                      settings={settings}
+                      updateSettings={updateSettings}
+                      tutorialActive={showTutorial && tutorialId === 'aisle-collections'}
+                      tutorialStep={tutorialStep}
+                      onTutorialAdvance={handleTutorialNext}
+                      enableMongoSync={true} 
+                    />
+                  </TabsContent>
                   
                   <TabsContent value="layout" className="space-y-6 m-0">
                     <LayoutDisplayTab settings={settings} updateSettings={updateSettings} />
@@ -306,7 +326,7 @@ function AisleSettingsInner() {
                 </div>
               </Tabs>
 
-              {/* Save Bar with Tutorial Hook */}
+              {/* Save Bar */}
               <Card className="border-2 border-primary/20 bg-card sticky bottom-0 p-4 shadow-lg" data-tutorial="save-button">
                 <div className="flex items-center justify-between">
                   <div className="text-sm text-muted-foreground">
@@ -355,6 +375,7 @@ function AisleSettingsInner() {
 
               <AislePreview 
                 settings={settings} 
+                products={userProducts}
                 zoom={previewZoom}
                 fullscreen={previewFullscreen}
                 onCloseFullscreen={() => setPreviewFullscreen(false)}
@@ -370,7 +391,7 @@ function AisleSettingsInner() {
         </div>
       </div>
 
-      {/* Tutorial Overlay Component */}
+      {/* Tutorial Overlay */}
       {showTutorial && currentTutorial && currentTutorial[tutorialStep - 1] && (
         <TutorialOverlay
           step={tutorialStep}
