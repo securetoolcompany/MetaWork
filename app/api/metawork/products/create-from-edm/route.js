@@ -2,22 +2,31 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 
+// FORCE NEXT.JS TO TREAT THIS AS DYNAMIC
+export const dynamic = 'force-dynamic';
+
 export async function POST(req) {
   try {
+    console.log("[API] POST Request received at create-from-edm");
     const db = await getDatabase();
+    
+    // Check if body exists
     const body = await req.json();
+    if (!body) {
+      return NextResponse.json({ error: "Missing request body" }, { status: 400 });
+    }
 
     const { productId, externalProductId, title, thumbnail_url } = body;
 
-    // 1. VALIDATE: If we have an ID, try to update
+    // --- BRANCH 1: UPDATE ---
     if (productId && productId !== 'null' && productId !== '') {
+      console.log(`[API] Attempting Update for ID: ${productId}`);
       let queryId;
       try {
         queryId = new ObjectId(productId);
       } catch (e) {
-        // If the ID is malformed (like a UUID instead of MongoID), 
-        // we should probably treat it as a CREATE instead of crashing.
-        return handleCreate(db, body);
+        // If the ID is a UUID (8eaa...) instead of a MongoID, fall back to Create
+        return await handleCreate(db, body);
       }
 
       const result = await db.collection("products").findOneAndUpdate(
@@ -26,26 +35,28 @@ export async function POST(req) {
         { returnDocument: 'after' }
       );
 
-      // If no product was found with that ID, don't return nothing.
       if (!result) {
-        return handleCreate(db, body); // Fallback to create if update fails
+        console.log("[API] Product not found for update, falling back to create.");
+        return await handleCreate(db, body);
       }
 
       return NextResponse.json({ success: true, action: 'update', product: result });
     } 
-    
-    // 2. DEFAULT: Create a new product
-    return handleCreate(db, body);
+
+    // --- BRANCH 2: CREATE ---
+    return await handleCreate(db, body);
 
   } catch (error) {
-    console.error('CRITICAL SAVE ERROR:', error);
-    // ALWAYS return a JSON object, even on error
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error('[API CRITICAL ERROR]:', error);
+    return NextResponse.json(
+      { success: false, error: error.message }, 
+      { status: 500 }
+    );
   }
 }
 
-// Helper to keep the code clean
 async function handleCreate(db, data) {
+  console.log("[API] Handling Create for externalProductId:", data.externalProductId);
   const newProduct = {
     title: data.title || 'Untitled Product',
     externalProductId: data.externalProductId,
@@ -60,4 +71,9 @@ async function handleCreate(db, data) {
     action: 'create', 
     product: { ...newProduct, _id: result.insertedId } 
   });
+}
+
+// Optional: Add a GET handler to prevent 405 if you accidentally hit this in a browser
+export async function GET() {
+  return NextResponse.json({ message: "This endpoint only accepts POST requests" }, { status: 405 });
 }
