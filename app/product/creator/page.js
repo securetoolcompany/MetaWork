@@ -409,8 +409,9 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // --- UPDATED: Handle IP Selection using Blob/Base64 ---
+// --- UPDATED: Handle IP Selection (Mimics File Upload) ---
   const handleSelectIP = async (ip) => {
+    // 1. Check if Designer is ready
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -418,36 +419,42 @@ function ProductCreatorInner() {
         return;
     }
     
-    // 1. Resolve URL (handle relative paths)
+    // 2. Get the URL
     const rawUrl = ip.imageUrl || ip.thumbnailUrl;
     if (!rawUrl) {
          toast.error("Image URL not found for this asset");
          return;
     }
 
+    // Handle relative URLs if any (though Pinata URLs are absolute)
     const fullUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // 2. Notification to user
+    // 3. Notify user we are "Uploading"
     const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
 
     try {
-        // 3. Fetch the image data locally
+        // 4. Fetch the image data (This mimics opening a file from your disk)
         const response = await fetch(fullUrl);
+        if (!response.ok) throw new Error("Failed to fetch image from Pinata");
+        
         const blob = await response.blob();
 
-        // 4. Convert Blob to Base64 Data URI
+        // 5. Convert to Base64 (Data URI)
         const reader = new FileReader();
+        
+        // Define what happens when reading finishes
         reader.onloadend = () => {
           const base64data = reader.result;
 
-          // 5. Send the DATA (not the URL) to Printful
+          // 6. Send the DATA to Printful (Just like the 'File Upload' button does)
           pfDesignMakerRef.current.sendMessage('add-layer', { 
               url: base64data,
               name: ip.name 
           });
           
+          // 7. Success!
           toast.dismiss(loadingToast);
           setSelectedIPs((prev) => [...prev, ip]);
           toast.success(`Added "${ip.name}"`, {
@@ -455,12 +462,13 @@ function ProductCreatorInner() {
           });
         };
 
+        // Start reading the file
         reader.readAsDataURL(blob);
 
     } catch (e) {
         console.error("Failed to process layer:", e);
         toast.dismiss(loadingToast);
-        toast.error("Failed to load image data. Ensure CORS is configured if hosting externally.");
+        toast.error("Failed to load image. If this persists, the Pinata gateway might be blocking the request.");
     }
   };
 
