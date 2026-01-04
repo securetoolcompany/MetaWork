@@ -435,11 +435,22 @@ function ProductCreatorInner() {
     const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
 
     try {
-        // 4. Fetch the image data (This mimics opening a file from your disk)
-        const response = await fetch(fullUrl);
-        if (!response.ok) throw new Error("Failed to fetch image from Pinata");
-        
-        const blob = await response.blob();
+        // 4. Fetch the image data
+        // Try direct fetch first (faster), fallback to proxy if CORS fails
+        let blob;
+        try {
+            const response = await fetch(fullUrl);
+            if (!response.ok) throw new Error("Direct fetch failed");
+            blob = await response.blob();
+        } catch (directError) {
+            console.warn("Direct fetch failed (likely CORS), trying proxy...", directError);
+            // Fallback: Use our own API proxy to bypass CORS
+            // Ensure you have created app/api/image-proxy/route.js
+            const proxyUrl = `/api/image-proxy?url=${encodeURIComponent(fullUrl)}`;
+            const proxyResponse = await fetch(proxyUrl);
+            if (!proxyResponse.ok) throw new Error("Proxy fetch failed");
+            blob = await proxyResponse.blob();
+        }
 
         // 5. Convert to Base64 (Data URI)
         const reader = new FileReader();
@@ -456,19 +467,25 @@ function ProductCreatorInner() {
           
           // 7. Success!
           toast.dismiss(loadingToast);
-          setSelectedIPs((prev) => [...prev, ip]);
+          
+          // Add to selected IPs list if not already there
+          setSelectedIPs((prev) => {
+             if (prev.some(item => item.id === ip.id)) return prev;
+             return [...prev, ip];
+          });
+          
           toast.success(`Added "${ip.name}"`, {
               description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
           });
         };
 
-        // Start reading the file
+        // Start reading the blob
         reader.readAsDataURL(blob);
 
     } catch (e) {
         console.error("Failed to process layer:", e);
         toast.dismiss(loadingToast);
-        toast.error("Failed to load image. If this persists, the Pinata gateway might be blocking the request.");
+        toast.error("Failed to load image from IPFS. Please try again.");
     }
   };
 
