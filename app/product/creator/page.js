@@ -354,6 +354,10 @@ function ProductCreatorInner() {
               nonce: nonceString,
               externalProductId: extProductId,
               initProduct: { productId: catalogProductId },
+              // Enable external file features
+              featureConfig: {
+                 custom_external_file_library: true
+              },
               onTemplateSaved: handleEdmSave,
               onError: handleEdmError,
               onIframeLoaded: () => {
@@ -409,8 +413,8 @@ function ProductCreatorInner() {
     }
   }, []);
 
-// --- UPDATED: Handle IP Selection (Mimics File Upload) ---
-  const handleSelectIP = async (ip) => {
+  // --- UPDATED: Handle IP Selection (Using setUrlImageLayer & Proxy) ---
+  const handleSelectIP = (ip) => {
     // 1. Check if Designer is ready
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
@@ -426,67 +430,34 @@ function ProductCreatorInner() {
          return;
     }
 
-    // Handle relative URLs if any (though Pinata URLs are absolute)
-    const fullUrl = rawUrl.startsWith('http') 
+    // 3. Construct Absolute URLs
+    // The source image (from Pinata/IPFS)
+    const fullSourceUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // 3. Notify user we are "Uploading"
-    const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
+    // The proxy URL (Your app's endpoint)
+    // We use window.location.origin to ensure the proxy URL is absolute for the iframe.
+    // This allows the Printful EDM (hosted elsewhere) to reach your API to fetch the image, 
+    // bypassing CORS on the browser side.
+    const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(fullSourceUrl)}`;
 
-    try {
-        // 4. Fetch the image data
-        // Try direct fetch first (faster), fallback to proxy if CORS fails
-        let blob;
-        try {
-            const response = await fetch(fullUrl);
-            if (!response.ok) throw new Error("Direct fetch failed");
-            blob = await response.blob();
-        } catch (directError) {
-            console.warn("Direct fetch failed (likely CORS), trying proxy...", directError);
-            // Fallback: Use our own API proxy to bypass CORS
-            // Ensure you have created app/api/image-proxy/route.js
-            const proxyUrl = `/api/image-proxy?url=${encodeURIComponent(fullUrl)}`;
-            const proxyResponse = await fetch(proxyUrl);
-            if (!proxyResponse.ok) throw new Error("Proxy fetch failed");
-            blob = await proxyResponse.blob();
-        }
+    // 4. Send to Printful EDM
+    // Using the 'setUrlImageLayer' event tells EDM to fetch the image from our proxy
+    pfDesignMakerRef.current.sendMessage({ 
+        event: 'setUrlImageLayer', 
+        imageUrl: proxyUrl 
+    });
 
-        // 5. Convert to Base64 (Data URI)
-        const reader = new FileReader();
-        
-        // Define what happens when reading finishes
-        reader.onloadend = () => {
-          const base64data = reader.result;
-
-          // 6. Send the DATA to Printful (Just like the 'File Upload' button does)
-          pfDesignMakerRef.current.sendMessage('add-layer', { 
-              url: base64data,
-              name: ip.name 
-          });
-          
-          // 7. Success!
-          toast.dismiss(loadingToast);
-          
-          // Add to selected IPs list if not already there
-          setSelectedIPs((prev) => {
-             if (prev.some(item => item.id === ip.id)) return prev;
-             return [...prev, ip];
-          });
-          
-          toast.success(`Added "${ip.name}"`, {
-              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-          });
-        };
-
-        // Start reading the blob
-        reader.readAsDataURL(blob);
-
-    } catch (e) {
-        console.error("Failed to process layer:", e);
-        toast.dismiss(loadingToast);
-        toast.error("Failed to load image from IPFS. Please try again.");
-    }
+    // 5. Update UI State
+    setSelectedIPs((prev) => {
+       if (prev.some(item => item.id === ip.id)) return prev;
+       return [...prev, ip];
+    });
+    
+    toast.success(`Added "${ip.name}"`, {
+        description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+    });
   };
 
   const handleRemoveIP = (ipId) => {
