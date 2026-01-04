@@ -6,13 +6,14 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/ip/library
- * Get global IP library - listed/public IP from all creators
+ * Get global IP library with filters for Category AND Creator
  */
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
+    const creator = searchParams.get('creator') || ''; // New creator filter
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
@@ -31,13 +32,12 @@ export async function GET(request) {
 
     const { db } = await connectToDatabase();
 
-    // Query for available public IP
     const query = {
       $or: [
         { status: 'listed', isMinted: true },
         { status: 'minted', minted: true },
         { minted: true, isPublic: true },
-        { status: 'active', isPublic: true } // Added: Include new 'active' public uploads
+        { status: 'active', isPublic: true }
       ]
     };
 
@@ -48,12 +48,18 @@ export async function GET(request) {
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { description: { $regex: search, $options: 'i' } },
+        { ownerName: { $regex: search, $options: 'i' } } // Also search creator name
       ];
     }
 
     if (category && category !== 'all') {
       query.category = category;
+    }
+
+    // Filter by Creator
+    if (creator && creator !== 'all') {
+      query.ownerName = creator;
     }
 
     if (tags.length > 0) {
@@ -69,11 +75,19 @@ export async function GET(request) {
       .limit(limit)
       .toArray();
 
-    // Filters...
+    // Get filters: Categories and Creators
     const categories = await db.collection('ip_assets').distinct('category', query);
     
-    // Simplification for tags to avoid complex aggregation on every call if not needed
-    // (Keeping logic simple for now)
+    // Get distinct creators (owners) for the dropdown
+    const creators = await db.collection('ip_assets').distinct('ownerName', {
+       // We use the base query (public/listed) but ignore specific filters to populate the full list
+       $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true },
+        { status: 'active', isPublic: true }
+      ]
+    });
     
     return NextResponse.json({
       success: true,
@@ -86,6 +100,7 @@ export async function GET(request) {
       },
       filters: {
         categories: categories.filter(Boolean),
+        creators: creators.filter(Boolean).sort(), // Return list of creators
         popularTags: [] 
       }
     });
