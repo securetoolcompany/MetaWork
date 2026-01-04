@@ -6,7 +6,6 @@ import { useWallet } from '@/lib/WalletContext';
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 import BlankProductDetailsDialog from '@/components/product-creator/BlankProductDetailsDialog';
-// Import our new card component
 import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -63,7 +62,7 @@ const AVAILABLE_CATEGORIES = [
   'Limited Edition',
 ];
 
-// --- AUTH HELPERS (Moved outside component) ---
+// --- AUTH HELPERS ---
 const getCookie = (name) => {
   if (typeof document === 'undefined') return '';
   return (
@@ -245,7 +244,6 @@ function ProductCreatorInner() {
     }
   };
 
-  // --- FIXED: loadProductForEdit ---
   const loadProductForEdit = async (productId) => {
     try {
       setLoadingEditProduct(true);
@@ -275,7 +273,6 @@ function ProductCreatorInner() {
       setExternalProductId(product.externalProductId);
 
       if (product.catalogProductId) {
-        // Try to find blank in current catalog, else use data from product
         const blank = catalogProducts.find(
           (p) => p.catalogProductId === product.catalogProductId
         );
@@ -412,7 +409,8 @@ function ProductCreatorInner() {
     }
   }, []);
 
-const handleSelectIP = async (ip) => {
+  // --- UPDATED: Handle IP Selection using Blob/Base64 ---
+  const handleSelectIP = async (ip) => {
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -420,7 +418,7 @@ const handleSelectIP = async (ip) => {
         return;
     }
     
-    // 1. Resolve the URL (handle relative paths)
+    // 1. Resolve URL (handle relative paths)
     const rawUrl = ip.imageUrl || ip.thumbnailUrl;
     if (!rawUrl) {
          toast.error("Image URL not found for this asset");
@@ -431,7 +429,7 @@ const handleSelectIP = async (ip) => {
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // 2. Notification to user (conversion can take a moment)
+    // 2. Notification to user
     const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
 
     try {
@@ -452,7 +450,9 @@ const handleSelectIP = async (ip) => {
           
           toast.dismiss(loadingToast);
           setSelectedIPs((prev) => [...prev, ip]);
-          toast.success(`Added "${ip.name}"`);
+          toast.success(`Added "${ip.name}"`, {
+              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+          });
         };
 
         reader.readAsDataURL(blob);
@@ -461,16 +461,6 @@ const handleSelectIP = async (ip) => {
         console.error("Failed to process layer:", e);
         toast.dismiss(loadingToast);
         toast.error("Failed to load image data. Ensure CORS is configured if hosting externally.");
-    }
-  };
-        
-        setSelectedIPs((prev) => [...prev, ip]);
-        toast.success(`Added "${ip.name}"`, {
-            description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-        });
-    } catch (e) {
-        console.error("Failed to add layer:", e);
-        toast.error("Failed to add image to editor");
     }
   };
 
@@ -523,7 +513,6 @@ const handleSelectIP = async (ip) => {
     }));
   };
 
-  // --- FIXED: handleSaveAsIP (Using helper & clean headers) ---
   const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -584,7 +573,6 @@ const handleSelectIP = async (ip) => {
     }
   };
 
-  // --- FIXED: handleSaveProduct (Duplicated payload removed, Headers fixed) ---
   const handleSaveProduct = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -648,7 +636,6 @@ const handleSelectIP = async (ip) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to save product');
 
-      // Feedback on verification
       if (data.verificationStatus === 'corrected_by_server') {
         toast.warning('Product Saved with Adjustments', {
           description: data.message,
@@ -662,7 +649,6 @@ const handleSelectIP = async (ip) => {
         toast.success(data.updated ? 'Product updated!' : 'Product created!');
       }
       
-      // Navigate to products
       router.push('/my-products');
 
     } catch (error) {
@@ -793,7 +779,6 @@ const handleSelectIP = async (ip) => {
 
       {!loadingCatalog && !catalogError && (
         <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {/* --- Using the BlankProductCard we built earlier --- */}
           {filteredProducts.map((product) => (
             <BlankProductCard
               key={product.catalogProductId || product.id}
