@@ -3,8 +3,7 @@ import { Info, Paintbrush } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 export function BlankProductCard({ product, onSelect, onViewDetails }) {
-  // Use a simple "Starts at" price for the grid
-  const price = Number(product.retail_price || product.price || product.variants?.[0]?.retail_price || 0).toFixed(2);
+  // Removed price calculation as it is no longer displayed in the grid
   const isAOP = product.type?.toLowerCase().includes('all-over');
 
   return (
@@ -18,14 +17,13 @@ export function BlankProductCard({ product, onSelect, onViewDetails }) {
         />
         {/* Simple Badges */}
         <div className="absolute top-2 left-2 flex flex-col gap-1">
-           {isAOP && <Badge className="bg-purple-600 text-[10px]">AOP</Badge>}
+           {isAOP && <Badge className="bg-purple-600 text-[10px]">All-Over Print</Badge>}
         </div>
       </div>
 
       {/* Info */}
       <div className="p-4 flex flex-col gap-2 flex-1">
         <h3 className="font-bold text-white text-sm line-clamp-2">{product.name}</h3>
-        <p className="text-xs text-slate-400">From <span className="text-blue-400 font-bold">${price}</span></p>
         
         {/* Actions */}
         <div className="grid grid-cols-2 gap-2 mt-auto pt-2">
