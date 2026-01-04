@@ -1,6 +1,6 @@
 // app/api/metawork/products/route.js
 import { NextResponse } from 'next/server';
-import { getDatabase } from '@/lib/mongodb';
+import { connectToDatabase } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
