@@ -15,6 +15,7 @@ import React from 'react';
 
 export default function PublicAislePage() {
   const params = useParams();
+  // "username" here might be an actual username OR a wallet ID
   const username = params.username;
   
   const [creator, setCreator] = useState(null);
@@ -25,18 +26,24 @@ export default function PublicAislePage() {
   useEffect(() => {
     const fetchData = async () => {
         try {
+            // Fetch from REAL API
             const res = await fetch(`/api/aisle/${username}`);
             if (!res.ok) throw new Error('Failed to load aisle');
             const data = await res.json();
             
             if (data.success) {
                 setCreator(data.creator);
-                setProducts(data.products || []);
-                setSortedProducts(sortProducts(data.products || [], data.creator.aisleSettings?.defaultSort));
+                
+                // Filter for live/public products
+                const liveProducts = (data.products || []).filter(p => p.status === 'live' && p.isPublic !== false);
+                setProducts(liveProducts);
+                
+                // Initial sort
+                const defaultSort = data.creator.aisleSettings?.defaultSort || 'newest';
+                setSortedProducts(sortProducts(liveProducts, defaultSort));
             }
         } catch (error) {
             console.error(error);
-            // toast.error('Could not load aisle');
         } finally {
             setLoading(false);
         }
@@ -119,15 +126,41 @@ export default function PublicAislePage() {
           )}
 
           <div className="flex-1">
-             {products.length === 0 ? (
-                <div className="text-center py-20 bg-muted/10 rounded-lg border-2 border-dashed border-muted">
-                    <p className="text-xl opacity-70">No products available yet.</p>
-                </div>
+             {/* Render Collections */}
+             {collections.length > 0 ? (
+                collections.map((collection) => (
+                  <AisleCollectionGrid
+                    key={collection.id}
+                    collection={collection}
+                    products={products.filter(p => collection.productIds?.includes(p.id))}
+                    settings={settings}
+                    accentColor={settings.accentColor}
+                  />
+                ))
              ) : (
-                <div className={`grid gap-6`} style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}>
-                  {sortedProducts.map((product) => (
-                    <AisleProductCard key={product.id} product={product} cardStyle={settings.cardStyle} />
-                  ))}
+                /* Fallback: Render All Products */
+                <div>
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-bold">All Products</h2>
+                  </div>
+                  {products.length === 0 ? (
+                      <div className="text-center py-20 bg-white/5 rounded-lg border-2 border-dashed border-white/10">
+                          <p className="text-xl opacity-70">No products available yet.</p>
+                      </div>
+                  ) : (
+                      <div className={`grid gap-6`} style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}>
+                        {sortedProducts.map((product) => (
+                          <AisleProductCard 
+                             key={product.id} 
+                             product={product} 
+                             cardStyle={settings.cardStyle}
+                             accentColor={settings.accentColor}
+                             showReviews={settings.allowReviews}
+                             showSalesCounter={settings.showSalesCounter}
+                          />
+                        ))}
+                      </div>
+                  )}
                 </div>
              )}
           </div>
