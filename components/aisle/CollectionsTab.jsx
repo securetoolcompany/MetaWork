@@ -8,7 +8,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, GripVertical, MoreVertical, Trash2, Copy, ChevronDown, ChevronUp, X, Loader2, Cloud } from 'lucide-react';
-// REMOVED: import { userProducts } from '@/lib/mock-data'; 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -46,11 +45,7 @@ function useCollectionsSync(enableSync = false) {
     
     try {
       setLoading(true);
-      const response = await fetch('/api/collections', {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
+      const response = await fetch('/api/collections');
       
       if (response.ok) {
         const data = await response.json();
@@ -64,17 +59,13 @@ function useCollectionsSync(enableSync = false) {
     }
   }, [enableSync]);
 
-  // Fetch products from MongoDB (UPDATED ROUTE)
+  // Fetch products from MongoDB
   const fetchProducts = useCallback(async () => {
     if (!enableSync) return;
     
     try {
-      // Changed to the new clean route
-      const response = await fetch('/api/products', { 
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
+      // Use the clean products API
+      const response = await fetch('/api/products');
       
       if (response.ok) {
         const data = await response.json();
@@ -91,10 +82,7 @@ function useCollectionsSync(enableSync = false) {
     try {
       const response = await fetch('/api/collections', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(collectionData)
       });
       if (response.ok) {
@@ -112,10 +100,7 @@ function useCollectionsSync(enableSync = false) {
     try {
       const response = await fetch('/api/collections', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(collectionData)
       });
       if (response.ok) {
@@ -134,10 +119,7 @@ function useCollectionsSync(enableSync = false) {
     if (!enableSync) return false;
     try {
       const response = await fetch(`/api/collections?id=${collectionId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
+        method: 'DELETE'
       });
       if (response.ok) {
         setMongoCollections(prev => prev.filter(c => c.id !== collectionId));
@@ -163,7 +145,6 @@ function useCollectionsSync(enableSync = false) {
   };
 }
 
-// ... (SortableCollectionCard component remains exactly the same) ...
 function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded, updateCollectionField, handleDuplicateCollection, handleDeleteCollection, setAddProductsDialog, products }) {
   const {
     attributes,
@@ -319,17 +300,15 @@ export default function CollectionsTab({
     deleteCollection: deleteMongoCollection
   } = useCollectionsSync(enableMongoSync);
 
-  // LOGIC FIX: If sync is enabled, use ONLY mongo data. If not, use settings (which might be empty or mock).
-  // We effectively disable the mock data fallback here.
+  // LOGIC FIX: If sync is enabled, use ONLY mongo data.
   const collections = enableMongoSync ? mongoCollections : (settings?.collections || []);
-  const allProducts = enableMongoSync ? mongoProducts : []; // Empty array instead of mock data
+  const allProducts = enableMongoSync ? mongoProducts : []; 
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // ... (Dialog open handlers and toggles remain same) ...
   const handleDialogOpenChange = (open) => {
     if (tutorialActive && tutorialStep >= 2 && tutorialStep <= 5) return;
     setCreateDialogOpen(open);
@@ -354,9 +333,12 @@ export default function CollectionsTab({
           columns: newCollection.columns,
           productIds: []
         });
-        if (created) toast.success('Collection created!');
+        if (created) {
+          // Update parent state so Preview updates immediately
+          updateSettings('collections', [...collections, created]);
+          toast.success('Collection created!');
+        }
       } else {
-        // Fallback for local testing
         const newCol = {
           id: Date.now(),
           name: newCollection.name,
@@ -379,8 +361,12 @@ export default function CollectionsTab({
 
   const handleDeleteCollection = async (collectionId) => {
     if (enableMongoSync) {
-      await deleteMongoCollection(collectionId);
-      toast.success('Collection deleted');
+      const success = await deleteMongoCollection(collectionId);
+      if (success) {
+        // Update parent state
+        updateSettings('collections', collections.filter(c => c.id !== collectionId));
+        toast.success('Collection deleted');
+      }
     } else {
       updateSettings('collections', collections.filter(c => c.id !== collectionId));
     }
@@ -388,13 +374,17 @@ export default function CollectionsTab({
 
   const handleDuplicateCollection = async (collection) => {
     if (enableMongoSync) {
-      await createMongoCollection({
+      const created = await createMongoCollection({
         name: `${collection.name} (Copy)`,
         description: collection.description,
         columns: collection.columns,
         productIds: collection.productIds || []
       });
-      toast.success('Collection duplicated');
+      if (created) {
+        // Update parent state
+        updateSettings('collections', [...collections, created]);
+        toast.success('Collection duplicated');
+      }
     } else {
       const duplicate = { ...collection, id: Date.now(), name: `${collection.name} (Copy)` };
       updateSettings('collections', [...collections, duplicate]);
@@ -409,8 +399,15 @@ export default function CollectionsTab({
       const updatedProductIds = [...new Set([...(collection.productIds || []), ...selectedProducts])];
       
       if (enableMongoSync) {
-        await updateMongoCollection({ id: addProductsDialog, productIds: updatedProductIds });
-        toast.success(`${selectedProducts.length} product(s) added`);
+        const updated = await updateMongoCollection({ id: addProductsDialog, productIds: updatedProductIds });
+        if (updated) {
+          // Update parent state for immediate preview refresh
+          const updatedCollections = collections.map(c => 
+            c.id === addProductsDialog ? updated : c
+          );
+          updateSettings('collections', updatedCollections);
+          toast.success(`${selectedProducts.length} product(s) added`);
+        }
       } else {
         const updatedCollections = collections.map(c => 
           c.id === addProductsDialog ? { ...c, productIds: updatedProductIds } : c
@@ -425,7 +422,14 @@ export default function CollectionsTab({
 
   const updateCollectionField = async (collectionId, field, value) => {
     if (enableMongoSync) {
-      await updateMongoCollection({ id: collectionId, [field]: value });
+      const updated = await updateMongoCollection({ id: collectionId, [field]: value });
+      if (updated) {
+        // Update parent state
+        const updatedCollections = collections.map(c => 
+          c.id === collectionId ? updated : c
+        );
+        updateSettings('collections', updatedCollections);
+      }
     } else {
       const updatedCollections = collections.map(c => 
         c.id === collectionId ? { ...c, [field]: value } : c
@@ -435,16 +439,25 @@ export default function CollectionsTab({
   };
 
   const handleDragStart = (event) => setActiveId(event.active.id);
+  
   const handleDragEnd = (event) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
       const oldIndex = collections.findIndex(c => c.id === active.id);
       const newIndex = collections.findIndex(c => c.id === over.id);
-      if (!enableMongoSync) updateSettings('collections', arrayMove(collections, oldIndex, newIndex));
+      
+      const newOrder = arrayMove(collections, oldIndex, newIndex);
+      
+      // Update parent state for display
+      updateSettings('collections', newOrder);
+      
+      // Note: MongoDB reordering would typically require a separate API endpoint
+      // for bulk update of order indices, not implemented in this snippet.
       toast.success('Collections reordered (Display only)');
     }
     setActiveId(null);
   };
+  
   const handleDragCancel = () => setActiveId(null);
 
   const activeCollection = collections.find(c => c.id === activeId);
