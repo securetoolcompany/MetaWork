@@ -10,21 +10,32 @@ export async function GET(request, { params }) {
     const { db } = await connectToDatabase();
     
     // 1. Fetch Creator Profile
+    // Search by username OR by user ID (wallet address)
     const creator = await db.collection('users').findOne(
-        { username: username },
-        { projection: { password: 0, email: 0 } } // Exclude sensitive data
+        { 
+            $or: [
+                { username: username },
+                { id: username },
+                { userId: username } // Just in case
+            ]
+        },
+        { projection: { password: 0, email: 0 } }
     );
 
     if (!creator) {
       return NextResponse.json({ error: 'Creator not found' }, { status: 404 });
     }
 
-    // 2. Fetch Creator's Products (Mock or Real)
-    // Assuming products collection has ownerId matching creator.id
-    // If you don't have products seeded yet, this will just return empty array
+    // 2. Fetch Creator's Products
     const products = await db.collection('products')
-        .find({ ownerId: creator.id, status: 'live' })
-        .limit(20)
+        .find({ 
+            $or: [
+                { userId: creator.id },
+                { ownerId: creator.id }
+            ],
+            status: { $ne: 'deleted' }
+        })
+        .limit(50)
         .toArray();
 
     return NextResponse.json({
@@ -36,9 +47,14 @@ export async function GET(request, { params }) {
             theme: 'dark-professional',
             accentColor: '#3b82f6',
             adSettings: {}
-        }
+        },
+        collections: creator.collections || []
       },
-      products: products
+      products: products.map(p => ({
+          ...p,
+          id: p._id.toString(),
+          imageUrl: p.imageUrl || p.thumbnailUrl || '/placeholder.png'
+      }))
     });
 
   } catch (error) {
