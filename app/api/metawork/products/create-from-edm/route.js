@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDatabase } from '@/lib/mongodb';
+import { connectToDatabase } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 
 // FORCE NEXT.JS TO TREAT THIS AS DYNAMIC
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req) {
   try {
     console.log("[API] POST Request received at create-from-edm");
-    const db = await getDatabase();
+    const db = await connectToDatabase();
     
     // Check if body exists
     const body = await req.json();
