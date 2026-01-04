@@ -22,7 +22,7 @@ import {
   XCircle,
   Paintbrush,
   Loader2,
-  Shapes // Added icon for shapes
+  Shapes
 } from 'lucide-react';
 
 export default function BlankProductDetailsDialog({ open, onOpenChange, product, onSelect }) {
@@ -60,56 +60,47 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
     }
   }, [open, product, detailedProduct]);
 
+  // --- FIXED: Define activeProduct here so it is accessible in the Return block ---
+  const activeProduct = detailedProduct?.product || product;
+
   // --- DATA ANALYSIS (The "Report" Logic) ---
   const report = useMemo(() => {
-    const activeProduct = detailedProduct?.product || product;
-    const variants = detailedProduct?.variants || activeProduct?.variants || [];
-    
     if (!activeProduct) return null;
 
+    const variants = detailedProduct?.variants || activeProduct?.variants || [];
     const hasVariants = variants.length > 0;
     
     // 1. Detect Technique / Type
     const isAOP = 
       activeProduct.type?.toLowerCase().includes('all-over') || 
       activeProduct.technique?.toLowerCase().includes('all-over') ||
-      activeProduct.name?.toLowerCase().includes('all-over'); // Changed .title to .name to match summary
+      activeProduct.name?.toLowerCase().includes('all-over');
 
     // 2. Smart Labeling Logic
-    // Detect if we should use "Shape" (Name) instead of "Size"
-    // Issue: Ornaments often have identical sizes (e.g. "3x3") for different shapes (Heart, Star)
     let useShapeLabels = false;
 
     if (hasVariants && variants.length > 1) {
         // Check for collisions: Do multiple variants have the same Size but different IDs?
-        // (Ignoring color differences)
         const sizeMap = new Map();
         for (const v of variants) {
             const key = `${v.size || 'one-size'}-${v.color || 'no-color'}`;
             if (sizeMap.has(key)) {
-                // Collision detected: Two variants have exact same Size+Color key
-                // This implies the difference is in the Name (Shape)
                 useShapeLabels = true; 
                 break;
             }
             sizeMap.set(key, true);
         }
         
-        // Also explicitly check for "Ornament" keywords
         if (activeProduct.name?.toLowerCase().includes('ornament')) {
             useShapeLabels = true;
         }
     }
 
-    // Helper to extract Shape from Name
     const getVariantLabel = (v) => {
         if (!useShapeLabels) return v.size || "Standard";
         
-        // Try to clean up the name: "Acrylic Ornament - Heart" -> "Heart"
         if (v.name && activeProduct.name) {
-            // Remove product name from variant name
             let label = v.name.replace(activeProduct.name, '').replace(/^-/, '').trim();
-            // Remove color if present to avoid "Heart / Clear"
             if (v.color) {
                 label = label.replace(v.color, '').replace(/[\/\-]/g, '').trim();
             }
@@ -120,7 +111,7 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
 
     // 3. Aggregate Data
     const uniqueColors = new Map();
-    const uniqueOptions = new Set(); // Formerly uniqueSizes
+    const uniqueOptions = new Set();
     const prices = new Map(); 
     let inStockCount = 0;
 
@@ -143,7 +134,6 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
 
     // 4. Format for UI
     const sortedOptions = Array.from(uniqueOptions).sort((a, b) => {
-       // Custom sort for standard sizes, alpha sort for shapes
        const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
        const idxA = sizeOrder.indexOf(a);
        const idxB = sizeOrder.indexOf(b);
@@ -175,9 +165,9 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
         isOutOfStock: hasVariants && inStockCount === 0,
         isLowStock: hasVariants && inStockCount > 0 && inStockCount < variants.length
       },
-      useShapeLabels // Flag to change UI icon
+      useShapeLabels
     };
-  }, [product, detailedProduct, loading]);
+  }, [activeProduct, detailedProduct, loading]); // Added activeProduct to dependency array
 
   if (!product || !report) return null;
 
@@ -355,7 +345,7 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
           </Button>
           <Button 
              onClick={() => {
-                onSelect(activeProduct); // Pass the FULL product data
+                onSelect(activeProduct); // NOW ACTIVEPRODUCT IS DEFINED!
                 onOpenChange(false);
              }}
              disabled={loading || report.stockStatus.isOutOfStock}
