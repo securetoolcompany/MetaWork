@@ -1,11 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { 
   Dialog, 
   DialogContent, 
   DialogHeader, 
   DialogTitle, 
   DialogFooter,
-  DialogDescription // Added for accessibility compliance
+  DialogDescription 
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,23 +20,68 @@ import {
   CheckCircle, 
   AlertTriangle, 
   XCircle,
-  Paintbrush
+  Paintbrush,
+  Loader2
 } from 'lucide-react';
 
 export default function BlankProductDetailsDialog({ open, onOpenChange, product, onSelect }) {
   
+  // State to hold the full details (including variants) fetched from API
+  const [detailedProduct, setDetailedProduct] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  // Reset state when the modal closes or product changes
+  useEffect(() => {
+    if (!open) {
+      setDetailedProduct(null);
+      setLoading(false);
+    }
+  }, [open]);
+
+  // Fetch full details (variants) on open
+  useEffect(() => {
+    if (open && product && !detailedProduct) {
+      const fetchDetails = async () => {
+        setLoading(true);
+        try {
+          // Use the catalog ID (support both 'id' and 'catalogProductId' naming conventions)
+          const id = product.catalogProductId || product.id;
+          
+          // Call our updated API to get full variant data
+          const res = await fetch(`/api/printful/catalog?id=${id}`);
+          
+          if (res.ok) {
+            const data = await res.json();
+            // data.product is the info, data.variants is the array we need
+            setDetailedProduct(data); 
+          }
+        } catch (error) {
+          console.error("Failed to fetch variants:", error);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      fetchDetails();
+    }
+  }, [open, product, detailedProduct]);
+
   // --- DATA ANALYSIS (The "Report" Logic) ---
   const report = useMemo(() => {
-    if (!product) return null;
+    // Prefer detailed data (with variants), fallback to summary data
+    const activeProduct = detailedProduct?.product || product;
+    const variants = detailedProduct?.variants || activeProduct?.variants || [];
+    
+    if (!activeProduct) return null;
 
-    const variants = product.variants || [];
     const hasVariants = variants.length > 0;
     
     // 1. Detect Technique / Type
     const isAOP = 
-      product.type?.toLowerCase().includes('all-over') || 
-      product.technique?.toLowerCase().includes('all-over') ||
-      product.name?.toLowerCase().includes('all-over');
+      activeProduct.type?.toLowerCase().includes('all-over') || 
+      activeProduct.type_name?.toLowerCase().includes('all-over') || 
+      activeProduct.technique?.toLowerCase().includes('all-over') ||
+      activeProduct.title?.toLowerCase().includes('all-over'); // Changed .name to .title to match Printful raw
 
     // 2. Aggregate Data
     const uniqueColors = new Map(); // name -> hex
@@ -54,13 +99,24 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
         if (v.in_stock) inStockCount++;
         // Prices
         const p = Number(v.retail_price || v.price || 0).toFixed(2);
-        if (!prices.has(p)) prices.set(p, new Set());
-        prices.get(p).add(v.size);
+        if (p > 0) {
+           if (!prices.has(p)) prices.set(p, new Set());
+           prices.get(p).add(v.size);
+        }
       });
     }
 
     // 3. Format for UI
-    const sortedSizes = Array.from(uniqueSizes); // Add custom sort here if needed (S, M, L...)
+    // Custom sort for sizes: S, M, L, XL, 2XL...
+    const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+    const sortedSizes = Array.from(uniqueSizes).sort((a, b) => {
+       const idxA = sizeOrder.indexOf(a);
+       const idxB = sizeOrder.indexOf(b);
+       // If both are standard sizes, sort by index. Otherwise alpha sort.
+       if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+       return a.localeCompare(b);
+    });
+
     const colorList = Array.from(uniqueColors.entries()).map(([name, hex]) => ({ name, hex }));
     
     const priceTable = Array.from(prices.entries()).map(([price, sizeSet]) => ({
@@ -68,10 +124,12 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
       sizes: Array.from(sizeSet).join(', ')
     })).sort((a, b) => parseFloat(a.price) - parseFloat(b.price));
 
-    // Fallback if no variants (Lite Data)
-    if (!hasVariants) {
-       const basePrice = Number(product.retail_price || product.price || 0).toFixed(2);
-       priceTable.push({ price: basePrice, sizes: 'Standard' });
+    // Fallback if no variants (Lite Data / Loading)
+    if (!hasVariants && !loading) {
+       const basePrice = Number(activeProduct.retail_price || activeProduct.price || 0).toFixed(2);
+       if (basePrice > 0) {
+           priceTable.push({ price: basePrice, sizes: 'Standard' });
+       }
     }
 
     return {
@@ -79,17 +137,21 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
       sizes: sortedSizes,
       priceTable,
       isAOP,
-      technique: product.technique || (isAOP ? 'Sublimation' : 'DTG Printing'),
+      technique: activeProduct.technique || (isAOP ? 'Sublimation' : 'DTG Printing'),
       stockStatus: {
         total: variants.length,
         inStock: inStockCount,
         isOutOfStock: hasVariants && inStockCount === 0,
         isLowStock: hasVariants && inStockCount > 0 && inStockCount < variants.length
-      }
+      },
+      hasData: hasVariants // Flag to know if we have real data
     };
-  }, [product]);
+  }, [product, detailedProduct, loading]);
 
   if (!product || !report) return null;
+
+  // Use the image from the summary (product) initially so it doesn't flicker
+  const displayImage = product.thumbnailUrl || product.image || detailedProduct?.product?.image;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -109,7 +171,9 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
                 </Badge>
                 
                 {/* Stock Status Badge */}
-                {report.stockStatus.isOutOfStock ? (
+                {loading ? (
+                   <Badge variant="secondary" className="bg-slate-800 text-slate-400">Loading stock...</Badge>
+                ) : report.stockStatus.isOutOfStock ? (
                    <Badge variant="destructive" className="flex gap-1 items-center">
                       <XCircle className="w-3 h-3" /> Out of Stock
                    </Badge>
@@ -135,14 +199,21 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
             <div className="md:col-span-5 bg-white p-8 flex flex-col items-center justify-start border-r border-slate-800/50">
               <div className="aspect-square w-full relative mb-6">
                 <img 
-                  src={product.image || product.thumbnailUrl || product.thumbnail_url} 
+                  src={displayImage} 
                   alt={product.name}
                   className="w-full h-full object-contain"
                 />
               </div>
               
               {/* Visual Color Palette (Large Swatches) */}
-              {report.colors.length > 0 && (
+              {loading ? (
+                 <div className="w-full space-y-2">
+                    <div className="h-4 w-24 bg-slate-200 animate-pulse rounded" />
+                    <div className="flex gap-2">
+                       {[1,2,3,4].map(i => <div key={i} className="w-8 h-8 rounded-full bg-slate-200 animate-pulse" />)}
+                    </div>
+                 </div>
+              ) : report.colors.length > 0 && (
                  <div className="w-full">
                     <h4 className="text-slate-900 font-bold text-sm mb-3 flex items-center gap-2">
                         <Palette className="w-4 h-4" /> Available Colors ({report.colors.length})
@@ -174,7 +245,7 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
                     <Info className="w-4 h-4 text-blue-500" /> Description
                  </h3>
                  <p className="text-sm text-slate-400 leading-relaxed max-w-prose">
-                    {product.description || "No description available for this product."}
+                    {product.description || detailedProduct?.product?.description || "No description available for this product."}
                  </p>
               </div>
 
@@ -188,13 +259,21 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
                     <h4 className="text-sm font-medium text-slate-300 flex items-center gap-2">
                        <Ruler className="w-4 h-4 text-purple-500" /> Size Range
                     </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                       {report.sizes.length > 0 ? report.sizes.map(s => (
-                          <span key={s} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">
-                             {s}
-                          </span>
-                       )) : <span className="text-slate-500 text-sm">N/A</span>}
-                    </div>
+                    {loading ? (
+                        <div className="flex gap-2">
+                            <div className="h-6 w-8 bg-slate-800 animate-pulse rounded" />
+                            <div className="h-6 w-8 bg-slate-800 animate-pulse rounded" />
+                            <div className="h-6 w-8 bg-slate-800 animate-pulse rounded" />
+                        </div>
+                    ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                           {report.sizes.length > 0 ? report.sizes.map(s => (
+                              <span key={s} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">
+                                 {s}
+                              </span>
+                           )) : <span className="text-slate-500 text-sm">N/A</span>}
+                        </div>
+                    )}
                  </div>
 
                  {/* Print Areas / Layers */}
@@ -225,12 +304,23 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
                        <div className="col-span-8">Variant Sizes</div>
                        <div className="col-span-4 text-right">Base Cost</div>
                     </div>
-                    {report.priceTable.map((row, idx) => (
+                    
+                    {loading ? (
+                        <div className="p-4 flex justify-center">
+                            <Loader2 className="animate-spin h-5 w-5 text-slate-500" />
+                        </div>
+                    ) : report.priceTable.map((row, idx) => (
                        <div key={idx} className="grid grid-cols-12 p-2 border-b border-slate-800/50 last:border-0 hover:bg-slate-900/30 transition-colors">
                           <div className="col-span-8 text-slate-300 font-mono text-xs">{row.sizes}</div>
                           <div className="col-span-4 text-right text-green-400 font-mono font-medium">${row.price}</div>
                        </div>
                     ))}
+                    
+                    {!loading && report.priceTable.length === 0 && (
+                        <div className="p-4 text-center text-slate-500 text-xs">
+                            No pricing data available.
+                        </div>
+                    )}
                  </div>
                  <p className="text-[10px] text-slate-500">
                     * Costs shown are base production prices before your profit margin.
@@ -251,10 +341,10 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
                 onSelect(product);
                 onOpenChange(false);
              }}
-             disabled={report.stockStatus.isOutOfStock}
+             disabled={loading || report.stockStatus.isOutOfStock}
              className="bg-blue-600 hover:bg-blue-500 text-white min-w-[140px]"
           >
-             <Paintbrush className="w-4 h-4 mr-2" />
+             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paintbrush className="w-4 h-4 mr-2" />}
              Design Product
           </Button>
         </DialogFooter>
