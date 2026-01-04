@@ -1,258 +1,271 @@
-'use client';
-
-import { useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  Layers, 
+  DollarSign, 
+  Settings, 
+  Trash2, 
+  AlertCircle,
+  Info 
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { 
-  DollarSign, 
-  Image as ImageIcon, 
-  Trash2, 
-  Info,
-  Plus,
-  Minus,
-  ShoppingCart,
-  Layers
-} from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
-/**
- * Design Properties Panel Component
- * Shows IP usage list, licensing fees, and total cost preview
- */
 export default function DesignPropertiesPanel({ 
-  selectedIPs = [],
-  onRemoveIP,
+  selectedIPs, 
+  onRemoveIP, 
   onUpdateIPQuantity,
-  baseProductPrice = 0,
-  adminMarkup = 0,
-  productName = 'Product'
+  baseProductPrice,
+  variants = [], // NEW: Accept full variants list
+  adminMarkup,
+  productName
 }) {
-  // Calculate costs
-  const costs = useMemo(() => {
-    // Group IPs and count usage
-    const ipUsageMap = new Map();
-    selectedIPs.forEach(ip => {
-      const existing = ipUsageMap.get(ip.id);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        ipUsageMap.set(ip.id, {
-          ...ip,
-          count: 1
-        });
-      }
-    });
-    
-    const ipUsages = Array.from(ipUsageMap.values());
-    
-    // Calculate total licensing cost
-    const totalLicensingCost = ipUsages.reduce((sum, ip) => {
-      return sum + (ip.licensingFee || 0) * ip.count;
-    }, 0);
-    
-    // Calculate total product cost
-    const productCost = baseProductPrice + adminMarkup;
-    const totalCost = productCost + totalLicensingCost;
-    
+  const [activeTab, setActiveTab] = useState('layers');
+  const [markupPercent, setMarkupPercent] = useState(20);
+  
+  // NEW: State for selected variant (for cost calculation)
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
+
+  // Initialize selected variant when variants load
+  useEffect(() => {
+    if (variants && variants.length > 0 && !selectedVariantId) {
+      // Default to the first variant or a medium size if possible
+      const defaultVar = variants.find(v => v.size === 'M') || variants[0];
+      setSelectedVariantId(defaultVar.id || defaultVar.variant_id);
+    }
+  }, [variants, selectedVariantId]);
+
+  // --- COST CALCULATIONS ---
+  const costAnalysis = useMemo(() => {
+    // 1. Determine Base Price
+    let currentBasePrice = Number(baseProductPrice || 0);
+    let selectedVariantName = "Standard";
+
+    // If we have variants and one is selected, use its specific price
+    if (variants.length > 0 && selectedVariantId) {
+        const variant = variants.find(v => (v.id || v.variant_id) === selectedVariantId);
+        if (variant) {
+            currentBasePrice = Number(variant.retail_price || variant.price || baseProductPrice || 0);
+            selectedVariantName = `${variant.size} - ${variant.color || ''}`;
+        }
+    }
+
+    // 2. Calculate IP Licensing Costs
+    // Assume each IP adds $2.00 flat fee for now (mock logic)
+    // In real app, this would come from the IP asset's specific terms
+    const ipCostPerItem = selectedIPs.reduce((acc, ip) => acc + 2.00, 0);
+
+    // 3. Platform Fees
+    const platformFee = Number(adminMarkup || 0);
+
+    // 4. Totals
+    const totalBaseCost = currentBasePrice + ipCostPerItem + platformFee;
+    const retailPrice = totalBaseCost * (1 + (markupPercent / 100));
+    const profit = retailPrice - totalBaseCost;
+
     return {
-      ipUsages,
-      totalLicensingCost,
-      productCost,
-      totalCost,
-      ipCount: selectedIPs.length,
-      uniqueIPCount: ipUsages.length
+      basePrice: currentBasePrice,
+      ipCost: ipCostPerItem,
+      platformFee,
+      totalCost: totalBaseCost,
+      retailPrice,
+      profit,
+      variantName: selectedVariantName
     };
-  }, [selectedIPs, baseProductPrice, adminMarkup]);
+  }, [baseProductPrice, variants, selectedVariantId, selectedIPs, adminMarkup, markupPercent]);
 
-  const handleRemove = (ipId) => {
-    onRemoveIP?.(ipId);
-  };
-
-  const handleQuantityChange = (ipId, delta) => {
-    onUpdateIPQuantity?.(ipId, delta);
-  };
 
   return (
-    <div className="flex flex-col h-full bg-card border-l border-border">
-      {/* Header */}
-      <div className="p-3 border-b border-border">
-        <h3 className="font-semibold text-sm flex items-center gap-2">
-          <Layers className="h-4 w-4" />
+    <div className="h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-100">
+      <div className="p-4 border-b border-slate-800 bg-slate-900">
+        <h2 className="font-semibold text-sm uppercase tracking-wider text-slate-400">
           Design Properties
-        </h3>
-        <p className="text-xs text-muted-foreground mt-1">
-          IP usage and cost breakdown
-        </p>
+        </h2>
+        <p className="text-xs text-slate-500 mt-1 truncate">{productName}</p>
       </div>
 
-      {/* IP Usage List */}
-      <div className="flex-1 overflow-hidden">
-        <div className="p-3 border-b border-border">
-          <h4 className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              <ImageIcon className="h-3 w-3" />
-              IP Used ({costs.ipCount})
-            </span>
-            {costs.uniqueIPCount > 0 && (
-              <Badge variant="secondary" className="text-xs">
-                {costs.uniqueIPCount} unique
-              </Badge>
-            )}
-          </h4>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <div className="px-4 pt-2">
+          <TabsList className="w-full grid grid-cols-2 bg-slate-800">
+            <TabsTrigger value="layers" className="text-xs">
+              <Layers className="w-3.5 h-3.5 mr-2" />
+              Layers
+            </TabsTrigger>
+            <TabsTrigger value="cost" className="text-xs">
+              <DollarSign className="w-3.5 h-3.5 mr-2" />
+              Costs
+            </TabsTrigger>
+          </TabsList>
         </div>
 
-        <ScrollArea className="h-[calc(100%-200px)]">
-          <div className="p-2 space-y-2">
-            {costs.ipUsages.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p className="text-sm">No IP selected</p>
-                <p className="text-xs">Select IP from the library</p>
+        {/* --- LAYERS TAB --- */}
+        <TabsContent value="layers" className="flex-1 p-0 flex flex-col overflow-hidden data-[state=active]:flex">
+          <ScrollArea className="flex-1 p-4">
+            {selectedIPs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-40 text-slate-500 border border-dashed border-slate-700 rounded-lg">
+                <Layers className="w-8 h-8 mb-2 opacity-50" />
+                <p className="text-xs">No IP assets added yet.</p>
+                <p className="text-[10px] mt-1">Select artwork from the library</p>
               </div>
             ) : (
-              costs.ipUsages.map(ip => (
-                <Card key={ip.id} className="bg-muted/30">
-                  <CardContent className="p-2">
-                    <div className="flex gap-2">
-                      {/* Thumbnail */}
-                      <div className="w-12 h-12 rounded bg-muted flex-shrink-0 overflow-hidden">
-                        {ip.thumbnailUrl || ip.imageUrl ? (
-                          <img
-                            src={ip.thumbnailUrl || ip.imageUrl}
-                            alt={ip.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex items-center justify-center h-full">
-                            <ImageIcon className="h-4 w-4 text-muted-foreground" />
-                          </div>
-                        )}
+              <div className="space-y-3">
+                {selectedIPs.map((ip, index) => (
+                  <Card key={ip.id || index} className="bg-slate-800 border-slate-700 shadow-sm">
+                    <CardContent className="p-3 flex items-start gap-3">
+                      <div className="w-12 h-12 bg-slate-900 rounded border border-slate-700 overflow-hidden flex-shrink-0">
+                        <img 
+                          src={ip.imageUrl} 
+                          alt={ip.title} 
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      
-                      {/* Info */}
                       <div className="flex-1 min-w-0">
-                        <h5 className="font-medium text-xs truncate">{ip.name}</h5>
-                        <p className="text-xs text-muted-foreground">
-                          ${ip.licensingFee?.toFixed(2) || '0.00'} × {ip.count}
-                        </p>
-                        <p className="text-xs font-semibold text-green-600">
-                          = ${((ip.licensingFee || 0) * ip.count).toFixed(2)}
-                        </p>
-                      </div>
-                      
-                      {/* Actions */}
-                      <div className="flex flex-col items-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={() => handleRemove(ip.id)}
-                        >
-                          <Trash2 className="h-3 w-3 text-destructive" />
-                        </Button>
-                        
-                        {/* Quantity controls */}
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-5 w-5"
-                            onClick={() => handleQuantityChange(ip.id, -1)}
-                            disabled={ip.count <= 1}
+                        <div className="flex justify-between items-start">
+                          <h4 className="text-sm font-medium text-slate-200 truncate pr-2">
+                            {ip.title}
+                          </h4>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 text-slate-500 hover:text-red-400 -mt-1 -mr-1"
+                            onClick={() => onRemoveIP(ip.id)}
                           >
-                            <Minus className="h-3 w-3" />
-                          </Button>
-                          <span className="text-xs font-medium w-4 text-center">{ip.count}</span>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-5 w-5"
-                            onClick={() => handleQuantityChange(ip.id, 1)}
-                          >
-                            <Plus className="h-3 w-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
+                        <div className="mt-2 flex items-center justify-between">
+                          <Badge variant="outline" className="text-[10px] border-slate-600 text-slate-400">
+                            Layer {index + 1}
+                          </Badge>
+                          <span className="text-[10px] text-green-400 font-mono">
+                            +$2.00 License
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </TabsContent>
+
+        {/* --- COST BREAKDOWN TAB --- */}
+        <TabsContent value="cost" className="flex-1 p-4 overflow-y-auto data-[state=active]:flex flex-col gap-6">
+          
+          {/* 1. Base Product Selection */}
+          <div className="space-y-3">
+            <Label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              Base Product Cost
+            </Label>
+            
+            {variants.length > 1 ? (
+              <div className="space-y-2">
+                 <Select 
+                    value={selectedVariantId ? String(selectedVariantId) : undefined} 
+                    onValueChange={(val) => setSelectedVariantId(Number(val))}
+                 >
+                    <SelectTrigger className="w-full bg-slate-800 border-slate-700 text-xs h-9">
+                       <SelectValue placeholder="Select Size/Variant" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-800 border-slate-700 text-slate-200">
+                       {variants.map((v) => (
+                          <SelectItem key={v.id || v.variant_id} value={String(v.id || v.variant_id)} className="text-xs">
+                             {v.size} {v.color ? `/ ${v.color}` : ''} - ${(Number(v.retail_price || v.price)).toFixed(2)}
+                          </SelectItem>
+                       ))}
+                    </SelectContent>
+                 </Select>
+                 <p className="text-[10px] text-slate-500">
+                    * Costs vary by size and color. Select a variant to estimate.
+                 </p>
+              </div>
+            ) : (
+              <div className="flex justify-between items-center bg-slate-800 p-3 rounded border border-slate-700">
+                <span className="text-sm text-slate-300">Standard Product</span>
+                <span className="font-mono text-sm text-slate-200">
+                   ${costAnalysis.basePrice.toFixed(2)}
+                </span>
+              </div>
             )}
           </div>
-        </ScrollArea>
-      </div>
 
-      {/* Cost Breakdown */}
-      <div className="border-t border-border p-3 space-y-2 bg-muted/30">
-        <h4 className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-          <ShoppingCart className="h-3 w-3" />
-          Cost Breakdown
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger>
-                <Info className="h-3 w-3" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xs">
-                <p className="text-xs">
-                  Licensing fees are charged per IP usage. 
-                  Using the same IP twice = 2× the fee.
-                  Fees are collected post-sale.
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </h4>
+          <Separator className="bg-slate-800" />
 
-        <div className="space-y-1 text-xs">
-          {/* Base product */}
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Base Product:</span>
-            <span>${baseProductPrice.toFixed(2)}</span>
-          </div>
-          
-          {/* Platform markup */}
-          {adminMarkup > 0 && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Platform Fee:</span>
-              <span>${adminMarkup.toFixed(2)}</span>
+          {/* 2. Markup Slider */}
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+               <Label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                 Your Profit Margin
+               </Label>
+               <span className="text-xs font-bold text-blue-400">{markupPercent}%</span>
             </div>
-          )}
-          
-          {/* IP Licensing */}
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              IP Licensing ({costs.ipCount}×):
-            </span>
-            <span className="text-green-600">${costs.totalLicensingCost.toFixed(2)}</span>
+            <Slider 
+              value={[markupPercent]} 
+              onValueChange={(vals) => setMarkupPercent(vals[0])}
+              max={100} 
+              step={1}
+              className="py-2"
+            />
           </div>
-          
-          <Separator className="my-2" />
-          
-          {/* Total */}
-          <div className="flex justify-between font-semibold">
-            <span>Production Cost:</span>
-            <span>${costs.totalCost.toFixed(2)}</span>
-          </div>
-        </div>
 
-        {/* Revenue distribution note */}
-        {costs.ipUsages.length > 0 && (
-          <div className="mt-2 p-2 bg-blue-500/10 rounded text-xs text-blue-600">
-            <p className="font-medium">Revenue Distribution:</p>
-            <ul className="mt-1 space-y-0.5">
-              {costs.ipUsages.map(ip => (
-                <li key={ip.id} className="flex justify-between">
-                  <span className="truncate max-w-[60%]">{ip.name}:</span>
-                  <span>${((ip.licensingFee || 0) * ip.count).toFixed(2)} → IP Pool</span>
-                </li>
-              ))}
-            </ul>
+          <Separator className="bg-slate-800" />
+
+          {/* 3. Final Calculation */}
+          <div className="space-y-3 bg-slate-800/50 p-4 rounded-lg border border-slate-800">
+             <div className="flex justify-between text-xs text-slate-400">
+                <span>Base Item ({variants.length > 1 && selectedVariantId ? 'Selected' : 'Base'})</span>
+                <span>${costAnalysis.basePrice.toFixed(2)}</span>
+             </div>
+             <div className="flex justify-between text-xs text-slate-400">
+                <span>Licensing Fees ({selectedIPs.length})</span>
+                <span>${costAnalysis.ipCost.toFixed(2)}</span>
+             </div>
+             <div className="flex justify-between text-xs text-slate-400">
+                <span>Platform Fee</span>
+                <span>${costAnalysis.platformFee.toFixed(2)}</span>
+             </div>
+             
+             <Separator className="bg-slate-700 my-2" />
+             
+             <div className="flex justify-between text-sm font-medium text-slate-200">
+                <span>Total Cost</span>
+                <span>${costAnalysis.totalCost.toFixed(2)}</span>
+             </div>
+             
+             <div className="flex justify-between items-end mt-2 pt-2 border-t border-slate-700 border-dashed">
+                <span className="text-sm font-bold text-green-400">Est. Profit</span>
+                <div className="text-right">
+                   <div className="text-lg font-bold text-green-400">${costAnalysis.profit.toFixed(2)}</div>
+                   <div className="text-[10px] text-slate-500">at retail price ${costAnalysis.retailPrice.toFixed(2)}</div>
+                </div>
+             </div>
           </div>
-        )}
-      </div>
+
+          {/* Warning */}
+          <div className="bg-blue-900/20 border border-blue-900/50 p-3 rounded flex gap-2">
+             <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+             <p className="text-[10px] text-blue-300 leading-tight">
+                Final shipping and taxes are calculated at checkout and paid by the customer. This breakdown only covers production and licensing.
+             </p>
+          </div>
+
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
