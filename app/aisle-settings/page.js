@@ -35,12 +35,13 @@ function AisleSettingsInner() {
   // --- Data State ---
   const [settings, setSettings] = useState(null);
   const [originalSettings, setOriginalSettings] = useState(null);
-  const [userProducts, setUserProducts] = useState([]); // Store real products
+  const [userProducts, setUserProducts] = useState([]); 
   const [hasChanges, setHasChanges] = useState(false);
   const [activeTab, setActiveTab] = useState('theme');
   const [lastSaved, setLastSaved] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPublished, setIsPublished] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // --- View State ---
   const [previewZoom, setPreviewZoom] = useState(75);
@@ -63,7 +64,9 @@ function AisleSettingsInner() {
 
     const fetchSettings = async () => {
         try {
-            const res = await fetch(`/api/aisle/${user.username || user.id}`);
+            // FIX: Fallback to ID if username is missing
+            const identifier = user.username || user.id;
+            const res = await fetch(`/api/aisle/${identifier}`);
             const data = await res.json();
             
             if (data.success && data.creator) {
@@ -71,6 +74,9 @@ function AisleSettingsInner() {
                 
                 const mergedSettings = {
                     ...dbData,
+                    // Ensure core fields exist
+                    userId: user.id,
+                    username: dbData.username || user.username, 
                     aisleSettings: {
                         theme: 'dark-professional',
                         accentColor: '#3b82f6',
@@ -99,7 +105,7 @@ function AisleSettingsInner() {
     fetchSettings();
   }, [user, authLoading, router]);
 
-  // 2. Fetch User Products (For Preview)
+  // 2. Fetch User Products
   useEffect(() => {
     if (!user) return;
     
@@ -117,14 +123,13 @@ function AisleSettingsInner() {
     fetchProducts();
   }, [user]);
 
-  // 3. Initialize Tutorial (from URL params)
+  // 3. Initialize Tutorial
   useEffect(() => {
     const tutorial = searchParams.get('tutorial');
     const tab = searchParams.get('tab');
     
     if (tutorial === 'true' && tab) {
       setActiveTab(tab);
-      
       const tutorialMap = {
         'theme': 'aisle-theme',
         'collections': 'aisle-collections',
@@ -139,10 +144,7 @@ function AisleSettingsInner() {
           setTutorialId(tutId);
           setCurrentTutorial(tutorialData);
           setTutorialStep(1);
-          
-          setTimeout(() => {
-            setShowTutorial(true);
-          }, 800);
+          setTimeout(() => { setShowTutorial(true); }, 800);
         }
       }
     }
@@ -161,13 +163,19 @@ function AisleSettingsInner() {
   const updateSettings = (path, value) => {
     setSettings(prev => {
       const newSettings = { ...prev };
+      // Handle deep updates (e.g. 'aisleSettings.theme')
       const keys = path.split('.');
-      let current = newSettings;
-      for (let i = 0; i < keys.length - 1; i++) {
-        if (!current[keys[i]]) current[keys[i]] = {};
-        current = current[keys[i]];
+      
+      if (keys.length === 1) {
+         newSettings[keys[0]] = value;
+      } else {
+         let current = newSettings;
+         for (let i = 0; i < keys.length - 1; i++) {
+            if (!current[keys[i]]) current[keys[i]] = {};
+            current = current[keys[i]];
+         }
+         current[keys[keys.length - 1]] = value;
       }
-      current[keys[keys.length - 1]] = value;
       return newSettings;
     });
   };
@@ -179,7 +187,8 @@ function AisleSettingsInner() {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-                username: user.username,
+                userId: user.id, // FIX: Send User ID
+                username: user.username, // Send username if available
                 aisleStatus: checked ? 'live' : 'draft' 
             })
         });
@@ -191,17 +200,29 @@ function AisleSettingsInner() {
   };
 
   const handleSave = async () => {
+    setIsSaving(true);
     try {
-        // Here we simulate saving the full settings object
-        // In a production app, this would be a PUT to /api/aisle/settings
-        console.log("Saving settings...", settings);
+        // Use a generic update endpoint or reuse platform-settings
+        const res = await fetch('/api/admin/platform-settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                userId: user.id, // FIX: Always send ID
+                ...settings
+            })
+        });
+
+        if (!res.ok) throw new Error('Save failed');
         
         toast.success('Settings saved successfully!');
         setOriginalSettings(JSON.parse(JSON.stringify(settings)));
         setHasChanges(false);
         setLastSaved(new Date());
     } catch (e) {
+        console.error(e);
         toast.error("Failed to save settings");
+    } finally {
+        setIsSaving(false);
     }
   };
 
@@ -212,11 +233,12 @@ function AisleSettingsInner() {
   };
 
   const handleViewFullAisle = () => {
-    const identifier = settings?.username || user?.username;
+    // FIX: Fallback to ID if username is missing
+    const identifier = settings?.username || settings?.userId || user?.id;
     if (identifier) {
         window.open(`/aisle/${identifier}`, '_blank');
     } else {
-        toast.error("Username not found. Please save your profile first.");
+        toast.error("Could not determine aisle URL. Please save your profile.");
     }
   };
 
@@ -264,7 +286,7 @@ function AisleSettingsInner() {
                 <div>
                   <h1 className="text-2xl font-bold text-foreground">Aisle Settings</h1>
                   <p className="text-sm text-muted-foreground">
-                    Editing: <span className="font-semibold text-primary">{settings.username}</span>
+                    Editing: <span className="font-semibold text-primary">{settings.username || 'My Aisle'}</span>
                   </p>
                 </div>
                 
@@ -333,11 +355,12 @@ function AisleSettingsInner() {
                     {lastSaved ? <span>Last saved: {lastSaved.toLocaleTimeString()}</span> : <span>Unsaved changes</span>}
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="outline" onClick={handleDiscard} disabled={!hasChanges}>
+                    <Button variant="outline" onClick={handleDiscard} disabled={!hasChanges || isSaving}>
                       <X className="mr-2 h-4 w-4" /> Discard
                     </Button>
-                    <Button onClick={handleSave} disabled={!hasChanges} className="bg-primary">
-                      <Save className="mr-2 h-4 w-4" /> Save Changes
+                    <Button onClick={handleSave} disabled={!hasChanges || isSaving} className="bg-primary">
+                      {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                      Save Changes
                     </Button>
                   </div>
                 </div>
