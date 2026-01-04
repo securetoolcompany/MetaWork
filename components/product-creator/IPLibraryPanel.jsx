@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
@@ -32,96 +31,63 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 /**
  * IP Library Panel Component
- * Shows global IP library and user's own IP for selection in Product Creator
+ * Shows global IP library for selection in Product Creator
+ * Simplified to show all available public IP (including user's own)
  */
 export default function IPLibraryPanel({ 
   onSelectIP, 
   selectedIPs = [],
   isConnected = false 
 }) {
-  const [activeTab, setActiveTab] = useState('global');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   
-  // Global library state
-  const [globalIPs, setGlobalIPs] = useState([]);
-  const [globalLoading, setGlobalLoading] = useState(true);
-  const [globalCategories, setGlobalCategories] = useState([]);
-  const [globalTags, setGlobalTags] = useState([]);
-  
-  // My IP state
-  const [myIPs, setMyIPs] = useState([]);
-  const [myIPsLoading, setMyIPsLoading] = useState(false);
-  const [myIPCounts, setMyIPCounts] = useState({ listed: 0, unlisted: 0 });
+  // Library state
+  const [ips, setIps] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState([]);
+  const [tags, setTags] = useState([]);
 
-  // Fetch global IP library
-  const fetchGlobalLibrary = useCallback(async () => {
+  // Fetch IP library
+  const fetchLibrary = useCallback(async () => {
     try {
-      setGlobalLoading(true);
+      setLoading(true);
       const params = new URLSearchParams();
       if (searchQuery) params.set('search', searchQuery);
       if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
-      params.set('excludeOwner', 'true'); // Don't show own IP in global tab
+      // Removed 'excludeOwner' to allow user's own listed IP to appear
       
       const response = await fetch(`/api/ip/library?${params.toString()}`);
       const data = await response.json();
       
       if (data.success) {
-        setGlobalIPs(data.ipAssets || []);
-        setGlobalCategories(data.filters?.categories || []);
-        setGlobalTags(data.filters?.popularTags || []);
+        setIps(data.ipAssets || []);
+        setCategories(data.filters?.categories || []);
+        setTags(data.filters?.popularTags || []);
       }
     } catch (error) {
       console.error('Failed to fetch IP library:', error);
     } finally {
-      setGlobalLoading(false);
+      setLoading(false);
     }
   }, [searchQuery, selectedCategory]);
 
-  // Fetch user's own IP
-  const fetchMyLibrary = useCallback(async () => {
-    if (!isConnected) return;
-    
-    try {
-      setMyIPsLoading(true);
-      const params = new URLSearchParams();
-      if (searchQuery) params.set('search', searchQuery);
-      
-      const response = await fetch(`/api/ip/my-library?${params.toString()}`, {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
-      const data = await response.json();
-      
-      if (data.success) {
-        setMyIPs(data.ipAssets || []);
-        setMyIPCounts(data.counts || { listed: 0, unlisted: 0 });
-      }
-    } catch (error) {
-      console.error('Failed to fetch my IP library:', error);
-    } finally {
-      setMyIPsLoading(false);
-    }
-  }, [isConnected, searchQuery]);
-
   // Load data on mount and when filters change
   useEffect(() => {
-    fetchGlobalLibrary();
-  }, [fetchGlobalLibrary]);
-
-  useEffect(() => {
-    if (activeTab === 'my-ip') {
-      fetchMyLibrary();
-    }
-  }, [activeTab, fetchMyLibrary]);
+    fetchLibrary();
+  }, [fetchLibrary]);
 
   // Handle IP selection
   const handleSelectIP = (ip) => {
+    // We allow selection even if not connected, but might warn on save
+    // or we can keep the check if strictly required for licensing
     if (!isConnected) {
-      toast.error('Connect wallet to use IP in your designs');
-      return;
+       // Optional: Allow purely for design preview, or enforce connection
+       // For now keeping strict as per original logic, but message might vary
+       toast.error('Connect wallet to license this IP');
+       return;
     }
+    
     onSelectIP?.(ip);
     toast.success(`Added "${ip.name}" to design`, {
       description: `Licensing fee: $${ip.licensingFee?.toFixed(2) || '0.00'} per use`
@@ -139,7 +105,7 @@ export default function IPLibraryPanel({
   };
 
   // Render IP card
-  const renderIPCard = (ip, showOwner = true) => {
+  const renderIPCard = (ip) => {
     const selectionCount = getSelectionCount(ip.id);
     const isSelected = selectionCount > 0;
     
@@ -190,7 +156,7 @@ export default function IPLibraryPanel({
               {ip.licensingFee?.toFixed(2) || '0.00'}
             </span>
             
-            {showOwner && ip.ownerName && (
+            {ip.ownerName && (
               <span className="text-muted-foreground truncate max-w-[60%]">
                 by {ip.ownerName}
               </span>
@@ -250,126 +216,39 @@ export default function IPLibraryPanel({
           />
         </div>
         
-        {activeTab === 'global' && (
-          <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger className="h-8 text-sm">
-              <SelectValue placeholder="All Categories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
-              {globalCategories.map(cat => (
-                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+          <SelectTrigger className="h-8 text-sm">
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories.map(cat => (
+              <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-        <TabsList className="w-full grid grid-cols-2 m-2 mb-0">
-          <TabsTrigger value="global" className="text-xs gap-1">
-            <Globe className="h-3 w-3" />
-            Global
-          </TabsTrigger>
-          <TabsTrigger value="my-ip" className="text-xs gap-1" disabled={!isConnected}>
-            <User className="h-3 w-3" />
-            My IP
-            {myIPCounts.listed + myIPCounts.unlisted > 0 && (
-              <Badge variant="secondary" className="ml-1 text-xs px-1">
-                {myIPCounts.listed + myIPCounts.unlisted}
-              </Badge>
-            )}
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Global IP Tab */}
-        <TabsContent value="global" className="flex-1 m-0 mt-2">
-          <ScrollArea className="h-[calc(100vh-320px)]">
-            <div className="p-2 space-y-2">
-              {globalLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                </div>
-              ) : globalIPs.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">No IP found</p>
-                  <p className="text-xs">Try adjusting your search</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  {globalIPs.map(ip => renderIPCard(ip, true))}
-                </div>
-              )}
+      {/* Main Content - Single List */}
+      <ScrollArea className="flex-1 h-[calc(100vh-250px)]">
+        <div className="p-2 space-y-2">
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
-          </ScrollArea>
-        </TabsContent>
-
-        {/* My IP Tab */}
-        <TabsContent value="my-ip" className="flex-1 m-0 mt-2">
-          {!isConnected ? (
-            <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
-              <User className="h-8 w-8 text-muted-foreground mb-2" />
-              <p className="text-sm text-muted-foreground">
-                Connect wallet to view your IP
-              </p>
+          ) : ips.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">No IP found</p>
+              <p className="text-xs">Try adjusting your search</p>
             </div>
           ) : (
-            <ScrollArea className="h-[calc(100vh-320px)]">
-              <div className="p-2 space-y-2">
-                {myIPsLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                  </div>
-                ) : myIPs.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <ImageIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No IP assets yet</p>
-                    <p className="text-xs">Upload IP or save designs</p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Listed IP */}
-                    {myIPs.filter(ip => ip.status === 'listed').length > 0 && (
-                      <div>
-                        <h4 className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1">
-                          <Badge variant="outline" className="text-green-600 border-green-600">Listed</Badge>
-                        </h4>
-                        <div className="grid grid-cols-2 gap-2">
-                          {myIPs.filter(ip => ip.status === 'listed').map(ip => renderIPCard(ip, false))}
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* Unlisted IP */}
-                    {myIPs.filter(ip => ip.status === 'unlisted').length > 0 && (
-                      <div className="mt-4">
-                        <h4 className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1">
-                          <Badge variant="outline" className="text-yellow-600 border-yellow-600">Unlisted</Badge>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger>
-                                <Info className="h-3 w-3" />
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p className="text-xs">Mint on My IP page to list</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </h4>
-                        <div className="grid grid-cols-2 gap-2">
-                          {myIPs.filter(ip => ip.status === 'unlisted').map(ip => renderIPCard(ip, false))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </ScrollArea>
+            <div className="grid grid-cols-2 gap-2">
+              {ips.map(ip => renderIPCard(ip))}
+            </div>
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </ScrollArea>
 
       {/* Footer info */}
       <div className="p-2 border-t border-border bg-muted/30">
