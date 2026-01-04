@@ -42,7 +42,8 @@ export default function IPLibraryPanel({ onSelectIP, isConnected }) {
           Discovery
         </h3>
         <Button 
-          className="w-full gap-2" 
+          className="w-full gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white border-0" 
+          variant="outline"
           onClick={() => setIsDialogOpen(true)}
         >
           <Search className="h-4 w-4" />
@@ -66,14 +67,14 @@ export default function IPLibraryPanel({ onSelectIP, isConnected }) {
               trendingIPs.map(ip => (
                 <div 
                   key={ip.id} 
-                  className="group relative aspect-square bg-muted rounded-md overflow-hidden cursor-pointer border hover:border-primary/50 transition-all"
+                  className="group relative aspect-square bg-muted rounded-md overflow-hidden cursor-pointer border hover:border-primary/50 transition-all shadow-sm hover:shadow-md"
                   onClick={() => onSelectIP(ip)}
                 >
                   {ip.thumbnailUrl || ip.imageUrl ? (
                     <img 
                       src={ip.thumbnailUrl || ip.imageUrl} 
                       alt={ip.name} 
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -84,8 +85,10 @@ export default function IPLibraryPanel({ onSelectIP, isConnected }) {
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <Plus className="text-white h-8 w-8 drop-shadow-md" />
                   </div>
-                  <div className="absolute bottom-0 left-0 right-0 p-1 bg-gradient-to-t from-black/80 to-transparent">
-                     <p className="text-[10px] text-white font-medium truncate px-1">{ip.name}</p>
+                  {/* Label */}
+                  <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/90 via-black/50 to-transparent">
+                     <p className="text-[10px] text-white font-medium truncate">{ip.name}</p>
+                     {ip.ownerName && <p className="text-[9px] text-gray-300 truncate">{ip.ownerName}</p>}
                   </div>
                 </div>
               ))
