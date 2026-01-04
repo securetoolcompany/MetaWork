@@ -910,6 +910,7 @@ function ProductCreatorInner() {
             onRemoveIP={handleRemoveIP}
             onUpdateIPQuantity={handleUpdateIPQuantity}
             baseProductPrice={baseProductPrice}
+            variants={selectedBlank?.variants || []}
             adminMarkup={adminMarkup}
             productName={selectedBlank?.name || 'Product'}
           />
