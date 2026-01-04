@@ -17,7 +17,7 @@ export function BlankProductCard({ product, onSelect, onViewDetails }) {
         />
         {/* Simple Badges */}
         <div className="absolute top-2 left-2 flex flex-col gap-1">
-           {isAOP && <Badge className="bg-purple-600 text-[10px]">AOP</Badge>}
+           {isAOP && <Badge className="bg-purple-600 text-[10px]">All-Over Print</Badge>}
         </div>
       </div>
 
