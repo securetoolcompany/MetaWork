@@ -354,7 +354,7 @@ function ProductCreatorInner() {
               nonce: nonceString,
               externalProductId: extProductId,
               initProduct: { productId: catalogProductId },
-              // Enable external file features
+              // Enable external file features so our setUrlImageLayer works correctly
               featureConfig: {
                  custom_external_file_library: true
               },
@@ -413,7 +413,7 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // --- UPDATED: Handle IP Selection (Using setUrlImageLayer & Proxy) ---
+  // --- UPDATED: Handle IP Selection (Direct URL to EDM) ---
   const handleSelectIP = (ip) => {
     // 1. Check if Designer is ready
     if (!pfDesignMakerRef.current) {
@@ -430,23 +430,19 @@ function ProductCreatorInner() {
          return;
     }
 
-    // 3. Construct Absolute URLs
-    // The source image (from Pinata/IPFS)
-    const fullSourceUrl = rawUrl.startsWith('http') 
+    // 3. Construct Absolute URL
+    // Pinata URLs are usually absolute (https://...). 
+    // If you have local assets (e.g., uploads/), this ensures they have the domain.
+    // Note: Localhost URLs generally won't work with Printful unless proxied or tunneled,
+    // but Pinata/IPFS URLs will work fine directly.
+    const fullUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // The proxy URL (Your app's endpoint)
-    // We use window.location.origin to ensure the proxy URL is absolute for the iframe.
-    // This allows the Printful EDM (hosted elsewhere) to reach your API to fetch the image, 
-    // bypassing CORS on the browser side.
-    const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(fullSourceUrl)}`;
-
-    // 4. Send to Printful EDM
-    // Using the 'setUrlImageLayer' event tells EDM to fetch the image from our proxy
+    // 4. Send to Printful EDM using the official 'setUrlImageLayer' event
     pfDesignMakerRef.current.sendMessage({ 
         event: 'setUrlImageLayer', 
-        imageUrl: proxyUrl 
+        imageUrl: fullUrl 
     });
 
     // 5. Update UI State
