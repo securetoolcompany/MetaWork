@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const db = await getDatabase();
+    const db = await connectToDatabase();
     const products = await db
       .collection('products')
       .find({})
