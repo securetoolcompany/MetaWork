@@ -1,9 +1,15 @@
-import React from 'react';
-import { Layers, Trash2, Info, X } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Layers, Info, X, Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
@@ -14,28 +20,100 @@ import {
 export default function DesignPropertiesPanel({ 
   selectedIPs = [], 
   onRemoveIP, 
-  baseProductPrice = 0,
-  productName = 'Product'
+  product, // Receiving the full product object allows us to fetch variants
+  baseProductPrice = 0
 }) {
-  // 1. Calculate Simple Costs
-  // Assuming a default $2.00 license fee if not specified, matching previous logic
-  const ipCostTotal = selectedIPs.reduce((sum, ip) => sum + (ip.licensingFee || 2.00), 0);
-  const totalCost = Number(baseProductPrice) + ipCostTotal;
+  const [variants, setVariants] = useState([]);
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [loadingVariants, setLoadingVariants] = useState(false);
+
+  // 1. Smart Fetch: Load variants if they aren't provided
+  useEffect(() => {
+    // Reset if product changes
+    setVariants([]);
+    setSelectedVariantId(null);
+
+    const loadVariants = async () => {
+      if (!product) return;
+
+      // If the product object already has variants (from Dialog), use them
+      if (product.variants && product.variants.length > 0) {
+        setVariants(product.variants);
+        return;
+      }
+
+      // Otherwise, fetch them from the API
+      const id = product.catalogProductId || product.id;
+      if (!id) return;
+
+      try {
+        setLoadingVariants(true);
+        const res = await fetch(`/api/printful/catalog?id=${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.variants) {
+            setVariants(data.variants);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load variants:", error);
+      } finally {
+        setLoadingVariants(false);
+      }
+    };
+
+    loadVariants();
+  }, [product]);
+
+  // 2. Set Default Variant
+  useEffect(() => {
+    if (variants.length > 0 && !selectedVariantId) {
+      // Default to 'M', 'L' or the first one
+      const defaultVar = variants.find(v => v.size === 'L') || variants.find(v => v.size === 'M') || variants[0];
+      setSelectedVariantId(defaultVar.id || defaultVar.variant_id);
+    }
+  }, [variants, selectedVariantId]);
+
+  // 3. Calculate Costs
+  const costAnalysis = useMemo(() => {
+    // Determine Base Price
+    let currentBasePrice = Number(baseProductPrice || 0);
+    let selectedSize = "Standard";
+
+    if (variants.length > 0 && selectedVariantId) {
+       const v = variants.find(i => (i.id || i.variant_id) === selectedVariantId);
+       if (v) {
+          currentBasePrice = Number(v.retail_price || v.price || 0);
+          selectedSize = v.size;
+       }
+    }
+
+    // IP Fees (default $2.00 if missing)
+    const ipFees = selectedIPs.reduce((sum, ip) => sum + (ip.licensingFee || 2.00), 0);
+    
+    return {
+       base: currentBasePrice,
+       ip: ipFees,
+       total: currentBasePrice + ipFees,
+       size: selectedSize
+    };
+  }, [baseProductPrice, variants, selectedVariantId, selectedIPs]);
+
 
   return (
     <div className="h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-100">
       
       {/* --- HEADER --- */}
       <div className="p-4 border-b border-slate-800 bg-slate-900 flex justify-between items-center">
-        <div>
+        <div className="min-w-0 flex-1 mr-2">
           <h2 className="font-semibold text-sm uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <Layers className="w-4 h-4" /> Design Layers
           </h2>
-          <p className="text-xs text-slate-500 mt-1 truncate max-w-[150px]" title={productName}>
-            {productName}
+          <p className="text-xs text-slate-500 mt-1 truncate" title={product?.name || 'Product'}>
+            {product?.name || 'Product'}
           </p>
         </div>
-        <Badge variant="outline" className="text-xs border-slate-700 text-slate-400">
+        <Badge variant="outline" className="text-xs border-slate-700 text-slate-400 flex-shrink-0">
           {selectedIPs.length} {selectedIPs.length === 1 ? 'Asset' : 'Assets'}
         </Badge>
       </div>
@@ -78,7 +156,7 @@ export default function DesignPropertiesPanel({
                   </div>
                 </div>
 
-                {/* Remove Button (Absolute to top-right of card) */}
+                {/* Remove Button */}
                 <button
                   onClick={() => onRemoveIP(ip.id)}
                   className="absolute top-2 right-2 text-slate-500 hover:text-red-400 transition-colors p-1"
@@ -92,38 +170,67 @@ export default function DesignPropertiesPanel({
         )}
       </ScrollArea>
 
-      {/* --- FOOTER: SIMPLE COST SUMMARY --- */}
-      <div className="p-4 border-t border-slate-800 bg-slate-900/50">
-        <div className="space-y-2">
-          
-          <div className="flex justify-between text-xs text-slate-400">
-             <span>Base Product</span>
-             <span>${Number(baseProductPrice).toFixed(2)}</span>
-          </div>
+      {/* --- FOOTER: COST DROPDOWN --- */}
+      <div className="p-4 border-t border-slate-800 bg-slate-900/50 space-y-3">
+        
+        {/* Base Product Row with Dropdown */}
+        <div className="flex justify-between items-center h-8">
+           <span className="text-xs text-slate-400">Base Product</span>
+           
+           {loadingVariants ? (
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                 <Loader2 className="w-3 h-3 animate-spin" /> Loading sizes...
+              </div>
+           ) : variants.length > 1 ? (
+              <Select 
+                 value={selectedVariantId ? String(selectedVariantId) : ''} 
+                 onValueChange={(val) => setSelectedVariantId(Number(val))}
+              >
+                <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200 focus:ring-0">
+                  <SelectValue placeholder="Select Size" />
+                </SelectTrigger>
+                <SelectContent className="bg-slate-800 border-slate-700 text-slate-200 max-h-[200px]">
+                  {variants.map((v) => (
+                    <SelectItem key={v.id || v.variant_id} value={String(v.id || v.variant_id)} className="text-xs focus:bg-slate-700 focus:text-slate-100">
+                      <span className="flex justify-between w-full gap-4">
+                        <span>{v.size} {v.color && `/ ${v.color}`}</span>
+                        <span className="font-mono">${Number(v.retail_price || v.price).toFixed(2)}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+           ) : (
+              <span className="text-xs text-slate-300 font-mono">
+                ${costAnalysis.base.toFixed(2)}
+              </span>
+           )}
+        </div>
 
-          <div className="flex justify-between text-xs text-slate-400">
-             <span className="flex items-center gap-1">
-                IP Licensing
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger><Info className="w-3 h-3 text-slate-600" /></TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs max-w-[200px] bg-slate-800 border-slate-700">
-                      Fees go directly to the original creators when this product sells.
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-             </span>
-             <span>+${ipCostTotal.toFixed(2)}</span>
-          </div>
+        {/* IP Cost Row */}
+        <div className="flex justify-between text-xs text-slate-400">
+           <span className="flex items-center gap-1">
+              IP Licensing
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger><Info className="w-3 h-3 text-slate-600" /></TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs max-w-[200px] bg-slate-800 border-slate-700 text-slate-300">
+                    Fees go directly to the original creators when this product sells.
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+           </span>
+           <span>+${costAnalysis.ip.toFixed(2)}</span>
+        </div>
 
-          <Separator className="bg-slate-700 my-2" />
+        <Separator className="bg-slate-700" />
 
-          <div className="flex justify-between items-center">
-             <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
-             <span className="text-sm font-bold text-slate-200 font-mono">
-                ${totalCost.toFixed(2)}
-             </span>
-          </div>
+        {/* Total Cost */}
+        <div className="flex justify-between items-center">
+           <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
+           <span className="text-sm font-bold text-slate-200 font-mono">
+              ${costAnalysis.total.toFixed(2)}
+           </span>
         </div>
       </div>
 
