@@ -13,7 +13,8 @@ import {
   ArrowLeft,
   Paintbrush,
   Globe,
-  Lock
+  Lock,
+  ExternalLink
 } from 'lucide-react';
 
 export default function IPDetailsView({ ip, onBack, onSelect }) {
@@ -77,23 +78,35 @@ export default function IPDetailsView({ ip, onBack, onSelect }) {
 
                 <Separator />
 
-                {/* Author Card */}
-                <div className="bg-muted/40 rounded-lg p-4 border border-muted">
-                   <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                      <User className="h-4 w-4 text-primary" /> Creator
-                   </h3>
+                {/* Author Card - NOW WITH LINK */}
+                <div className="bg-muted/40 rounded-lg p-4 border border-muted flex items-center justify-between">
                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
-                         {ip.ownerName ? ip.ownerName.charAt(0).toUpperCase() : 'U'}
+                      <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden">
+                         {/* If we have avatar, use it, else fallback */}
+                         {ip.ownerAvatar ? (
+                             <img src={ip.ownerAvatar} alt={ip.ownerName} className="w-full h-full object-cover" />
+                         ) : (
+                             ip.ownerName ? ip.ownerName.charAt(0).toUpperCase() : 'U'
+                         )}
                       </div>
                       <div>
                          <p className="font-medium text-sm">{ip.ownerName || 'Unknown Artist'}</p>
-                         {/* Placeholder for Location if data becomes available */}
-                         <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <MapPin className="h-3 w-3" /> Global Creator
-                         </p>
+                         <p className="text-xs text-muted-foreground">Creator</p>
                       </div>
                    </div>
+                   
+                   {/* Profile Link Button */}
+                   {ip.ownerUsername && (
+                       <Button 
+                         variant="outline" 
+                         size="sm" 
+                         className="gap-2 text-xs h-8"
+                         onClick={() => window.open(`/aisle/${ip.ownerUsername}`, '_blank')}
+                       >
+                         View Profile
+                         <ExternalLink className="h-3 w-3" />
+                       </Button>
+                   )}
                 </div>
 
                 {/* Description */}
