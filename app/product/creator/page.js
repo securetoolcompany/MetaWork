@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import BlankProductDetailsDialog from '@/components/product-creator/BlankProductDetailsDialog';
+// Import our new card component
+import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
+
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,7 +26,6 @@ import {
 import {
   Loader2,
   Search,
-  Filter,
   X,
   Palette,
   Save,
@@ -33,12 +36,8 @@ import {
   Tag,
   Layers,
   DollarSign,
-  Grid3x3,
   Info,
-  Upload,
   Image as ImageIcon,
-  Trash2,
-  Eye,
   FileDown,
   RotateCcw,
 } from 'lucide-react';
@@ -63,6 +62,26 @@ const AVAILABLE_CATEGORIES = [
   'Art Prints',
   'Limited Edition',
 ];
+
+// --- AUTH HELPERS (Moved outside component) ---
+const getCookie = (name) => {
+  if (typeof document === 'undefined') return '';
+  return (
+    document.cookie
+      .split(';')
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(name + '='))
+      ?.split('=')[1] || ''
+  );
+};
+
+const getAuthHeaders = () => {
+  const authToken = getCookie('auth_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  };
+};
 
 export default function ProductCreatorPage() {
   return (
@@ -92,8 +111,9 @@ function ProductCreatorInner() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
 
-  // Selected blank product
+  // Selected blank product & details view
   const [selectedBlank, setSelectedBlank] = useState(null);
+  const [viewingBlank, setViewingBlank] = useState(null);
 
   // EDM state
   const [externalProductId, setExternalProductId] = useState(null);
@@ -141,6 +161,24 @@ function ProductCreatorInner() {
   const [baseProductPrice, setBaseProductPrice] = useState(0);
   const [adminMarkup, setAdminMarkup] = useState(0);
 
+  // --- HELPER: Get Price from Product Object ---
+  const getProductPrice = (product) => {
+    if (!product) return 0;
+    if (product.effectivePrice) return parseFloat(product.effectivePrice);
+    if (product.basePrice) return parseFloat(product.basePrice);
+    
+    // Check nested variants
+    if (product.variants && product.variants.length > 0) {
+      const prices = product.variants
+        .map((v) => parseFloat(v.price || v.retail_price || 0))
+        .filter((p) => p > 0);
+      
+      if (prices.length > 0) return Math.min(...prices);
+    }
+    
+    return 0; 
+  };
+
   // Load catalog on mount
   useEffect(() => {
     fetchCatalog();
@@ -169,13 +207,10 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // --- NEW: Initialize EDM via Effect with Hardening ---
+  // Initialize EDM
   useEffect(() => {
-    // Only initialize if we are on the design step, have IDs, and the container ref is present
     if (step === 'design' && externalProductId && selectedBlank) {
-      // Small timeout to allow the new layout (calc height) to paint
       const timer = setTimeout(() => {
-        // Guard: Prevent double initialization
         if (!pfDesignMakerRef.current) {
           initializeEDM(externalProductId, selectedBlank.catalogProductId);
         }
@@ -183,7 +218,6 @@ function ProductCreatorInner() {
       return () => clearTimeout(timer);
     }
 
-    // Cleanup when leaving design step
     return () => {
       if (step !== 'design' && pfDesignMakerRef.current) {
          pfDesignMakerRef.current = null;
@@ -191,7 +225,6 @@ function ProductCreatorInner() {
       }
     };
   }, [step, externalProductId, selectedBlank]); 
-  // -----------------------------------------------------------
 
   const fetchCatalog = async () => {
     try {
@@ -212,17 +245,19 @@ function ProductCreatorInner() {
     }
   };
 
+  // --- FIXED: loadProductForEdit ---
   const loadProductForEdit = async (productId) => {
     try {
       setLoadingEditProduct(true);
-      const authToken =
-        document.cookie.split('auth_token=')[1]?.split(';')[0] || '';
+      
       const response = await fetch(
         `/api/metawork/products/create-from-edm?productId=${productId}`,
         {
-          headers: { Authorization: `Bearer ${authToken}` },
+          headers: getAuthHeaders(),
+          credentials: 'include',
         }
       );
+      
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to load product');
 
@@ -240,20 +275,21 @@ function ProductCreatorInner() {
       setExternalProductId(product.externalProductId);
 
       if (product.catalogProductId) {
+        // Try to find blank in current catalog, else use data from product
         const blank = catalogProducts.find(
           (p) => p.catalogProductId === product.catalogProductId
         );
+        
         if (blank) {
           setSelectedBlank(blank);
-          setBaseProductPrice(
-            blank.effectivePrice || blank.basePrice || 0
-          );
+          setBaseProductPrice(getProductPrice(blank));
+        } else {
+           setBaseProductPrice(product.baseProductCost || 0);
         }
       }
 
       if (product.externalProductId) {
         setStep('design');
-        // Initialized via useEffect now
       }
     } catch (error) {
       console.error('Load product error:', error);
@@ -265,13 +301,14 @@ function ProductCreatorInner() {
 
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
-    setBaseProductPrice(product.effectivePrice || product.basePrice || 0);
+    
+    const price = getProductPrice(product);
+    setBaseProductPrice(price);
     setAdminMarkup(product.flatMarkup || 0);
 
     const extId = uuidv4();
     setExternalProductId(extId);
     setStep('design');
-    // Initialized via useEffect now
   };
 
   const initializeEDM = async (extProductId, catalogProductId) => {
@@ -314,14 +351,6 @@ function ProductCreatorInner() {
       await waitForScript();
 
       if (edmContainerRef.current) {
-        // --- LAYOUT SANITY CHECK ---
-        const rect = edmContainerRef.current.getBoundingClientRect();
-        console.log('EDM container before init:', rect);
-        if (rect.height < 400 || rect.width < 400) {
-            console.warn('EDM container too small at init; check layout.');
-        }
-        // ---------------------------
-
         if (!pfDesignMakerRef.current) {
             pfDesignMakerRef.current = new window.PFDesignMaker({
               elemId: 'edm-container',
@@ -334,13 +363,11 @@ function ProductCreatorInner() {
                 console.log('EDM iframe loaded');
                 setEdmReady(true);
                 setEdmLoading(false);
-                // Extra Hardening: Force resize dispatch
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('resize'));
                 }
               },
             });
-            console.log('EDM initialized successfully');
         }
       } else {
         throw new Error('Container element not found');
@@ -356,8 +383,11 @@ function ProductCreatorInner() {
   const handleEdmSave = useCallback((templateId) => {
     console.log('EDM template saved, templateId:', templateId);
     setSavedDesign({ template_id: templateId });
+    toast.success('Design saved!', {
+        description: 'Review the "Design Properties" panel to remove any unused IPs so you aren\'t charged for them.',
+        duration: 6000
+    });
     setStep('metadata');
-    toast.success('Design saved! Now add product details.');
   }, []);
 
   const handleEdmError = useCallback((error) => {
@@ -383,9 +413,26 @@ function ProductCreatorInner() {
   }, []);
 
   const handleSelectIP = (ip) => {
-    setSelectedIPs((prev) => [...prev, ip]);
-    if (pfDesignMakerRef.current && ip.imageUrl) {
-      console.log('Would upload IP to EDM:', ip.name, ip.imageUrl);
+    if (!pfDesignMakerRef.current) {
+        toast.warning('Designer not ready', {
+            description: 'Please wait for the editor to load.'
+        });
+        return;
+    }
+    
+    try {
+        pfDesignMakerRef.current.sendMessage('add-layer', { 
+            url: ip.imageUrl,
+            name: ip.name 
+        });
+        
+        setSelectedIPs((prev) => [...prev, ip]);
+        toast.success(`Added "${ip.name}"`, {
+            description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+        });
+    } catch (e) {
+        console.error("Failed to add layer:", e);
+        toast.error("Failed to add image to editor");
     }
   };
 
@@ -438,6 +485,7 @@ function ProductCreatorInner() {
     }));
   };
 
+  // --- FIXED: handleSaveAsIP (Using helper & clean headers) ---
   const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -464,14 +512,10 @@ function ProductCreatorInner() {
         printfulTemplateId: savedDesign?.template_id,
       };
 
-      const authToken =
-        document.cookie.split('auth_token=')[1]?.split(';')[0] || '';
       const response = await fetch('/api/ip/save-design', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        headers: getAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
@@ -502,6 +546,7 @@ function ProductCreatorInner() {
     }
   };
 
+  // --- FIXED: handleSaveProduct (Duplicated payload removed, Headers fixed) ---
   const handleSaveProduct = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -529,8 +574,10 @@ function ProductCreatorInner() {
         } else {
           ipUsageMap.set(ip.id, {
             ipAssetId: ip.id,
+            name: ip.name || 'IP Asset',
             licensingFee: ip.licensingFee || 0,
             quantity: 1,
+            imageUrl: ip.imageUrl
           });
         }
       });
@@ -539,8 +586,8 @@ function ProductCreatorInner() {
         productId: editProduct?.id || undefined,
         externalProductId,
         printfulTemplateId: savedDesign?.template_id || null,
-        catalogProductId:
-          selectedBlank?.catalogProductId || editProduct?.catalogProductId,
+        catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
+        catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
         catalogVariantIds: savedDesign?.variant_ids || [],
         placements: savedDesign?.placements || [],
         title: productForm.title.trim(),
@@ -553,26 +600,36 @@ function ProductCreatorInner() {
         adminMarkup: adminMarkup,
       };
 
-      const authToken =
-        document.cookie.split('auth_token=')[1]?.split(';')[0] || '';
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        headers: getAuthHeaders(),
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to save product');
 
-      toast.success(data.updated ? 'Product updated!' : 'Product created!');
+      // Feedback on verification
+      if (data.verificationStatus === 'corrected_by_server') {
+        toast.warning('Product Saved with Adjustments', {
+          description: data.message,
+          duration: 6000
+        });
+      } else if (data.verificationStatus === 'verification_failed') {
+        toast.info('Product Saved', {
+          description: 'Note: Verification service was unavailable, but your product is safe.'
+        });
+      } else {
+        toast.success(data.updated ? 'Product updated!' : 'Product created!');
+      }
+      
+      // Navigate to products
       router.push('/my-products');
+
     } catch (error) {
       console.error('Save product error:', error);
       toast.error(error.message || 'Failed to save product');
-    } finally {
       setSaving(false);
     }
   };
@@ -698,41 +755,14 @@ function ProductCreatorInner() {
 
       {!loadingCatalog && !catalogError && (
         <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {/* --- Using the BlankProductCard we built earlier --- */}
           {filteredProducts.map((product) => (
-            <Card
-              key={product.catalogProductId}
-              className="group cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-200 overflow-hidden"
-              onClick={() => handleSelectBlank(product)}
-            >
-              <div className="aspect-square relative bg-muted">
-                <img
-                  src={product.thumbnailUrl}
-                  alt={product.name}
-                  className="object-contain w-full h-full p-4 group-hover:scale-105 transition-transform"
-                />
-                <Badge className="absolute top-2 left-2 text-xs">
-                  {product.mainCategory}
-                </Badge>
-                {product.effectivePrice > 0 && (
-                  <Badge
-                    variant="secondary"
-                    className="absolute bottom-2 right-2 text-xs"
-                  >
-                    ${product.effectivePrice?.toFixed(2)}
-                  </Badge>
-                )}
-              </div>
-              <CardContent className="p-3">
-                <h3 className="font-medium text-sm line-clamp-2">
-                  {product.name}
-                </h3>
-                {product.variantCount > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {product.variantCount} variants
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+            <BlankProductCard
+              key={product.catalogProductId || product.id}
+              product={product}
+              onSelect={handleSelectBlank}
+              onViewDetails={() => setViewingBlank(product)}
+            />
           ))}
         </div>
       )}
@@ -821,7 +851,6 @@ function ProductCreatorInner() {
           />
         </div>
 
-        {/* Updated Container Structure with Fixed Height Calculation */}
         <div className="flex-1 relative bg-muted/30 min-h-0">
           {edmLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
@@ -853,7 +882,7 @@ function ProductCreatorInner() {
             </div>
           )}
 
-          {/* Forced height container to ensure Printful script sees dimensions */}
+          {/* Forced height container */}
           <div className="p-4 h-[calc(100vh-160px)]">
             <div
               id="edm-container"
@@ -897,9 +926,6 @@ function ProductCreatorInner() {
             <span className="text-sm text-green-600 font-medium">
               +${totalLicensingCost.toFixed(2)} licensing
             </span>
-            <Button size="sm" variant="outline">
-              <Eye className="h-4 w-4" />
-            </Button>
           </div>
         </div>
       </div>
@@ -1307,6 +1333,14 @@ function ProductCreatorInner() {
       </div>
       {renderAuthPrompt()}
       {renderSaveAsIPDialog()}
+      
+      {/* Blank Product Details Dialog */}
+      <BlankProductDetailsDialog 
+        open={!!viewingBlank}
+        onOpenChange={(open) => !open && setViewingBlank(null)}
+        product={viewingBlank}
+        onSelect={handleSelectBlank}
+      />
     </div>
   );
 }

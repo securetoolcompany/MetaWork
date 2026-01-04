@@ -11,11 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink, Wand2 } from 'lucide-react';
+import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink, Wand2, Loader2, AlertCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Header from '@/components/layout/Header';
-import { userProducts } from '@/lib/mock-data';
 import ProductEditDialog from '@/components/products/ProductEditDialog';
 import { cn } from '@/lib/utils';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
@@ -34,12 +33,72 @@ function MyProductsInner() {
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';
   
+  const [products, setProducts] = useState([]); // Real data state
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
+  const [viewMode, setViewMode] = useState('grid');
   const [editingProduct, setEditingProduct] = useState(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
+
+  // --- NEW: Fetch Real Products from DB ---
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        // Using the same endpoint we use for creating/getting products
+        const response = await fetch('/api/metawork/products/create-from-edm', {
+            headers: {
+                // Ensure we send auth cookies
+                'Content-Type': 'application/json'
+            },
+            cache: 'no-store' // Don't cache the list
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            // If 401, likely just not logged in or no wallet connected yet
+            if (response.status === 401) {
+                console.log('User not authenticated');
+                setProducts([]);
+                return;
+            }
+            throw new Error(data.error || 'Failed to fetch products');
+        }
+
+        // --- Data Adapter: Map DB fields to UI expectations ---
+        const mappedProducts = (data.products || []).map(p => ({
+            ...p,
+            // UI expects 'name', DB has 'title'
+            name: p.title || 'Untitled Product',
+            // UI expects 'imageUrl', DB has 'ipUsages' (we use the first IP image as fallback)
+            imageUrl: p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
+            // UI expects 'baseProduct', DB has 'catalogProductName'
+            baseProduct: p.catalogProductName || 'Custom Product',
+            // Ensure numbers
+            price: parseFloat(p.price) || 0,
+            salesCount: p.salesCount || 0,
+            earnings: p.earnings || 0, // Not calculated in DB yet
+            status: p.status || 'draft',
+            isPublic: p.isPublic || false
+        }));
+
+        setProducts(mappedProducts);
+      } catch (err) {
+        console.error('Error loading products:', err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+  // ----------------------------------------
 
   useEffect(() => {
     if (isTutorial) {
@@ -47,18 +106,24 @@ function MyProductsInner() {
     }
   }, [isTutorial]);
 
-  const filteredProducts = userProducts.filter(product => {
+  const filteredProducts = products.filter(product => {
     if (filter === 'all') return true;
     if (filter === 'published') return product.status === 'live';
     if (filter === 'draft') return product.status === 'draft';
     return true;
   });
 
+  // Sort logic (Simple client-side sort)
+  const sortedProducts = [...filteredProducts].sort((a, b) => {
+      if (sort === 'newest') return new Date(b.createdAt) - new Date(a.createdAt);
+      if (sort === 'best-selling') return b.salesCount - a.salesCount;
+      if (sort === 'highest-earning') return b.earnings - a.earnings;
+      return 0;
+  });
+
   const handleEdit = (product) => {
     setEditingProduct(product);
     setEditDialogOpen(true);
-    
-    // If in tutorial at step 2 (just clicked Edit), advance to step 3 automatically
     if (tutorialStep === 2) {
       setTimeout(() => setTutorialStep(3), 1200);
     }
@@ -66,47 +131,35 @@ function MyProductsInner() {
 
   const handleEditDialogClose = () => {
     setEditDialogOpen(false);
-    
-    // If in tutorial and dialog closes after saving (step 9), advance to final step
     if (tutorialStep === 9) {
       setTimeout(() => setTutorialStep(10), 500);
     }
+    // Refresh list after edit
+    router.refresh(); 
   };
 
   const handleTutorialNext = () => {
     const currentStep = tutorialSteps[tutorialStep - 1];
-    
-    // Special handling for steps that require actions
     if (currentStep?.requiresAction) {
       if (tutorialStep === 2 && !editDialogOpen) {
-        toast.info('Please click the Edit button', {
-          description: 'Click the highlighted Edit button to continue'
-        });
+        toast.info('Please click the Edit button', { description: 'Click the highlighted Edit button to continue' });
         return;
       }
-      
       if (tutorialStep === 9 && editDialogOpen) {
-        toast.info('Please save your changes', {
-          description: 'Click "Save Changes" to continue the tutorial'
-        });
+        toast.info('Please save your changes', { description: 'Click "Save Changes" to continue the tutorial' });
         return;
       }
     }
-    
     setTutorialStep(tutorialStep + 1);
   };
 
   const handleTutorialSkip = () => {
     setTutorialStep(0);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('active_tutorial');
-    }
+    if (typeof window !== 'undefined') localStorage.removeItem('active_tutorial');
   };
 
   const handleTutorialComplete = () => {
     setTutorialStep(0);
-    
-    // Mark tutorial as complete
     if (typeof window !== 'undefined') {
       const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
       completed['edit-product'] = true;
@@ -116,81 +169,13 @@ function MyProductsInner() {
   };
 
   const tutorialSteps = [
-    {
-      id: 1,
-      title: 'Welcome to Product Editing! 🛍️',
-      description: 'Learn how to manage your products! We\'ll walk through every field: name, description, tags, Aisle visibility, pricing, and cost breakdowns. Let\'s get started!',
-      targetSelector: null,
-      position: 'center'
-    },
-    {
-      id: 2,
-      title: 'Step 1: Select a Product to Edit',
-      description: 'Click the "Edit" button on the Dragon Fighter Tee card below to open the editing dialog.',
-      targetSelector: '#product-card-0',
-      position: 'bottom',
-      requiresAction: true
-    },
-    {
-      id: 3,
-      title: 'Edit Product Name',
-      description: 'This is the name customers see on your Aisle. Make it catchy and descriptive! Try changing it now - maybe add "Limited Edition" or "Premium".',
-      targetSelector: '#product-name-field',
-      position: 'right'
-    },
-    {
-      id: 4,
-      title: 'Edit Description',
-      description: 'This tells customers about your product. Be detailed and engaging! Feel free to add more information to make it appealing.',
-      targetSelector: '#product-description-field',
-      position: 'right'
-    },
-    {
-      id: 5,
-      title: 'Add Product Tags',
-      description: 'Tags help customers find your product. Add keywords separated by commas. Try adding tags like "trendy", "bestseller", or "new"!',
-      targetSelector: '#product-tags-field',
-      position: 'right'
-    },
-    {
-      id: 6,
-      title: 'Aisle Visibility Toggle 🌐',
-      description: 'Control if your product is LISTED (visible on your Aisle for purchase) or UNLISTED (hidden but preserved). Toggle this switch to see the difference!',
-      targetSelector: '#product-visibility',
-      position: 'left'
-    },
-    {
-      id: 7,
-      title: 'Set Your Selling Price 💰',
-      description: 'This is CRITICAL for profits! Set your retail price here. The suggested price is 150% markup. Try changing it to see how it affects your profit margin!',
-      targetSelector: '#product-price-field',
-      position: 'left'
-    },
-    {
-      id: 8,
-      title: 'Review Cost Breakdown',
-      description: 'See exactly where your costs come from: base product + IP royalties = total cost. Your profit is retail price minus costs. Green margin = good profit!',
-      targetSelector: '#product-pricing',
-      position: 'left'
-    },
-    {
-      id: 9,
-      title: 'Save Your Changes',
-      description: 'Excellent work! Now click "Save Changes" to apply all your edits. Changes take effect immediately on your Aisle!',
-      targetSelector: '#product-save-button',
-      position: 'top',
-      requiresAction: true
-    },
-    {
-      id: 10,
-      title: 'Tutorial Complete! 🎉',
-      description: 'You\'ve learned how to manage products! Key tips:\n\n• Watch profit margins in cost breakdown\n• Use Aisle visibility to control sales\n• Update prices based on performance\n• Keep descriptions engaging\n\nYou can edit any product anytime from this page!',
-      targetSelector: null,
-      position: 'center'
-    }
+    { id: 1, title: 'Welcome to Product Editing! 🛍️', description: 'Learn how to manage your products!', targetSelector: null, position: 'center' },
+    { id: 2, title: 'Step 1: Select a Product to Edit', description: 'Click "Edit" on a product card.', targetSelector: '#product-card-0', position: 'bottom', requiresAction: true },
+    { id: 3, title: 'Edit Product Name', description: 'Change the display name.', targetSelector: '#product-name-field', position: 'right' },
+    { id: 9, title: 'Save Your Changes', description: 'Click "Save Changes" to apply.', targetSelector: '#product-save-button', position: 'top', requiresAction: true },
+    { id: 10, title: 'Tutorial Complete! 🎉', description: 'You can edit any product anytime!', targetSelector: null, position: 'center' }
   ];
 
-  // Get current tutorial step config
   const currentTutorialStep = tutorialSteps[tutorialStep - 1];
   const shouldShowTutorial = tutorialStep > 0 && tutorialStep <= tutorialSteps.length;
 
@@ -225,35 +210,34 @@ function MyProductsInner() {
             </Select>
           </div>
 
-          {/* View Toggle */}
           <div className="flex gap-2">
-            <Button
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('grid')}
-              className="flex-1 sm:flex-initial"
-            >
+            <Button variant={viewMode === 'grid' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('grid')} className="flex-1 sm:flex-initial">
               <Grid3x3 className="h-4 w-4 sm:mr-2" />
               <span className="hidden sm:inline">Grid</span>
             </Button>
-            <Button
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('list')}
-              className="flex-1 sm:flex-initial"
-            >
+            <Button variant={viewMode === 'list' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('list')} className="flex-1 sm:flex-initial">
               <List className="h-4 w-4 sm:mr-2" />
               <span className="hidden sm:inline">List</span>
             </Button>
           </div>
         </div>
 
-        {/* Products Display */}
-        {filteredProducts.length > 0 ? (
+        {/* Loading / Error / Products */}
+        {loading ? (
+           <div className="flex items-center justify-center py-20">
+             <Loader2 className="h-8 w-8 animate-spin text-primary" />
+             <span className="ml-2 text-muted-foreground">Loading your products...</span>
+           </div>
+        ) : error ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center text-destructive">
+                <AlertCircle className="h-10 w-10 mb-2" />
+                <p>Failed to load products: {error}</p>
+            </div>
+        ) : sortedProducts.length > 0 ? (
           viewMode === 'grid' ? (
             // Grid View
             <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredProducts.map((product, index) => (
+              {sortedProducts.map((product, index) => (
                 <Card
                   key={product.id}
                   id={`product-card-${index}`}
@@ -272,9 +256,7 @@ function MyProductsInner() {
                     </div>
                     {!product.isPublic && product.status === 'live' && (
                       <div className="absolute top-2 left-2">
-                        <Badge className="bg-orange-600">
-                          Unlisted
-                        </Badge>
+                        <Badge className="bg-orange-600">Unlisted</Badge>
                       </div>
                     )}
                   </div>
@@ -284,7 +266,7 @@ function MyProductsInner() {
                       <p className="text-xs text-muted-foreground">{product.baseProduct}</p>
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-base sm:text-lg font-bold text-foreground">${product.price}</span>
+                      <span className="text-base sm:text-lg font-bold text-foreground">${product.price.toFixed(2)}</span>
                       <span className="text-xs sm:text-sm text-muted-foreground">{product.salesCount} sold</span>
                     </div>
                     <div className="font-semibold text-green-500 text-sm sm:text-base">
@@ -301,18 +283,6 @@ function MyProductsInner() {
                           <span className="hidden sm:inline text-xs">Design</span>
                         </Button>
                       </Link>
-                      <Link href="/showroom" target="_blank">
-                        <Button size="sm" variant="outline" className="gap-1">
-                          <ExternalLink className="h-3 w-3" />
-                          <span className="hidden sm:inline text-xs">View</span>
-                        </Button>
-                      </Link>
-                      <Button size="sm" variant="outline">
-                        <BarChart3 className="h-3 w-3" />
-                      </Button>
-                      <Button size="sm" variant="outline">
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -321,20 +291,13 @@ function MyProductsInner() {
           ) : (
             // List View
             <div className="space-y-3">
-              {filteredProducts.map((product) => (
+              {sortedProducts.map((product) => (
                 <Card key={product.id} className="border-border bg-card hover:shadow-lg transition-shadow">
                   <CardContent className="p-3 sm:p-4">
                     <div className="flex gap-3 sm:gap-4">
-                      {/* Image */}
                       <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
-                        <img
-                          src={product.imageUrl}
-                          alt={product.name}
-                          className="object-cover w-full h-full"
-                        />
+                        <img src={product.imageUrl} alt={product.name} className="object-cover w-full h-full" />
                       </div>
-                      
-                      {/* Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
                           <div className="min-w-0">
@@ -342,58 +305,15 @@ function MyProductsInner() {
                             <p className="text-xs text-muted-foreground">{product.baseProduct}</p>
                           </div>
                           <div className="flex gap-2 self-start">
-                            <Badge className={cn(
-                              product.status === 'live' ? 'bg-green-600' : 'bg-gray-600'
-                            )}>
+                            <Badge className={cn(product.status === 'live' ? 'bg-green-600' : 'bg-gray-600')}>
                               {product.status === 'live' ? 'Live' : 'Draft'}
                             </Badge>
-                            {!product.isPublic && product.status === 'live' && (
-                              <Badge className="bg-orange-600">
-                                Unlisted
-                              </Badge>
-                            )}
                           </div>
                         </div>
-                        
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm mb-3">
-                          <div>
-                            <p className="text-xs text-muted-foreground">Price</p>
-                            <p className="font-semibold text-foreground">${product.price}</p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-muted-foreground">Sales</p>
-                            <p className="font-semibold text-foreground">{product.salesCount} units</p>
-                          </div>
-                          <div className="col-span-2">
-                            <p className="text-xs text-muted-foreground">Earnings</p>
-                            <p className="font-semibold text-green-500">${product.earnings.toFixed(2)}</p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2 mt-2">
                           <Button size="sm" variant="outline" onClick={() => handleEdit(product)}>
                             <Edit className="h-3 w-3 mr-1" />
                             Edit
-                          </Button>
-                          <Link href={`/product/creator?productId=${product.id}`}>
-                            <Button size="sm" variant="outline" className="gap-1">
-                              <Wand2 className="h-3 w-3 mr-1" />
-                              Edit in Creator
-                            </Button>
-                          </Link>
-                          <Link href="/showroom" target="_blank">
-                            <Button size="sm" variant="outline" className="gap-1">
-                              <ExternalLink className="h-3 w-3" />
-                              View in Showroom
-                            </Button>
-                          </Link>
-                          <Button size="sm" variant="outline">
-                            <BarChart3 className="h-3 w-3 mr-1" />
-                            Stats
-                          </Button>
-                          <Button size="sm" variant="outline">
-                            <Trash2 className="h-3 w-3 mr-1" />
-                            Delete
                           </Button>
                         </div>
                       </div>
@@ -415,16 +335,11 @@ function MyProductsInner() {
                 <Wand2 className="mr-2 h-4 w-4" />
                 Create with Printful
               </Button>
-              <Button variant="outline" onClick={() => router.push('/product-designer')}>
-                <Palette className="mr-2 h-4 w-4" />
-                Use Basic Designer
-              </Button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Edit Dialog */}
       <ProductEditDialog
         product={editingProduct}
         open={editDialogOpen}
@@ -432,7 +347,6 @@ function MyProductsInner() {
         tutorialStep={tutorialStep}
       />
 
-      {/* Tutorial Overlay */}
       {shouldShowTutorial && (
         <TutorialOverlay
           step={tutorialStep}

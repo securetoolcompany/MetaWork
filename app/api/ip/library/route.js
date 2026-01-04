@@ -37,9 +37,13 @@ export async function GET(request) {
     const { db } = await connectToDatabase();
 
     // Build query for listed IP only
+    // Support both old format (isMinted, status: 'listed') and new format (minted, status: 'minted')
     const query = {
-      status: 'listed',
-      isMinted: true
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true }
+      ]
     };
 
     // Exclude current user's IP from global view if requested
@@ -78,13 +82,22 @@ export async function GET(request) {
 
     // Get unique categories for filter UI
     const categories = await db.collection('ip_assets').distinct('category', {
-      status: 'listed',
-      isMinted: true
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true }
+      ]
     });
 
     // Get popular tags
     const popularTags = await db.collection('ip_assets').aggregate([
-      { $match: { status: 'listed', isMinted: true } },
+      { $match: { 
+        $or: [
+          { status: 'listed', isMinted: true },
+          { status: 'minted', minted: true },
+          { minted: true, isPublic: true }
+        ]
+      }},
       { $unwind: '$tags' },
       { $group: { _id: '$tags', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
