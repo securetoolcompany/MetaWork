@@ -330,25 +330,25 @@ export default function IPLibraryPanel({
                   </div>
                 ) : (
                   <>
-                   {/* Listed / Active IP */}
-{myIPs.filter(ip => 
-  ip.status === 'listed' || 
-  ip.status === 'active' || 
-  ip.status === 'minted'
-).length > 0 && (
-  <div>
-    <h4 className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1">
-      <Badge variant="outline" className="text-green-600 border-green-600">Listed</Badge>
-    </h4>
-    <div className="grid grid-cols-2 gap-2">
-      {myIPs.filter(ip => 
-        ip.status === 'listed' || 
-        ip.status === 'active' || 
-        ip.status === 'minted'
-      ).map(ip => renderIPCard(ip, false))}
-    </div>
-  </div>
-)}
+                    {/* Listed / Active IP */}
+                    {myIPs.filter(ip => 
+                      ip.status === 'listed' || 
+                      ip.status === 'active' || 
+                      ip.status === 'minted'
+                    ).length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1">
+                          <Badge variant="outline" className="text-green-600 border-green-600">Listed</Badge>
+                        </h4>
+                        <div className="grid grid-cols-2 gap-2">
+                          {myIPs.filter(ip => 
+                            ip.status === 'listed' || 
+                            ip.status === 'active' || 
+                            ip.status === 'minted'
+                          ).map(ip => renderIPCard(ip, false))}
+                        </div>
+                      </div>
+                    )}
                     
                     {/* Unlisted IP */}
                     {myIPs.filter(ip => ip.status === 'unlisted').length > 0 && (
