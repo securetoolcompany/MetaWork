@@ -4,17 +4,20 @@ import { useState, useEffect, Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import Header from '@/components/layout/Header';
 import { Save, X, Eye, Maximize2, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/AuthContext'; // IMPORT AUTH
+import { useAuth } from '@/lib/AuthContext';
+import { getAisleTutorial } from '@/lib/tutorials/aisle-tutorials'; // Tutorial Import
 import ThemeBrandingTab from '@/components/aisle/ThemeBrandingTab';
 import CollectionsTab from '@/components/aisle/CollectionsTab';
 import LayoutDisplayTab from '@/components/aisle/LayoutDisplayTab';
 import RevenueSettingsTab from '@/components/aisle/RevenueSettingsTab';
 import AislePreview from '@/components/aisle/AislePreview';
-import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
+import TutorialOverlay from '@/components/onboarding/TutorialOverlay'; // Tutorial Import
 
 export default function AisleSettingsPage() {
   return (
@@ -27,35 +30,42 @@ export default function AisleSettingsPage() {
 function AisleSettingsInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth(); // GET REAL USER
+  const { user, loading: authLoading } = useAuth();
 
+  // --- Data State ---
   const [settings, setSettings] = useState(null);
   const [originalSettings, setOriginalSettings] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
   const [activeTab, setActiveTab] = useState('theme');
-  const [previewZoom, setPreviewZoom] = useState(75);
   const [lastSaved, setLastSaved] = useState(null);
-  const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isPublished, setIsPublished] = useState(false);
 
-  // Load REAL creator settings
+  // --- View State ---
+  const [previewZoom, setPreviewZoom] = useState(75);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
+
+  // --- Tutorial State ---
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(1);
+  const [tutorialId, setTutorialId] = useState(null);
+  const [currentTutorial, setCurrentTutorial] = useState(null);
+
+  // 1. Load Real Creator Settings
   useEffect(() => {
     if (authLoading) return;
     
     if (!user) {
-        // If not logged in, redirect to login
         router.push('/login?redirect=/aisle-settings');
         return;
     }
 
     const fetchSettings = async () => {
         try {
-            // Fetch the most up-to-date data for this user
             const res = await fetch(`/api/aisle/${user.username || user.id}`);
             const data = await res.json();
             
             if (data.success && data.creator) {
-                // Merge DB data with default structure to prevent crashes
                 const dbData = data.creator;
                 
                 const mergedSettings = {
@@ -68,13 +78,14 @@ function AisleSettingsInner() {
                         defaultSort: 'newest',
                         productsPerRow: 4,
                         adSettings: { header: true, sidebar: true },
-                        ...dbData.aisleSettings // Override with DB values
+                        ...dbData.aisleSettings
                     },
                     collections: dbData.collections || []
                 };
 
                 setSettings(mergedSettings);
                 setOriginalSettings(JSON.parse(JSON.stringify(mergedSettings)));
+                setIsPublished(dbData.aisleStatus === 'live');
             }
         } catch (error) {
             console.error("Failed to load settings:", error);
@@ -87,7 +98,38 @@ function AisleSettingsInner() {
     fetchSettings();
   }, [user, authLoading, router]);
 
-  // Check for changes
+  // 2. Initialize Tutorial (from URL params)
+  useEffect(() => {
+    const tutorial = searchParams.get('tutorial');
+    const tab = searchParams.get('tab');
+    
+    if (tutorial === 'true' && tab) {
+      setActiveTab(tab);
+      
+      const tutorialMap = {
+        'theme': 'aisle-theme',
+        'collections': 'aisle-collections',
+        'layout': 'aisle-layout',
+        'revenue': 'aisle-revenue'
+      };
+      
+      const tutId = tutorialMap[tab];
+      if (tutId) {
+        const tutorialData = getAisleTutorial(tutId);
+        if (tutorialData) {
+          setTutorialId(tutId);
+          setCurrentTutorial(tutorialData);
+          setTutorialStep(1);
+          
+          setTimeout(() => {
+            setShowTutorial(true);
+          }, 800);
+        }
+      }
+    }
+  }, [searchParams]);
+
+  // 3. Change Detection
   useEffect(() => {
     if (settings && originalSettings) {
       const changed = JSON.stringify(settings) !== JSON.stringify(originalSettings);
@@ -95,45 +137,49 @@ function AisleSettingsInner() {
     }
   }, [settings, originalSettings]);
 
+  // --- Handlers ---
+
   const updateSettings = (path, value) => {
     setSettings(prev => {
       const newSettings = { ...prev };
       const keys = path.split('.');
       let current = newSettings;
-      
       for (let i = 0; i < keys.length - 1; i++) {
         if (!current[keys[i]]) current[keys[i]] = {};
         current = current[keys[i]];
       }
-      
       current[keys[keys.length - 1]] = value;
       return newSettings;
     });
   };
 
-  const handleSave = async () => {
-    // Save to Database API
-    try {
-        const res = await fetch('/api/admin/platform-settings', { // Reusing platform settings or creating new endpoint
-            // actually we should likely make a specific endpoint for this, 
-            // but for now let's simulate the save locally or to a user update endpoint
+  const handlePublishToggle = async (checked) => {
+     setIsPublished(checked);
+     try {
+        await fetch('/api/admin/platform-settings', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-                aisleSettings: settings.aisleSettings,
-                collections: settings.collections
+                username: user.username,
+                aisleStatus: checked ? 'live' : 'draft' 
             })
         });
-        
-        // For the prototype, we might not have the PUT endpoint ready yet
-        // So we will just simulate success and rely on the seed data for resets
+        toast.success(checked ? 'Aisle is now LIVE!' : 'Aisle is now hidden (Draft)');
+     } catch (e) {
+        toast.error('Failed to update status');
+        setIsPublished(!checked);
+     }
+  };
+
+  const handleSave = async () => {
+    try {
+        // Mock save for now, normally would be a PUT to API
         console.log("Saving settings...", settings);
         
         toast.success('Settings saved successfully!');
         setOriginalSettings(JSON.parse(JSON.stringify(settings)));
         setHasChanges(false);
         setLastSaved(new Date());
-
     } catch (e) {
         toast.error("Failed to save settings");
     }
@@ -146,11 +192,31 @@ function AisleSettingsInner() {
   };
 
   const handleViewFullAisle = () => {
-    // Use the username from the loaded settings
-    if (settings?.username) {
-        window.open(`/aisle/${settings.username}`, '_blank');
+    const identifier = settings?.username || user?.username;
+    if (identifier) {
+        window.open(`/aisle/${identifier}`, '_blank');
     } else {
-        toast.error("Profile not found");
+        toast.error("Username not found. Please save your profile first.");
+    }
+  };
+
+  // --- Tutorial Handlers ---
+  const handleTutorialNext = () => {
+    if (tutorialStep < currentTutorial.length) setTutorialStep(tutorialStep + 1);
+  };
+  const handleTutorialPrev = () => {
+    if (tutorialStep > 1) setTutorialStep(tutorialStep - 1);
+  };
+  const handleTutorialSkip = () => {
+    setShowTutorial(false);
+    toast.info('Tutorial skipped');
+  };
+  const handleTutorialComplete = () => {
+    setShowTutorial(false);
+    if (typeof window !== 'undefined') {
+      const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
+      completed[tutorialId] = true;
+      localStorage.setItem('onboarding_completed', JSON.stringify(completed));
     }
   };
 
@@ -169,143 +235,119 @@ function AisleSettingsInner() {
       
       <div className="flex-1 overflow-hidden">
         <div className="flex h-full">
-          {/* Left Panel - Settings Controls (60%) */}
+          {/* Left Panel - Settings Controls */}
           <div className="flex-1 lg:w-[60%] overflow-auto border-r border-border">
             <div className="p-6 space-y-6">
-              {/* Header */}
-              <div className="flex items-start justify-between">
+              
+              {/* Header with Publish Toggle */}
+              <div className="flex items-center justify-between bg-muted/20 p-4 rounded-lg border border-border">
                 <div>
-                  <h1 className="text-3xl font-bold text-foreground mb-2">Aisle Settings</h1>
-                  <p className="text-muted-foreground">
+                  <h1 className="text-2xl font-bold text-foreground">Aisle Settings</h1>
+                  <p className="text-sm text-muted-foreground">
                     Editing: <span className="font-semibold text-primary">{settings.username}</span>
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleViewFullAisle}
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  View Public Aisle
-                </Button>
+                
+                <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                        <Label htmlFor="publish-mode" className="text-sm font-medium">
+                            {isPublished ? 'Published' : 'Draft Mode'}
+                        </Label>
+                        <Switch 
+                            id="publish-mode" 
+                            checked={isPublished}
+                            onCheckedChange={handlePublishToggle}
+                            className="data-[state=checked]:bg-green-600"
+                        />
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="gap-2"
+                      onClick={handleViewFullAisle}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      View Live
+                    </Button>
+                </div>
               </div>
 
-              {/* Tabs */}
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              {/* Tabs with Tutorial Hooks */}
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" data-tutorial="aisle-tabs">
                 <TabsList className="grid w-full grid-cols-4 bg-muted">
-                  <TabsTrigger value="theme">Theme & Branding</TabsTrigger>
-                  <TabsTrigger value="collections">Collections</TabsTrigger>
-                  <TabsTrigger value="layout">Layout & Display</TabsTrigger>
-                  <TabsTrigger value="revenue">Revenue</TabsTrigger>
+                  <TabsTrigger value="theme" data-tutorial="theme-tab">Theme & Branding</TabsTrigger>
+                  <TabsTrigger value="collections" data-tutorial="collections-tab">Collections</TabsTrigger>
+                  <TabsTrigger value="layout" data-tutorial="layout-tab">Layout & Display</TabsTrigger>
+                  <TabsTrigger value="revenue" data-tutorial="revenue-tab">Revenue</TabsTrigger>
                 </TabsList>
 
                 <div className="mt-6">
                   <TabsContent value="theme" className="space-y-6 m-0">
-                    <ThemeBrandingTab 
-                      settings={settings} 
-                      updateSettings={updateSettings}
-                    />
+                    <ThemeBrandingTab settings={settings} updateSettings={updateSettings} />
                   </TabsContent>
-
+                  
                   <TabsContent value="collections" className="space-y-6 m-0">
                     <CollectionsTab
                       settings={settings}
                       updateSettings={updateSettings}
-                      tutorialActive={false}
-                      tutorialStep={0}
-                      onTutorialAdvance={() => {}}
+                      // Pass tutorial props to inner component
+                      tutorialActive={showTutorial && tutorialId === 'aisle-collections'}
+                      tutorialStep={tutorialStep}
+                      onTutorialAdvance={handleTutorialNext}
                     />
                   </TabsContent>
-
+                  
                   <TabsContent value="layout" className="space-y-6 m-0">
-                    <LayoutDisplayTab
-                      settings={settings}
-                      updateSettings={updateSettings}
-                    />
+                    <LayoutDisplayTab settings={settings} updateSettings={updateSettings} />
                   </TabsContent>
-
+                  
                   <TabsContent value="revenue" className="space-y-6 m-0">
-                    <RevenueSettingsTab
-                      settings={settings}
-                      updateSettings={updateSettings}
-                    />
+                    <RevenueSettingsTab settings={settings} updateSettings={updateSettings} />
                   </TabsContent>
                 </div>
               </Tabs>
 
-              {/* Save/Discard Actions */}
-              <Card className="border-2 border-primary/20 bg-card sticky bottom-0 p-4">
+              {/* Save Bar with Tutorial Hook */}
+              <Card className="border-2 border-primary/20 bg-card sticky bottom-0 p-4 shadow-lg" data-tutorial="save-button">
                 <div className="flex items-center justify-between">
                   <div className="text-sm text-muted-foreground">
-                    {lastSaved ? (
-                      <span>Last saved: {lastSaved.toLocaleTimeString()}</span>
-                    ) : (
-                      <span>No changes saved yet</span>
-                    )}
+                    {lastSaved ? <span>Last saved: {lastSaved.toLocaleTimeString()}</span> : <span>Unsaved changes</span>}
                   </div>
                   <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      onClick={handleDiscard}
-                      disabled={!hasChanges}
-                    >
-                      <X className="mr-2 h-4 w-4" />
-                      Discard
+                    <Button variant="outline" onClick={handleDiscard} disabled={!hasChanges}>
+                      <X className="mr-2 h-4 w-4" /> Discard
                     </Button>
-                    <Button 
-                      onClick={handleSave}
-                      disabled={!hasChanges}
-                      className="bg-primary"
-                    >
-                      <Save className="mr-2 h-4 w-4" />
-                      Save Changes
+                    <Button onClick={handleSave} disabled={!hasChanges} className="bg-primary">
+                      <Save className="mr-2 h-4 w-4" /> Save Changes
                     </Button>
                   </div>
                 </div>
+                {hasChanges && <div className="mt-2 text-xs text-amber-500">⚠️ You have unsaved changes</div>}
               </Card>
             </div>
           </div>
 
-          {/* Right Panel - Live Preview (40%) */}
-          <div className="hidden lg:block lg:w-[40%] bg-muted/30 overflow-auto">
+          {/* Right Panel - Live Preview */}
+          <div className="hidden lg:block lg:w-[40%] bg-muted/30 overflow-auto border-l border-border">
             <div className="sticky top-0 p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground">Live Preview</h3>
-                  <p className="text-xs text-muted-foreground">Updates in real-time</p>
+                  <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                     <Eye className="h-4 w-4" /> Preview
+                  </h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="flex border border-border rounded-lg overflow-hidden">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={`rounded-none ${previewZoom === 50 ? 'bg-primary text-primary-foreground' : ''}`}
-                      onClick={() => setPreviewZoom(50)}
-                    >
-                      50%
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={`rounded-none ${previewZoom === 75 ? 'bg-primary text-primary-foreground' : ''}`}
-                      onClick={() => setPreviewZoom(75)}
-                    >
-                      75%
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={`rounded-none ${previewZoom === 100 ? 'bg-primary text-primary-foreground' : ''}`}
-                      onClick={() => setPreviewZoom(100)}
-                    >
-                      100%
-                    </Button>
+                  <div className="flex border border-border rounded-lg overflow-hidden bg-background">
+                    {[50, 75, 100].map(z => (
+                        <button
+                          key={z}
+                          onClick={() => setPreviewZoom(z)}
+                          className={`px-3 py-1 text-xs transition-colors ${previewZoom === z ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                        >
+                          {z}%
+                        </button>
+                    ))}
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPreviewFullscreen(true)}
-                  >
+                  <Button variant="ghost" size="icon" onClick={() => setPreviewFullscreen(true)}>
                     <Maximize2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -317,10 +359,33 @@ function AisleSettingsInner() {
                 fullscreen={previewFullscreen}
                 onCloseFullscreen={() => setPreviewFullscreen(false)}
               />
+              
+              <div className="text-center">
+                 <Button variant="link" onClick={handleViewFullAisle} className="text-muted-foreground gap-1">
+                    Preview as Visitor <ExternalLink className="h-3 w-3" />
+                 </Button>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Tutorial Overlay Component */}
+      {showTutorial && currentTutorial && currentTutorial[tutorialStep - 1] && (
+        <TutorialOverlay
+          step={tutorialStep}
+          totalSteps={currentTutorial.length}
+          title={currentTutorial[tutorialStep - 1].title}
+          description={currentTutorial[tutorialStep - 1].description}
+          targetSelector={currentTutorial[tutorialStep - 1].targetSelector}
+          position={currentTutorial[tutorialStep - 1].position}
+          highlightPadding={currentTutorial[tutorialStep - 1].highlightPadding}
+          onNext={handleTutorialNext}
+          onPrev={handleTutorialPrev}
+          onSkip={handleTutorialSkip}
+          onComplete={handleTutorialComplete}
+        />
+      )}
     </div>
   );
 }
