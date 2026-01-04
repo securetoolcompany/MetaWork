@@ -298,6 +298,7 @@ function ProductCreatorInner() {
 
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
+    setEditProduct(null); // Ensure we are not in edit mode
     
     const price = getProductPrice(product);
     setBaseProductPrice(price);
@@ -354,7 +355,7 @@ function ProductCreatorInner() {
               nonce: nonceString,
               externalProductId: extProductId,
               initProduct: { productId: catalogProductId },
-              // Enable external file features so our setUrlImageLayer works correctly
+              // Enable external file features
               featureConfig: {
                  custom_external_file_library: true
               },
@@ -413,9 +414,8 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // --- UPDATED: Handle IP Selection (Direct URL to EDM) ---
+  // --- Handle IP Selection (Direct URL to EDM) ---
   const handleSelectIP = (ip) => {
-    // 1. Check if Designer is ready
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -423,29 +423,24 @@ function ProductCreatorInner() {
         return;
     }
     
-    // 2. Get the URL
     const rawUrl = ip.imageUrl || ip.thumbnailUrl;
     if (!rawUrl) {
          toast.error("Image URL not found for this asset");
          return;
     }
 
-    // 3. Construct Absolute URL
-    // Pinata URLs are usually absolute (https://...). 
-    // If you have local assets (e.g., uploads/), this ensures they have the domain.
-    // Note: Localhost URLs generally won't work with Printful unless proxied or tunneled,
-    // but Pinata/IPFS URLs will work fine directly.
+    // Construct Absolute URL
     const fullUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // 4. Send to Printful EDM using the official 'setUrlImageLayer' event
+    // Send to Printful EDM
     pfDesignMakerRef.current.sendMessage({ 
         event: 'setUrlImageLayer', 
         imageUrl: fullUrl 
     });
 
-    // 5. Update UI State
+    // Update UI State
     setSelectedIPs((prev) => {
        if (prev.some(item => item.id === ip.id)) return prev;
        return [...prev, ip];
@@ -600,9 +595,10 @@ function ProductCreatorInner() {
         }
       });
 
-      const payload = {
-        productId: editProduct?.id || undefined,
-        externalProductId,
+      // --- FIXED: Construct Payload ---
+      // 1. Build common fields (without productId)
+      const basePayload = {
+        externalProductId, // Must match the one sent to EDM
         printfulTemplateId: savedDesign?.template_id || null,
         catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
         catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
@@ -617,6 +613,13 @@ function ProductCreatorInner() {
         baseProductCost: baseProductPrice,
         adminMarkup: adminMarkup,
       };
+
+      // 2. Add productId ONLY if we are updating (editProduct exists)
+      // If we are creating, 'productId' must not be present in the JSON at all,
+      // otherwise the backend thinks we're trying to update a null ID.
+      const payload = editProduct 
+        ? { ...basePayload, productId: editProduct.id }
+        : basePayload;
 
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
@@ -670,9 +673,17 @@ function ProductCreatorInner() {
         categories: [],
         tags: [],
       });
+      setEditProduct(null); // Clear edit mode
       setStep('catalog');
       setSelectedBlank(null);
       toast.info('Changes discarded');
+      
+      // Clean URL if needed
+      const newUrl = new URL(window.location.href);
+      if (newUrl.searchParams.has('productId')) {
+          newUrl.searchParams.delete('productId');
+          window.history.pushState({}, '', newUrl);
+      }
     }
   };
 
@@ -811,6 +822,13 @@ function ProductCreatorInner() {
               setEdmNonce(null);
               setEdmReady(false);
               setSelectedIPs([]);
+              setEditProduct(null); // Clear Edit Mode
+              // Clean URL
+              const newUrl = new URL(window.location.href);
+              if (newUrl.searchParams.has('productId')) {
+                  newUrl.searchParams.delete('productId');
+                  window.history.pushState({}, '', newUrl);
+              }
             }}
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
