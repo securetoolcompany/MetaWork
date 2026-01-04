@@ -6,7 +6,6 @@ import { useWallet } from '@/lib/WalletContext';
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 import BlankProductDetailsDialog from '@/components/product-creator/BlankProductDetailsDialog';
-// Import our new card component
 import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -63,7 +62,7 @@ const AVAILABLE_CATEGORIES = [
   'Limited Edition',
 ];
 
-// --- AUTH HELPERS (Moved outside component) ---
+// --- AUTH HELPERS ---
 const getCookie = (name) => {
   if (typeof document === 'undefined') return '';
   return (
@@ -245,7 +244,6 @@ function ProductCreatorInner() {
     }
   };
 
-  // --- FIXED: loadProductForEdit ---
   const loadProductForEdit = async (productId) => {
     try {
       setLoadingEditProduct(true);
@@ -275,7 +273,6 @@ function ProductCreatorInner() {
       setExternalProductId(product.externalProductId);
 
       if (product.catalogProductId) {
-        // Try to find blank in current catalog, else use data from product
         const blank = catalogProducts.find(
           (p) => p.catalogProductId === product.catalogProductId
         );
@@ -412,7 +409,9 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  const handleSelectIP = (ip) => {
+// --- UPDATED: Handle IP Selection (Mimics File Upload) ---
+  const handleSelectIP = async (ip) => {
+    // 1. Check if Designer is ready
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -420,19 +419,56 @@ function ProductCreatorInner() {
         return;
     }
     
+    // 2. Get the URL
+    const rawUrl = ip.imageUrl || ip.thumbnailUrl;
+    if (!rawUrl) {
+         toast.error("Image URL not found for this asset");
+         return;
+    }
+
+    // Handle relative URLs if any (though Pinata URLs are absolute)
+    const fullUrl = rawUrl.startsWith('http') 
+        ? rawUrl 
+        : `${window.location.origin}${rawUrl}`;
+    
+    // 3. Notify user we are "Uploading"
+    const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
+
     try {
-        pfDesignMakerRef.current.sendMessage('add-layer', { 
-            url: ip.imageUrl,
-            name: ip.name 
-        });
+        // 4. Fetch the image data (This mimics opening a file from your disk)
+        const response = await fetch(fullUrl);
+        if (!response.ok) throw new Error("Failed to fetch image from Pinata");
         
-        setSelectedIPs((prev) => [...prev, ip]);
-        toast.success(`Added "${ip.name}"`, {
-            description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-        });
+        const blob = await response.blob();
+
+        // 5. Convert to Base64 (Data URI)
+        const reader = new FileReader();
+        
+        // Define what happens when reading finishes
+        reader.onloadend = () => {
+          const base64data = reader.result;
+
+          // 6. Send the DATA to Printful (Just like the 'File Upload' button does)
+          pfDesignMakerRef.current.sendMessage('add-layer', { 
+              url: base64data,
+              name: ip.name 
+          });
+          
+          // 7. Success!
+          toast.dismiss(loadingToast);
+          setSelectedIPs((prev) => [...prev, ip]);
+          toast.success(`Added "${ip.name}"`, {
+              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+          });
+        };
+
+        // Start reading the file
+        reader.readAsDataURL(blob);
+
     } catch (e) {
-        console.error("Failed to add layer:", e);
-        toast.error("Failed to add image to editor");
+        console.error("Failed to process layer:", e);
+        toast.dismiss(loadingToast);
+        toast.error("Failed to load image. If this persists, the Pinata gateway might be blocking the request.");
     }
   };
 
@@ -485,7 +521,6 @@ function ProductCreatorInner() {
     }));
   };
 
-  // --- FIXED: handleSaveAsIP (Using helper & clean headers) ---
   const handleSaveAsIP = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -546,7 +581,6 @@ function ProductCreatorInner() {
     }
   };
 
-  // --- FIXED: handleSaveProduct (Duplicated payload removed, Headers fixed) ---
   const handleSaveProduct = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -610,7 +644,6 @@ function ProductCreatorInner() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to save product');
 
-      // Feedback on verification
       if (data.verificationStatus === 'corrected_by_server') {
         toast.warning('Product Saved with Adjustments', {
           description: data.message,
@@ -624,7 +657,6 @@ function ProductCreatorInner() {
         toast.success(data.updated ? 'Product updated!' : 'Product created!');
       }
       
-      // Navigate to products
       router.push('/my-products');
 
     } catch (error) {
@@ -755,7 +787,6 @@ function ProductCreatorInner() {
 
       {!loadingCatalog && !catalogError && (
         <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {/* --- Using the BlankProductCard we built earlier --- */}
           {filteredProducts.map((product) => (
             <BlankProductCard
               key={product.catalogProductId || product.id}
