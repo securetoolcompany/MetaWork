@@ -412,7 +412,7 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  const handleSelectIP = (ip) => {
+const handleSelectIP = async (ip) => {
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -420,24 +420,49 @@ function ProductCreatorInner() {
         return;
     }
     
-    // Fix: Handle cases where ip.imageUrl might be missing or relative
+    // 1. Resolve the URL (handle relative paths)
     const rawUrl = ip.imageUrl || ip.thumbnailUrl;
-    
     if (!rawUrl) {
          toast.error("Image URL not found for this asset");
          return;
     }
 
-    // Printful requires an absolute URL for the editor to fetch it
     const fullUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
+    // 2. Notification to user (conversion can take a moment)
+    const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
+
     try {
-        pfDesignMakerRef.current.sendMessage('add-layer', { 
-            url: fullUrl,
-            name: ip.name 
-        });
+        // 3. Fetch the image data locally
+        const response = await fetch(fullUrl);
+        const blob = await response.blob();
+
+        // 4. Convert Blob to Base64 Data URI
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64data = reader.result;
+
+          // 5. Send the DATA (not the URL) to Printful
+          pfDesignMakerRef.current.sendMessage('add-layer', { 
+              url: base64data,
+              name: ip.name 
+          });
+          
+          toast.dismiss(loadingToast);
+          setSelectedIPs((prev) => [...prev, ip]);
+          toast.success(`Added "${ip.name}"`);
+        };
+
+        reader.readAsDataURL(blob);
+
+    } catch (e) {
+        console.error("Failed to process layer:", e);
+        toast.dismiss(loadingToast);
+        toast.error("Failed to load image data. Ensure CORS is configured if hosting externally.");
+    }
+  };
         
         setSelectedIPs((prev) => [...prev, ip]);
         toast.success(`Added "${ip.name}"`, {
