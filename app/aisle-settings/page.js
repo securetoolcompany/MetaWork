@@ -285,16 +285,16 @@ function AisleSettingsInner() {
                     <ThemeBrandingTab settings={settings} updateSettings={updateSettings} />
                   </TabsContent>
                   
-                  <TabsContent value="collections" className="space-y-6 m-0">
-                    <CollectionsTab
-                      settings={settings}
-                      updateSettings={updateSettings}
-                      // Pass tutorial props to inner component
-                      tutorialActive={showTutorial && tutorialId === 'aisle-collections'}
-                      tutorialStep={tutorialStep}
-                      onTutorialAdvance={handleTutorialNext}
-                    />
-                  </TabsContent>
+                <TabsContent value="collections" className="space-y-6 m-0">
+                  <CollectionsTab
+                    settings={settings}
+                    updateSettings={updateSettings}
+                    tutorialActive={showTutorial && tutorialId === 'aisle-collections'}
+                    tutorialStep={tutorialStep}
+                    onTutorialAdvance={handleTutorialNext}
+                    enableMongoSync={true}  // <--- IMPORTANT: This forces it to use the API
+                  />
+                </TabsContent>
                   
                   <TabsContent value="layout" className="space-y-6 m-0">
                     <LayoutDisplayTab settings={settings} updateSettings={updateSettings} />
