@@ -3,12 +3,11 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "NODE_OPTIONS='--max-old-space-size=512' next dev --hostname 0.0.0.0 --port 3000",
-        "dev:no-reload": "next dev --hostname 0.0.0.0 --port 3000",
-        "dev:webpack": "next dev --hostname 0.0.0.0 --port 3000",
+        "dev": "next dev --hostname 0.0.0.0 --port 3000",
         "build": "next build",
-        "start": "next start --port 3000"
+        "start": "next start"
     },
+
     "dependencies": {
         "@agoralabs-sh/avm-web-provider": "^1.7.0",
         "@auth/mongodb-adapter": "^3.11.1",
