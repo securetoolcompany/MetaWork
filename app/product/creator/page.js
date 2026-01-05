@@ -298,6 +298,7 @@ function ProductCreatorInner() {
 
   const handleSelectBlank = (product) => {
     setSelectedBlank(product);
+    setEditProduct(null); // Ensure we are not in edit mode
     
     const price = getProductPrice(product);
     setBaseProductPrice(price);
@@ -354,6 +355,10 @@ function ProductCreatorInner() {
               nonce: nonceString,
               externalProductId: extProductId,
               initProduct: { productId: catalogProductId },
+              // Enable external file features
+              featureConfig: {
+                 custom_external_file_library: true
+              },
               onTemplateSaved: handleEdmSave,
               onError: handleEdmError,
               onIframeLoaded: () => {
@@ -409,9 +414,8 @@ function ProductCreatorInner() {
     }
   }, []);
 
-// --- UPDATED: Handle IP Selection (Mimics File Upload) ---
-  const handleSelectIP = async (ip) => {
-    // 1. Check if Designer is ready
+  // --- Handle IP Selection (Direct URL to EDM) ---
+  const handleSelectIP = (ip) => {
     if (!pfDesignMakerRef.current) {
         toast.warning('Designer not ready', {
             description: 'Please wait for the editor to load.'
@@ -419,57 +423,32 @@ function ProductCreatorInner() {
         return;
     }
     
-    // 2. Get the URL
     const rawUrl = ip.imageUrl || ip.thumbnailUrl;
     if (!rawUrl) {
          toast.error("Image URL not found for this asset");
          return;
     }
 
-    // Handle relative URLs if any (though Pinata URLs are absolute)
+    // Construct Absolute URL
     const fullUrl = rawUrl.startsWith('http') 
         ? rawUrl 
         : `${window.location.origin}${rawUrl}`;
     
-    // 3. Notify user we are "Uploading"
-    const loadingToast = toast.loading(`Preparing "${ip.name}"...`);
+    // Send to Printful EDM
+    pfDesignMakerRef.current.sendMessage({ 
+        event: 'setUrlImageLayer', 
+        imageUrl: fullUrl 
+    });
 
-    try {
-        // 4. Fetch the image data (This mimics opening a file from your disk)
-        const response = await fetch(fullUrl);
-        if (!response.ok) throw new Error("Failed to fetch image from Pinata");
-        
-        const blob = await response.blob();
-
-        // 5. Convert to Base64 (Data URI)
-        const reader = new FileReader();
-        
-        // Define what happens when reading finishes
-        reader.onloadend = () => {
-          const base64data = reader.result;
-
-          // 6. Send the DATA to Printful (Just like the 'File Upload' button does)
-          pfDesignMakerRef.current.sendMessage('add-layer', { 
-              url: base64data,
-              name: ip.name 
-          });
-          
-          // 7. Success!
-          toast.dismiss(loadingToast);
-          setSelectedIPs((prev) => [...prev, ip]);
-          toast.success(`Added "${ip.name}"`, {
-              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-          });
-        };
-
-        // Start reading the file
-        reader.readAsDataURL(blob);
-
-    } catch (e) {
-        console.error("Failed to process layer:", e);
-        toast.dismiss(loadingToast);
-        toast.error("Failed to load image. If this persists, the Pinata gateway might be blocking the request.");
-    }
+    // Update UI State
+    setSelectedIPs((prev) => {
+       if (prev.some(item => item.id === ip.id)) return prev;
+       return [...prev, ip];
+    });
+    
+    toast.success(`Added "${ip.name}"`, {
+        description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
+    });
   };
 
   const handleRemoveIP = (ipId) => {
@@ -616,9 +595,10 @@ function ProductCreatorInner() {
         }
       });
 
-      const payload = {
-        productId: editProduct?.id || undefined,
-        externalProductId,
+      // --- FIXED: Construct Payload ---
+      // 1. Build common fields (without productId)
+      const basePayload = {
+        externalProductId, // Must match the one sent to EDM
         printfulTemplateId: savedDesign?.template_id || null,
         catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
         catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
@@ -633,6 +613,13 @@ function ProductCreatorInner() {
         baseProductCost: baseProductPrice,
         adminMarkup: adminMarkup,
       };
+
+      // 2. Add productId ONLY if we are updating (editProduct exists)
+      // If we are creating, 'productId' must not be present in the JSON at all,
+      // otherwise the backend thinks we're trying to update a null ID.
+      const payload = editProduct 
+        ? { ...basePayload, productId: editProduct.id }
+        : basePayload;
 
       const response = await fetch('/api/metawork/products/create-from-edm', {
         method: 'POST',
@@ -686,9 +673,17 @@ function ProductCreatorInner() {
         categories: [],
         tags: [],
       });
+      setEditProduct(null); // Clear edit mode
       setStep('catalog');
       setSelectedBlank(null);
       toast.info('Changes discarded');
+      
+      // Clean URL if needed
+      const newUrl = new URL(window.location.href);
+      if (newUrl.searchParams.has('productId')) {
+          newUrl.searchParams.delete('productId');
+          window.history.pushState({}, '', newUrl);
+      }
     }
   };
 
@@ -827,6 +822,13 @@ function ProductCreatorInner() {
               setEdmNonce(null);
               setEdmReady(false);
               setSelectedIPs([]);
+              setEditProduct(null); // Clear Edit Mode
+              // Clean URL
+              const newUrl = new URL(window.location.href);
+              if (newUrl.searchParams.has('productId')) {
+                  newUrl.searchParams.delete('productId');
+                  window.history.pushState({}, '', newUrl);
+              }
             }}
           >
             <ArrowLeft className="h-4 w-4 mr-2" />

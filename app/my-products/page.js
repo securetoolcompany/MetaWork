@@ -50,13 +50,10 @@ function MyProductsInner() {
       try {
         setLoading(true);
         // Using the same endpoint we use for creating/getting products
-        const response = await fetch('/api/metawork/products/create-from-edm', {
-            headers: {
-                // Ensure we send auth cookies
-                'Content-Type': 'application/json'
-            },
-            cache: 'no-store' // Don't cache the list
-        });
+            const response = await fetch('/api/metawork/products/list', {
+              cache: 'no-store',
+            });
+
 
         const data = await response.json();
 
