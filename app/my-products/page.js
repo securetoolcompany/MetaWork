@@ -14,7 +14,6 @@ import {
 import { Palette, Edit, BarChart3, Trash2, Grid3x3, List, ExternalLink, Wand2, Loader2, AlertCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import Header from '@/components/layout/Header';
 import ProductEditDialog from '@/components/products/ProductEditDialog';
 import { cn } from '@/lib/utils';
 import TutorialOverlay from '@/components/onboarding/TutorialOverlay';
@@ -178,7 +177,9 @@ function MyProductsInner() {
 
   return (
     <div className="flex flex-col h-full">
-      <Header title="My Products" />
+      <h1 className="text-2xl font-bold tracking-tight">
+              My Products
+            </h1>
       
       <div className="flex-1 p-4 md:p-8 space-y-6">
         {/* Filters */}
