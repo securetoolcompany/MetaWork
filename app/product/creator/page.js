@@ -560,6 +560,7 @@ function ProductCreatorInner() {
     }
   };
 
+  // --- COMPLETE UPDATED handleSaveProduct with MOCKUP GENERATION ---
   const handleSaveProduct = async () => {
     if (!isConnected) {
       setShowAuthPrompt(true);
@@ -579,6 +580,23 @@ function ProductCreatorInner() {
     try {
       setSaving(true);
 
+      // 1. Generate High-Quality Mockup first
+      const mockupResponse = await fetch('/api/printful/generate-mockup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          templateId: savedDesign.template_id,
+          productId: selectedBlank?.catalogProductId || editProduct?.catalogProductId
+        }),
+      });
+
+      const mockupData = await mockupResponse.json();
+      
+      // Use high-quality mockup if available, otherwise fallback to temporary designer thumbnail
+      const finalImageUrl = mockupData.success 
+        ? mockupData.mockupUrl 
+        : (savedDesign?.thumbnail_url || '');
+
       const ipUsageMap = new Map();
       selectedIPs.forEach((ip) => {
         const existing = ipUsageMap.get(ip.id);
@@ -595,11 +613,10 @@ function ProductCreatorInner() {
         }
       });
 
-      // --- FIXED: Construct Payload ---
-      // 1. Build common fields (without productId)
       const basePayload = {
-        externalProductId, // Must match the one sent to EDM
+        externalProductId,
         printfulTemplateId: savedDesign?.template_id || null,
+        thumbnail_url: finalImageUrl, // ✅ Save professional mockup URL to DB
         catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
         catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
         catalogVariantIds: savedDesign?.variant_ids || [],
@@ -614,9 +631,6 @@ function ProductCreatorInner() {
         adminMarkup: adminMarkup,
       };
 
-      // 2. Add productId ONLY if we are updating (editProduct exists)
-      // If we are creating, 'productId' must not be present in the JSON at all,
-      // otherwise the backend thinks we're trying to update a null ID.
       const payload = editProduct 
         ? { ...basePayload, productId: editProduct.id }
         : basePayload;
@@ -678,7 +692,6 @@ function ProductCreatorInner() {
       setSelectedBlank(null);
       toast.info('Changes discarded');
       
-      // Clean URL if needed
       const newUrl = new URL(window.location.href);
       if (newUrl.searchParams.has('productId')) {
           newUrl.searchParams.delete('productId');
@@ -687,7 +700,6 @@ function ProductCreatorInner() {
     }
   };
 
-  // Filter catalog products
   const filteredProducts = catalogProducts.filter((product) => {
     const matchesSearch =
       !searchQuery ||
@@ -822,8 +834,7 @@ function ProductCreatorInner() {
               setEdmNonce(null);
               setEdmReady(false);
               setSelectedIPs([]);
-              setEditProduct(null); // Clear Edit Mode
-              // Clean URL
+              setEditProduct(null); 
               const newUrl = new URL(window.location.href);
               if (newUrl.searchParams.has('productId')) {
                   newUrl.searchParams.delete('productId');
@@ -915,7 +926,6 @@ function ProductCreatorInner() {
             </div>
           )}
 
-          {/* Forced height container */}
           <div className="p-4 h-[calc(100vh-160px)]">
             <div
               id="edm-container"
@@ -1369,7 +1379,6 @@ function ProductCreatorInner() {
       {renderAuthPrompt()}
       {renderSaveAsIPDialog()}
       
-      {/* Blank Product Details Dialog */}
       <BlankProductDetailsDialog 
         open={!!viewingBlank}
         onOpenChange={(open) => !open && setViewingBlank(null)}
