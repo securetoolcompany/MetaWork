@@ -357,7 +357,7 @@ function ProductCreatorInner() {
               initProduct: { productId: catalogProductId },
               // Enable external file features
               featureConfig: {
-                 custom_external_file_library: true
+                 custom_external_file_library: true,
                  save_template_button: true,
                  fullscreen_button: true,
               },
