@@ -358,6 +358,8 @@ function ProductCreatorInner() {
               // Enable external file features
               featureConfig: {
                  custom_external_file_library: true
+                 save_template_button: true,
+                 fullscreen_button: true
               },
               onTemplateSaved: handleEdmSave,
               onError: handleEdmError,
