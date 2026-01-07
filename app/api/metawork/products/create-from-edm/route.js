@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req) {
   try {
     console.log("[API] POST Request received at create-from-edm");
-    const db = await connectToDatabase();
+    const { db } = await connectToDatabase();
     
     // Check if body exists
     const body = await req.json();
