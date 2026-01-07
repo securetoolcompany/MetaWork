@@ -361,7 +361,7 @@ function ProductCreatorInner() {
                  save_template_button: true,
                  fullscreen_button: true,
                  product_name_change: true,
-                 enable_all_placements: true
+                 enable_all_placements: true,
               },
               onTemplateSaved: handleEdmSave,
               onError: handleEdmError,
