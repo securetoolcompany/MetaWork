@@ -72,7 +72,7 @@ function MyProductsInner() {
             // UI expects 'name', DB has 'title'
             name: p.title || 'Untitled Product',
             // UI expects 'imageUrl', DB has 'ipUsages' (we use the first IP image as fallback)
-            imageUrl: p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
+            imageUrl: p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
             // UI expects 'baseProduct', DB has 'catalogProductName'
             baseProduct: p.catalogProductName || 'Custom Product',
             // Ensure numbers
