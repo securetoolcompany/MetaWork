@@ -562,6 +562,10 @@ function ProductCreatorInner() {
 
   // --- COMPLETE UPDATED handleSaveProduct with MOCKUP GENERATION ---
   const handleSaveProduct = async () => {
+    if (!savedDesign?.template_id && !editProduct?.image) {
+      toast.error('Please save your design in the Printful editor first');
+      return;
+    }
     if (!isConnected) {
       setShowAuthPrompt(true);
       return;
