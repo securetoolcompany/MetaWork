@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import Header from '@/components/layout/Header';
 import { Save, X, Eye, Maximize2, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -273,8 +272,7 @@ function AisleSettingsInner() {
 
   return (
     <div className="flex flex-col h-screen bg-background">
-      <Header />
-      
+            
       <div className="flex-1 overflow-hidden">
         <div className="flex h-full">
           {/* Left Panel - Settings Controls */}
