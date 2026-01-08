@@ -8,7 +8,6 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { GraduationCap, Upload, Palette, Edit2, Package, FolderOpen, Layout, DollarSign, Wallet, Shield, Loader2, CheckCircle } from 'lucide-react';
-import Header from '@/components/layout/Header';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import algosdk from 'algosdk';
@@ -126,8 +125,7 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col h-full">
-      <Header title="Settings" />
-      
+            
       <div className="flex-1 p-4 md:p-8 space-y-6">
         <div className="max-w-3xl mx-auto space-y-6">
           {/* Tutorials Section */}
