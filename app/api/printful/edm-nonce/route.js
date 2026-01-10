@@ -9,9 +9,14 @@ export async function POST(request) {
     const body = await request.json();
     const { externalProductId, externalCustomerId: providedCustomerId } = body;
 
-    // --- 1. Identify Origin (Fixes Vercel preview branch issues) ---
+    if (!externalProductId) {
+      return NextResponse.json({ error: 'externalProductId is required' }, { status: 400 });
+    }
+
+    // 1. Dynamic Origin Detection (Critical for Vercel Preview Branches)
     const originHeader = request.headers.get('origin') || request.headers.get('referer');
     let cleanOrigin = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
     if (originHeader) {
       try {
         cleanOrigin = new URL(originHeader).origin;
@@ -20,7 +25,7 @@ export async function POST(request) {
       }
     }
 
-    // --- 2. Identify User ---
+    // 2. Identify User
     let finalCustomerId = providedCustomerId || null;
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
@@ -35,25 +40,23 @@ export async function POST(request) {
     }
 
     if (!finalCustomerId) {
-      finalCustomerId = "guest_" + (externalProductId?.substring(0, 8) || "session");
+      finalCustomerId = "guest_" + externalProductId.substring(0, 8);
     }
 
-    // --- 3. Call Printful ---
-    const noncePayload = {
-      external_product_id: externalProductId,
-      external_customer_id: finalCustomerId,
-      origin: cleanOrigin, // Binds nonce to the current Vercel URL
-      ip_address: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1',
-      user_agent: request.headers.get('user-agent') || 'MetaWork/1.0'
-    };
-
+    // 3. Request Nonce from Printful
     const response = await fetch(`${PRINTFUL_BASE_URL}/embedded-designer/nonces`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(noncePayload)
+      body: JSON.stringify({
+        external_product_id: externalProductId,
+        external_customer_id: finalCustomerId,
+        origin: cleanOrigin, // Strictly binds nonce to current URL
+        ip_address: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1',
+        user_agent: request.headers.get('user-agent') || 'MetaWork/1.0'
+      })
     });
 
     const data = await response.json();
@@ -62,7 +65,7 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       nonce: data.result?.nonce,
-      origin: cleanOrigin, // Returned to frontend to match constructor
+      origin: cleanOrigin, // Return the origin to the frontend
       externalProductId
     });
 
