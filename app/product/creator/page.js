@@ -203,4 +203,87 @@ function ProductCreatorInner() {
           ) : catalogError ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <AlertCircle className="h-12 w-12 text-destructive mb-4" />
-              <p className="text-lg font-medium">{catalogError}</p
+              <p className="text-lg font-medium">{catalogError}</p>
+              <Button onClick={() => window.location.reload()} className="mt-4">Retry</Button>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto">
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6 p-1">
+                {filteredProducts.map(product => (
+                  <BlankProductCard 
+                    key={product.catalogProductId} 
+                    product={product} 
+                    onSelect={(p) => {
+                      setSelectedBlank(p);
+                      setExternalProductId(uuidv4());
+                      setStep('design');
+                    }} 
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DESIGN STEP */}
+      {step === 'design' && (
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="p-3 border-b flex justify-between bg-card items-center">
+             <Button variant="ghost" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
+             <div className="flex items-center gap-3">
+               {edmReady && (
+                 <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}>
+                   <Save className="mr-2 h-4 w-4" /> Save Design
+                 </Button>
+               )}
+             </div>
+          </div>
+          <div className="flex-1 p-4 relative bg-muted/20">
+             {edmLoading && <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>}
+             {edmError && (
+                <div className="absolute inset-0 flex items-center justify-center bg-background z-50 text-center">
+                  <div className="max-w-xs p-6 border rounded-lg bg-destructive/5">
+                    <p className="text-destructive mb-4">{edmError}</p>
+                    <Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry Load</Button>
+                  </div>
+                </div>
+             )}
+             <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-xl" />
+          </div>
+        </div>
+      )}
+
+      {/* METADATA STEP */}
+      {step === 'metadata' && (
+        <div className="p-8 max-w-xl mx-auto space-y-8">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => setStep('design')}><ArrowLeft className="h-5 w-5" /></Button>
+            <h1 className="text-3xl font-bold">Finalize Details</h1>
+          </div>
+          
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Product Title</label>
+              <Input placeholder="Enter a name for your design" value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Selling Price (USD)</label>
+              <Input type="number" placeholder="25.00" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} />
+            </div>
+
+            <div className="p-4 rounded-lg bg-muted/50 text-sm space-y-2">
+              <div className="flex justify-between"><span>Base Product Cost:</span><span>${selectedBlank?.basePrice || '0.00'}</span></div>
+              <div className="flex justify-between font-bold text-primary"><span>Potential Profit:</span><span>${(parseFloat(productForm.price || 0) - (selectedBlank?.basePrice || 0)).toFixed(2)}</span></div>
+            </div>
+
+            <Button className="w-full" size="lg" onClick={handleSaveProduct} disabled={saving}>
+              {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Publish Product'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
