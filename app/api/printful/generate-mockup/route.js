@@ -4,84 +4,43 @@ const PRINTFUL_API_KEY = process.env.PRINTFUL_API_KEY;
 const PRINTFUL_BASE_URL = 'https://api.printful.com';
 
 /**
- * POST /api/printful/generate-mockup
- * Body: { templateId: string, productId: number }
- * * This route triggers the Printful Mockup Generator and waits for the result.
+ * GET /api/printful/generate-mockup?taskId=...
+ * Non-blocking status check for a specific mockup task.
  */
-export async function POST(req) {
+export async function GET(req) {
   try {
-    const { templateId, productId } = await req.json();
+    const { searchParams } = new URL(req.url);
+    const taskId = searchParams.get('taskId');
 
-    if (!templateId || !productId) {
-      return NextResponse.json({ error: 'Missing templateId or productId' }, { status: 400 });
+    if (!taskId) {
+      return NextResponse.json({ error: 'Missing taskId' }, { status: 400 });
     }
 
-    // 1. Create the Mockup Generation Task
-    // Reference:
-    const createTaskResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/create-task/${productId}`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        template_id: templateId,
-        format: 'jpg', // High-quality compressed format
-      }),
+    const pollResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/task?task_key=${taskId}`, {
+      headers: { 'Authorization': `Bearer ${PRINTFUL_API_KEY}` },
     });
 
-    if (!createTaskResponse.ok) {
-      const errorData = await createTaskResponse.text();
-      throw new Error(`Printful Task Error: ${errorData}`);
-    }
+    const pollData = await pollResponse.json();
+    const result = pollData.result;
 
-    const { result: taskResult } = await createTaskResponse.json();
-    const taskId = taskResult.task_key;
-
-    // 2. Poll for the Result
-    // Mockup generation is not instant. We poll until the status is 'completed'.
-    let mockupUrl = null;
-    let attempts = 0;
-    const maxAttempts = 10; // Fail after ~20 seconds
-
-    while (!mockupUrl && attempts < maxAttempts) {
-      // Wait 2 seconds between polls
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (result.status === 'completed') {
+      const mockups = result.mockups || [];
+      const mockupUrl = mockups[0]?.mockup_url || mockups[0]?.extra?.[0]?.url;
       
-      const pollResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/task?task_key=${taskId}`, {
-        headers: { 'Authorization': `Bearer ${PRINTFUL_API_KEY}` },
+      return NextResponse.json({
+        success: true,
+        status: 'completed',
+        mockupUrl
       });
-
-      const pollData = await pollResponse.json();
-      const status = pollData.result.status;
-
-      if (status === 'completed') {
-        // Find the first available high-resolution mockup
-        const mockups = pollData.result.mockups || [];
-        mockupUrl = mockups[0]?.mockup_url || mockups[0]?.extra?.[0]?.url;
-        break;
-      } else if (status === 'failed') {
-        throw new Error('Printful mockup generation failed.');
-      }
-
-      attempts++;
-    }
-
-    if (!mockupUrl) {
-      throw new Error('Timeout: Mockup generation took too long.');
     }
 
     return NextResponse.json({
       success: true,
-      mockupUrl: mockupUrl,
-      taskId: taskId
+      status: result.status, // 'pending' or 'generating'
+      message: 'Mockup is still processing.'
     });
 
   } catch (error) {
-    console.error('[MOCKUP GEN ERROR]:', error);
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

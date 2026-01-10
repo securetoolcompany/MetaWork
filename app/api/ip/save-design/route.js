@@ -3,11 +3,6 @@ import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
 import { v4 as uuidv4 } from 'uuid';
 
-/**
- * POST /api/ip/save-design
- * Save a design from Product Creator as an Unlisted IP asset
- * User can later mint it via My IP page to list it
- */
 export async function POST(request) {
   try {
     const authHeader = request.headers.get('authorization');
@@ -34,28 +29,43 @@ export async function POST(request) {
       description,
       category,
       tags,
-      imageUrl,        // Design preview image URL
+      imageUrl,
       thumbnailUrl,
-      licensingFee,    // Suggested licensing fee
-      edmDesignData,   // Printful EDM design data (placements, template_id, etc.)
+      licensingFee,
+      edmDesignData,
       printfulProductId,
       printfulTemplateId
     } = body;
 
-    // Validate required fields
     if (!name || !name.trim()) {
-      return NextResponse.json(
-        { error: 'Design name is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Design name is required' }, { status: 400 });
+    }
+
+    // 1. Trigger Printful Mockup Generation (Background style - no polling)
+    let mockupTaskId = null;
+    if (printfulProductId && printfulTemplateId) {
+      try {
+        const createTaskResponse = await fetch(`https://api.printful.com/mockup-generator/create-task/${printfulProductId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            template_id: printfulTemplateId,
+            format: 'jpg',
+          }),
+        });
+        const taskData = await createTaskResponse.json();
+        mockupTaskId = taskData.result?.task_key;
+      } catch (e) {
+        console.error('Failed to trigger background mockup:', e);
+      }
     }
 
     const { db } = await connectToDatabase();
-
-    // Get user's wallet address
     const user = await db.collection('users').findOne({ id: decoded.userId });
     const ownerWallet = user?.walletAddress || null;
-
     const ipAssetId = uuidv4();
     const now = new Date();
 
@@ -67,33 +77,20 @@ export async function POST(request) {
       description: description?.trim() || '',
       category: category || 'artwork',
       tags: Array.isArray(tags) ? tags.map(t => t.trim().toLowerCase()) : [],
-      imageUrl: imageUrl || null,
+      imageUrl: imageUrl || null, 
       thumbnailUrl: thumbnailUrl || imageUrl || null,
-      
-      // Status: Unlisted until minted
+      mockupTaskId, // Store the ID for automatic pulling later
       status: 'unlisted',
       isMinted: false,
       isLicensable: false,
-      
-      // Licensing (set when minted)
       licensingFee: parseFloat(licensingFee) || 2.50,
       pricingModel: 'per-use',
-      
-      // Blockchain refs (set when minted)
-      nftAssetId: null,
-      revenuePoolAppId: null,
-      revenueTokenAssetId: null,
-      
-      // Source info
       sourceType: 'edm_design',
       edmDesignData: edmDesignData || null,
       printfulProductId: printfulProductId || null,
       printfulTemplateId: printfulTemplateId || null,
-      
-      // Stats
       usageCount: 0,
       totalRevenue: 0,
-      
       createdAt: now,
       updatedAt: now
     };
@@ -102,15 +99,13 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
+      ipAssetId,
       ipAsset,
-      message: 'Design saved as Unlisted IP. Go to My IP to mint and list it.'
+      message: 'Design saved. Mockup is generating in the background.'
     });
 
   } catch (error) {
     console.error('Save Design API Error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
