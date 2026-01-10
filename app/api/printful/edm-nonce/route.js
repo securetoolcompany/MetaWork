@@ -6,7 +6,8 @@ const PRINTFUL_BASE_URL = 'https://api.printful.com';
 
 /**
  * POST /api/printful/edm-nonce
- * Generate a nonce for the Printful Embedded Design Maker
+ * Generates a nonce for the Printful Embedded Design Maker
+ * Updated to handle dynamic origins for Vercel Preview branches
  */
 export async function POST(request) {
   try {
@@ -22,8 +23,6 @@ export async function POST(request) {
 
     // --- 1. Identify the User ---
     let finalCustomerId = providedCustomerId || null;
-    
-    // Check Authorization Header or Cookie
     const authHeader = request.headers.get('authorization');
     const cookieToken = request.cookies.get('auth_token')?.value;
     const token = authHeader?.substring(7) || cookieToken;
@@ -39,28 +38,40 @@ export async function POST(request) {
       }
     }
 
-    // --- 2. Fallback for Guests ---
-    // IMPORTANT: Printful hides the Save button if external_customer_id is missing.
-    // If we don't have a real user ID, we generate a persistent session ID.
+    // Printful requires an external_customer_id to display the "Save" button
     if (!finalCustomerId) {
       finalCustomerId = "guest_" + externalProductId.substring(0, 8);
     }
 
-    // --- 3. Gather Meta Data ---
+    // --- 2. Dynamic Origin Detection (Critical for Vercel) ---
+    // Capture the exact origin of the requester to prevent "Incorrect event origin" errors
+    const originHeader = request.headers.get('origin') || request.headers.get('referer');
+    let cleanOrigin = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+    if (originHeader) {
+      try {
+        cleanOrigin = new URL(originHeader).origin;
+      } catch (e) {
+        console.warn("[Nonce API] Could not parse origin header, using fallback.");
+      }
+    }
+
+    // --- 3. Gather Metadata ---
     const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
                       request.headers.get('x-real-ip') ||
                       '127.0.0.1';
     const userAgent = request.headers.get('user-agent') || 'MetaWork/1.0';
 
-    // --- 4. Build Payload ---
+    // --- 4. Build v2 Compatible Payload ---
     const noncePayload = {
       external_product_id: externalProductId,
-      external_customer_id: finalCustomerId, // This makes the "Save" button show up
+      external_customer_id: finalCustomerId,
+      origin: cleanOrigin, // Strictly binds the nonce to the current deployment URL
       ip_address: ipAddress,
       user_agent: userAgent
     };
 
-    console.log('[API] Requesting EDM nonce for:', finalCustomerId);
+    console.log(`[API] Requesting EDM nonce for ${finalCustomerId} at origin ${cleanOrigin}`);
 
     // --- 5. Call Printful ---
     const response = await fetch(`${PRINTFUL_BASE_URL}/embedded-designer/nonces`, {
@@ -86,8 +97,9 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       nonce: data.result?.nonce,
+      origin: cleanOrigin, // Return the origin so the frontend can match it
       externalProductId,
-      isAuthenticated: !!token && finalCustomerId.startsWith('user_')
+      isAuthenticated: !!token && !finalCustomerId.startsWith('guest_')
     });
 
   } catch (error) {
