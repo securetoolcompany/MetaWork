@@ -1,79 +1,51 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { ObjectId } from 'mongodb';
+import { verifyToken } from '@/lib/auth';
 
-// FORCE NEXT.JS TO TREAT THIS AS DYNAMIC
-export const dynamic = 'force-dynamic';
-
-export async function POST(req) {
+export async function POST(request) {
   try {
-    console.log("[API] POST Request received at create-from-edm");
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
+    const decoded = verifyToken(token);
+    const body = await request.json();
+
+    // 1. Trigger Printful v2 Mockup Task (Async)
+    const v2Res = await fetch('https://api.printful.com/v2/mockup-tasks', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        format: 'jpg',
+        products: [{
+          source: 'catalog',
+          catalog_product_id: Number(body.catalogProductId),
+          catalog_variant_ids: body.edmDesignData.variant_ids || [],
+          placements: body.edmDesignData.placements?.map(p => ({
+            placement: p.placement,
+            technique: 'dtg',
+            layers: p.layers?.map(l => ({ type: 'file', url: l.url, position: l.position }))
+          }))
+        }]
+      })
+    });
+    const taskData = await v2Res.json();
+
+    // 2. Save Product to MongoDB with the Task ID
     const { db } = await connectToDatabase();
-    
-    // Check if body exists
-    const body = await req.json();
-    if (!body) {
-      return NextResponse.json({ error: "Missing request body" }, { status: 400 });
-    }
+    const product = {
+      ...body,
+      userId: decoded.userId,
+      mockupTaskId: taskData.data?.id, // Numeric ID for auto-pull
+      imageUrl: null, // UI stays in "generating" state
+      createdAt: new Date()
+    };
 
-    const { productId, externalProductId, title, thumbnail_url } = body;
+    await db.collection('products').insertOne(product);
+    return NextResponse.json({ success: true, mockupTaskId: taskData.data?.id });
 
-    // --- BRANCH 1: UPDATE ---
-    if (productId && productId !== 'null' && productId !== '') {
-      console.log(`[API] Attempting Update for ID: ${productId}`);
-      let queryId;
-      try {
-        queryId = new ObjectId(productId);
-      } catch (e) {
-        // If the ID is a UUID (8eaa...) instead of a MongoID, fall back to Create
-        return await handleCreate(db, body);
-      }
-
-      const result = await db.collection("products").findOneAndUpdate(
-        { _id: queryId },
-        { $set: { title, image: thumbnail_url, updatedAt: new Date() } },
-        { returnDocument: 'after' }
-      );
-
-      if (!result) {
-        console.log("[API] Product not found for update, falling back to create.");
-        return await handleCreate(db, body);
-      }
-
-      return NextResponse.json({ success: true, action: 'update', product: result });
-    } 
-
-    // --- BRANCH 2: CREATE ---
-    return await handleCreate(db, body);
-
-  } catch (error) {
-    console.error('[API CRITICAL ERROR]:', error);
-    return NextResponse.json(
-      { success: false, error: error.message }, 
-      { status: 500 }
-    );
+  } catch (e) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
   }
-}
-
-async function handleCreate(db, data) {
-  console.log("[API] Handling Create for externalProductId:", data.externalProductId);
-  const newProduct = {
-    title: data.title || 'Untitled Product',
-    externalProductId: data.externalProductId,
-    image: data.thumbnail_url || data.mockupUrl || data.image || null,
-    createdAt: new Date(),
-    status: 'draft'
-  };
-
-  const result = await db.collection("products").insertOne(newProduct);
-  return NextResponse.json({ 
-    success: true, 
-    action: 'create', 
-    product: { ...newProduct, _id: result.insertedId } 
-  });
-}
-
-// Optional: Add a GET handler to prevent 405 if you accidentally hit this in a browser
-export async function GET() {
-  return NextResponse.json({ message: "This endpoint only accepts POST requests" }, { status: 405 });
 }
