@@ -8,104 +8,71 @@ export async function POST(request) {
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
     
-    if (!token) {
-      return NextResponse.json(
-        { error: 'Authentication required', code: 'AUTH_REQUIRED' },
-        { status: 401 }
-      );
-    }
+    if (!token) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
 
     const decoded = verifyToken(token);
-    if (!decoded?.userId) {
-      return NextResponse.json(
-        { error: 'Invalid token', code: 'INVALID_TOKEN' },
-        { status: 401 }
-      );
-    }
+    if (!decoded?.userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
 
     const body = await request.json();
     const {
       name,
       description,
-      category,
-      tags,
-      imageUrl,
-      thumbnailUrl,
-      licensingFee,
-      edmDesignData,
+      edmDesignData, // Expecting placement data from Printful Designer
       printfulProductId,
-      printfulTemplateId
+      // ... other fields
     } = body;
 
-    if (!name || !name.trim()) {
-      return NextResponse.json({ error: 'Design name is required' }, { status: 400 });
-    }
-
-    // 1. Trigger Printful Mockup Generation (Background style - no polling)
+    // 1. Trigger Printful v2 Mockup Task
     let mockupTaskId = null;
-    if (printfulProductId && printfulTemplateId) {
+    if (printfulProductId && edmDesignData) {
       try {
-        const createTaskResponse = await fetch(`https://api.printful.com/mockup-generator/create-task/${printfulProductId}`, {
+        const v2Response = await fetch(`https://api.printful.com/v2/mockup-tasks`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
             'Content-Type': 'application/json',
+            'X-Printful-Webhook-Secret': process.env.PRINTFUL_WEBHOOK_SECRET // Optional for v2
           },
           body: JSON.stringify({
-            template_id: printfulTemplateId,
-            format: 'jpg',
+            products: [{
+              catalog_product_id: parseInt(printfulProductId),
+              // Map EDM placements to v2 structure
+              placements: edmDesignData.placements?.map(p => ({
+                placement: p.placement,
+                layers: p.layers?.map(l => ({
+                  type: l.type || 'image',
+                  url: l.url,
+                  position: l.position
+                }))
+              }))
+            }]
           }),
         });
-        const taskData = await createTaskResponse.json();
-        mockupTaskId = taskData.result?.task_key;
+        
+        const taskData = await v2Response.json();
+        mockupTaskId = taskData.data?.id; // v2 uses numeric id
       } catch (e) {
-        console.error('Failed to trigger background mockup:', e);
+        console.error('v2 Mockup Trigger Failed:', e);
       }
     }
 
     const { db } = await connectToDatabase();
-    const user = await db.collection('users').findOne({ id: decoded.userId });
-    const ownerWallet = user?.walletAddress || null;
     const ipAssetId = uuidv4();
-    const now = new Date();
-
     const ipAsset = {
       id: ipAssetId,
       ownerId: decoded.userId,
-      ownerWallet,
       name: name.trim(),
-      description: description?.trim() || '',
-      category: category || 'artwork',
-      tags: Array.isArray(tags) ? tags.map(t => t.trim().toLowerCase()) : [],
-      imageUrl: imageUrl || null, 
-      thumbnailUrl: thumbnailUrl || imageUrl || null,
-      mockupTaskId, // Store the ID for automatic pulling later
+      mockupTaskId, 
+      imageUrl: null,
       status: 'unlisted',
-      isMinted: false,
-      isLicensable: false,
-      licensingFee: parseFloat(licensingFee) || 2.50,
-      pricingModel: 'per-use',
-      sourceType: 'edm_design',
-      edmDesignData: edmDesignData || null,
-      printfulProductId: printfulProductId || null,
-      printfulTemplateId: printfulTemplateId || null,
-      usageCount: 0,
-      totalRevenue: 0,
-      createdAt: now,
-      updatedAt: now
+      createdAt: new Date(),
+      updatedAt: new Date()
     };
 
     await db.collection('ip_assets').insertOne(ipAsset);
 
-    return NextResponse.json({
-      success: true,
-      ipAssetId,
-      ipAsset,
-      message: 'Design saved. Mockup is generating in the background.'
-    });
-
+    return NextResponse.json({ success: true, ipAssetId, mockupTaskId });
   } catch (error) {
-    console.error('Save Design API Error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

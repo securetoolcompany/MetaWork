@@ -5,7 +5,7 @@ const PRINTFUL_BASE_URL = 'https://api.printful.com';
 
 /**
  * GET /api/printful/generate-mockup?taskId=...
- * Non-blocking status check for a specific mockup task.
+ * v2 Status Polling using query parameter ID
  */
 export async function GET(req) {
   try {
@@ -16,16 +16,28 @@ export async function GET(req) {
       return NextResponse.json({ error: 'Missing taskId' }, { status: 400 });
     }
 
-    const pollResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/task?task_key=${taskId}`, {
+    // Corrected Path: v2 uses query param for task retrieval
+    const response = await fetch(`${PRINTFUL_BASE_URL}/v2/mockup-tasks?id=${taskId}`, {
       headers: { 'Authorization': `Bearer ${PRINTFUL_API_KEY}` },
     });
 
-    const pollData = await pollResponse.json();
-    const result = pollData.result;
+    if (!response.ok) {
+      throw new Error('Failed to fetch v2 task status from Printful');
+    }
 
-    if (result.status === 'completed') {
-      const mockups = result.mockups || [];
-      const mockupUrl = mockups[0]?.mockup_url || mockups[0]?.extra?.[0]?.url;
+    const data = await response.json();
+    
+    // v2 returns a list in data.data; we need the first (only) match
+    const task = data.data?.[0];
+
+    if (!task) {
+      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+    }
+
+    if (task.status === 'completed') {
+      // Corrected extraction: use catalog_variant_mockups
+      const variantMockups = task.catalog_variant_mockups || [];
+      const mockupUrl = variantMockups[0]?.mockup_url || variantMockups[0]?.extra?.[0]?.url;
       
       return NextResponse.json({
         success: true,
@@ -34,13 +46,15 @@ export async function GET(req) {
       });
     }
 
+    // Returns 'pending' or 'failed'
     return NextResponse.json({
       success: true,
-      status: result.status, // 'pending' or 'generating'
-      message: 'Mockup is still processing.'
+      status: task.status,
+      message: task.status === 'pending' ? 'Mockup is still processing.' : 'Generation failed.'
     });
 
   } catch (error) {
+    console.error('[MOCKUP v2 STATUS ERROR]:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
