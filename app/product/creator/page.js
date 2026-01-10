@@ -317,7 +317,7 @@ function ProductCreatorInner() {
 
       const response = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           externalProductId: extProductId,
           externalCustomerId: accountAddress || null,
@@ -564,12 +564,14 @@ function ProductCreatorInner() {
     }
   };
 
-  // --- COMPLETE UPDATED handleSaveProduct with MOCKUP GENERATION ---
+// --- COMPLETE UPDATED handleSaveProduct with MOCKUP GENERATION ---
   const handleSaveProduct = async () => {
+    // ✅ MOVED CHECK HERE: Ensure design is saved before proceeding
     if (!savedDesign?.template_id && !editProduct?.image) {
       toast.error('Please save your design in the Printful editor first');
       return;
     }
+
     if (!isConnected) {
       setShowAuthPrompt(true);
       return;
@@ -587,6 +589,11 @@ function ProductCreatorInner() {
 
     try {
       setSaving(true);
+      
+      // Show loading state for the mockup generation
+      const mockupToastId = toast.loading('Generating professional mockups...', {
+        description: 'This takes about 15 seconds. Please wait...'
+      });
 
       // 1. Generate High-Quality Mockup first
       const mockupResponse = await fetch('/api/printful/generate-mockup', {
@@ -600,11 +607,18 @@ function ProductCreatorInner() {
 
       const mockupData = await mockupResponse.json();
       
-      // Use high-quality mockup if available, otherwise fallback to temporary designer thumbnail
+      // Use high-quality mockup if available, otherwise fallback
       const finalImageUrl = mockupData.success 
         ? mockupData.mockupUrl 
         : (savedDesign?.thumbnail_url || '');
 
+      if (mockupData.success) {
+        toast.success('Mockup generated!', { id: mockupToastId });
+      } else {
+        toast.error('Using design preview', { id: mockupToastId });
+      }
+
+      // 2. Prepare IP Usages
       const ipUsageMap = new Map();
       selectedIPs.forEach((ip) => {
         const existing = ipUsageMap.get(ip.id);
@@ -621,10 +635,11 @@ function ProductCreatorInner() {
         }
       });
 
+      // 3. Save to Database
       const basePayload = {
         externalProductId,
         printfulTemplateId: savedDesign?.template_id || null,
-        thumbnail_url: finalImageUrl, // ✅ Save professional mockup URL to DB
+        thumbnail_url: finalImageUrl, 
         catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
         catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
         catalogVariantIds: savedDesign?.variant_ids || [],
@@ -653,19 +668,7 @@ function ProductCreatorInner() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Failed to save product');
 
-      if (data.verificationStatus === 'corrected_by_server') {
-        toast.warning('Product Saved with Adjustments', {
-          description: data.message,
-          duration: 6000
-        });
-      } else if (data.verificationStatus === 'verification_failed') {
-        toast.info('Product Saved', {
-          description: 'Note: Verification service was unavailable, but your product is safe.'
-        });
-      } else {
-        toast.success(data.updated ? 'Product updated!' : 'Product created!');
-      }
-      
+      toast.success(data.updated ? 'Product updated!' : 'Product created!');
       router.push('/my-products');
 
     } catch (error) {
