@@ -1,79 +1,126 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { ObjectId } from 'mongodb';
+import { verifyToken } from '@/lib/auth';
+import { v4 as uuidv4 } from 'uuid';
 
-// FORCE NEXT.JS TO TREAT THIS AS DYNAMIC
 export const dynamic = 'force-dynamic';
 
-export async function POST(req) {
+/**
+ * POST /api/metawork/products/create-from-edm
+ * Finalizes the product creation by triggering the v2 Mockup Task 
+ * and saving the product record with a mockupTaskId for auto-pulling.
+ */
+export async function POST(request) {
   try {
-    console.log("[API] POST Request received at create-from-edm");
-    const { db } = await connectToDatabase();
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
     
-    // Check if body exists
-    const body = await req.json();
-    if (!body) {
-      return NextResponse.json({ error: "Missing request body" }, { status: 400 });
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { productId, externalProductId, title, thumbnail_url } = body;
+    const decoded = verifyToken(token);
+    if (!decoded || !decoded.userId) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
 
-    // --- BRANCH 1: UPDATE ---
-    if (productId && productId !== 'null' && productId !== '') {
-      console.log(`[API] Attempting Update for ID: ${productId}`);
-      let queryId;
-      try {
-        queryId = new ObjectId(productId);
-      } catch (e) {
-        // If the ID is a UUID (8eaa...) instead of a MongoID, fall back to Create
-        return await handleCreate(db, body);
-      }
+    const body = await request.json();
+    const { 
+      catalogProductId, 
+      edmDesignData, 
+      title, 
+      description, 
+      price, 
+      categories, 
+      tags, 
+      ipUsages,
+      baseProductCost,
+      adminMarkup,
+      mockupStyleIds // Optional: passed from frontend if specific styles selected
+    } = body;
 
-      const result = await db.collection("products").findOneAndUpdate(
-        { _id: queryId },
-        { $set: { title, image: thumbnail_url, updatedAt: new Date() } },
-        { returnDocument: 'after' }
-      );
+    // --- 1. Trigger Printful v2 Mockup Task (Async) ---
+    // Corrected per v2 documentation requirements
+    const v2MockupResponse = await fetch('https://api.printful.com/v2/mockup-tasks', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        format: 'jpg', // Required top-level format
+        products: [{
+          source: 'catalog', // Required source identifier
+          catalog_product_id: Number(catalogProductId),
+          catalog_variant_ids: edmDesignData?.variant_ids || [], // Required variant mapping
+          mockup_style_ids: mockupStyleIds || [], // Defaults to empty for auto-selection
+          placements: edmDesignData?.placements?.map(p => ({
+            placement: p.placement,
+            technique: p.technique || 'dtg', // Default technique requirement
+            layers: p.layers?.map(l => ({
+              type: 'file', // Corrected from 'image' to 'file'
+              url: l.url,
+              position: l.position
+            }))
+          }))
+        }]
+      })
+    });
 
-      if (!result) {
-        console.log("[API] Product not found for update, falling back to create.");
-        return await handleCreate(db, body);
-      }
+    const taskData = await v2MockupResponse.json();
+    const mockupTaskId = taskData.data?.id; // v2 uses numeric/string id
 
-      return NextResponse.json({ success: true, action: 'update', product: result });
-    } 
+    if (!v2MockupResponse.ok) {
+      console.warn('[Printful v2 Warning]: Task trigger failed, proceeding without mockupTaskId', taskData);
+    }
 
-    // --- BRANCH 2: CREATE ---
-    return await handleCreate(db, body);
+    // --- 2. Save Product to Database ---
+    const { db } = await connectToDatabase();
+    
+    const productId = body.productId || uuidv4();
+    const now = new Date();
+
+    const productRecord = {
+      id: productId,
+      userId: decoded.userId,
+      title: title || 'Untitled Product',
+      description: description || '',
+      price: parseFloat(price) || 0,
+      categories: categories || [],
+      tags: tags || [],
+      ipUsages: ipUsages || [],
+      baseProductCost: baseProductCost || 0,
+      adminMarkup: adminMarkup || 0,
+      catalogProductId: Number(catalogProductId),
+      edmDesignData: edmDesignData || null,
+      mockupTaskId: mockupTaskId || null, // Stored for the auto-pull on GET
+      imageUrl: null, // Initially null to trigger the "Generating" state in UI
+      status: 'active',
+      isPublic: true,
+      showroomListed: true,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // Use upsert if productId was provided (edit mode)
+    await db.collection('products').updateOne(
+      { id: productId, userId: decoded.userId },
+      { $set: productRecord },
+      { upsert: true }
+    );
+
+    return NextResponse.json({
+      success: true,
+      productId,
+      mockupTaskId,
+      message: 'Product saved. Mockup task initiated.'
+    });
 
   } catch (error) {
-    console.error('[API CRITICAL ERROR]:', error);
+    console.error('Create Product Error:', error);
     return NextResponse.json(
-      { success: false, error: error.message }, 
+      { error: 'Internal server error', message: error.message },
       { status: 500 }
     );
   }
-}
-
-async function handleCreate(db, data) {
-  console.log("[API] Handling Create for externalProductId:", data.externalProductId);
-  const newProduct = {
-    title: data.title || 'Untitled Product',
-    externalProductId: data.externalProductId,
-    image: data.thumbnail_url || data.mockupUrl || data.image || null,
-    createdAt: new Date(),
-    status: 'draft'
-  };
-
-  const result = await db.collection("products").insertOne(newProduct);
-  return NextResponse.json({ 
-    success: true, 
-    action: 'create', 
-    product: { ...newProduct, _id: result.insertedId } 
-  });
-}
-
-// Optional: Add a GET handler to prevent 405 if you accidentally hit this in a browser
-export async function GET() {
-  return NextResponse.json({ message: "This endpoint only accepts POST requests" }, { status: 405 });
 }
