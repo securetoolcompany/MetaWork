@@ -60,7 +60,7 @@ async function handleCreate(db, data) {
   const newProduct = {
     title: data.title || 'Untitled Product',
     externalProductId: data.externalProductId,
-    image: data.thumbnail_url,
+    image: data.thumbnail_url || data.mockupUrl || data.image || null,
     createdAt: new Date(),
     status: 'draft'
   };

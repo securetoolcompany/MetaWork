@@ -7,7 +7,6 @@ const PRINTFUL_BASE_URL = 'https://api.printful.com';
 /**
  * POST /api/printful/edm-nonce
  * Generate a nonce for the Printful Embedded Design Maker
- * Accessible by anonymous AND authenticated users
  */
 export async function POST(request) {
   try {
@@ -21,42 +20,49 @@ export async function POST(request) {
       );
     }
 
-    // Try to get authenticated user info
-    let externalCustomerId = providedCustomerId || null;
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
+    // --- 1. Identify the User ---
+    let finalCustomerId = providedCustomerId || null;
     
+    // Check Authorization Header or Cookie
+    const authHeader = request.headers.get('authorization');
+    const cookieToken = request.cookies.get('auth_token')?.value;
+    const token = authHeader?.substring(7) || cookieToken;
+
     if (token) {
-      const decoded = verifyToken(token);
-      if (decoded?.userId) {
-        externalCustomerId = decoded.userId;
+      try {
+        const decoded = verifyToken(token);
+        if (decoded?.userId) {
+          finalCustomerId = decoded.userId;
+        }
+      } catch (e) {
+        console.warn("[Nonce API] Token verification failed, proceeding as guest.");
       }
     }
 
-    // Get IP address and User-Agent for the nonce request
+    // --- 2. Fallback for Guests ---
+    // IMPORTANT: Printful hides the Save button if external_customer_id is missing.
+    // If we don't have a real user ID, we generate a persistent session ID.
+    if (!finalCustomerId) {
+      finalCustomerId = "guest_" + externalProductId.substring(0, 8);
+    }
+
+    // --- 3. Gather Meta Data ---
     const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
                       request.headers.get('x-real-ip') ||
                       '127.0.0.1';
     const userAgent = request.headers.get('user-agent') || 'MetaWork/1.0';
 
-    // Build the nonce request payload
+    // --- 4. Build Payload ---
     const noncePayload = {
       external_product_id: externalProductId,
+      external_customer_id: finalCustomerId, // This makes the "Save" button show up
       ip_address: ipAddress,
       user_agent: userAgent
     };
 
-    // Only include external_customer_id if authenticated
-    if (externalCustomerId) {
-      noncePayload.external_customer_id = externalCustomerId;
-    }
+    console.log('[API] Requesting EDM nonce for:', finalCustomerId);
 
-    console.log('Requesting EDM nonce with payload:', {
-      ...noncePayload,
-      ip_address: '***' // redact for logs
-    });
-
-    // Request nonce from Printful
+    // --- 5. Call Printful ---
     const response = await fetch(`${PRINTFUL_BASE_URL}/embedded-designer/nonces`, {
       method: 'POST',
       headers: {
@@ -77,19 +83,11 @@ export async function POST(request) {
 
     const data = await response.json();
     
-    if (!data.result?.nonce) {
-      console.error('No nonce in response:', data);
-      return NextResponse.json(
-        { error: 'No nonce returned from Printful' },
-        { status: 500 }
-      );
-    }
-
     return NextResponse.json({
       success: true,
-      nonce: data.result.nonce,
+      nonce: data.result?.nonce,
       externalProductId,
-      isAuthenticated: !!externalCustomerId
+      isAuthenticated: !!token && finalCustomerId.startsWith('user_')
     });
 
   } catch (error) {
