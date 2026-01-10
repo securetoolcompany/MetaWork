@@ -4,84 +4,57 @@ const PRINTFUL_API_KEY = process.env.PRINTFUL_API_KEY;
 const PRINTFUL_BASE_URL = 'https://api.printful.com';
 
 /**
- * POST /api/printful/generate-mockup
- * Body: { templateId: string, productId: number }
- * * This route triggers the Printful Mockup Generator and waits for the result.
+ * GET /api/printful/generate-mockup?taskId=...
+ * v2 Status Polling using query parameter ID
  */
-export async function POST(req) {
+export async function GET(req) {
   try {
-    const { templateId, productId } = await req.json();
+    const { searchParams } = new URL(req.url);
+    const taskId = searchParams.get('taskId');
 
-    if (!templateId || !productId) {
-      return NextResponse.json({ error: 'Missing templateId or productId' }, { status: 400 });
+    if (!taskId) {
+      return NextResponse.json({ error: 'Missing taskId' }, { status: 400 });
     }
 
-    // 1. Create the Mockup Generation Task
-    // Reference:
-    const createTaskResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/create-task/${productId}`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        template_id: templateId,
-        format: 'jpg', // High-quality compressed format
-      }),
+    // Corrected Path: v2 uses query param for task retrieval
+    const response = await fetch(`${PRINTFUL_BASE_URL}/v2/mockup-tasks?id=${taskId}`, {
+      headers: { 'Authorization': `Bearer ${PRINTFUL_API_KEY}` },
     });
 
-    if (!createTaskResponse.ok) {
-      const errorData = await createTaskResponse.text();
-      throw new Error(`Printful Task Error: ${errorData}`);
+    if (!response.ok) {
+      throw new Error('Failed to fetch v2 task status from Printful');
     }
 
-    const { result: taskResult } = await createTaskResponse.json();
-    const taskId = taskResult.task_key;
+    const data = await response.json();
+    
+    // v2 returns a list in data.data; we need the first (only) match
+    const task = data.data?.[0];
 
-    // 2. Poll for the Result
-    // Mockup generation is not instant. We poll until the status is 'completed'.
-    let mockupUrl = null;
-    let attempts = 0;
-    const maxAttempts = 10; // Fail after ~20 seconds
+    if (!task) {
+      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+    }
 
-    while (!mockupUrl && attempts < maxAttempts) {
-      // Wait 2 seconds between polls
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (task.status === 'completed') {
+      // Corrected extraction: use catalog_variant_mockups
+      const variantMockups = task.catalog_variant_mockups || [];
+      const mockupUrl = variantMockups[0]?.mockup_url || variantMockups[0]?.extra?.[0]?.url;
       
-      const pollResponse = await fetch(`${PRINTFUL_BASE_URL}/mockup-generator/task?task_key=${taskId}`, {
-        headers: { 'Authorization': `Bearer ${PRINTFUL_API_KEY}` },
+      return NextResponse.json({
+        success: true,
+        status: 'completed',
+        mockupUrl
       });
-
-      const pollData = await pollResponse.json();
-      const status = pollData.result.status;
-
-      if (status === 'completed') {
-        // Find the first available high-resolution mockup
-        const mockups = pollData.result.mockups || [];
-        mockupUrl = mockups[0]?.mockup_url || mockups[0]?.extra?.[0]?.url;
-        break;
-      } else if (status === 'failed') {
-        throw new Error('Printful mockup generation failed.');
-      }
-
-      attempts++;
     }
 
-    if (!mockupUrl) {
-      throw new Error('Timeout: Mockup generation took too long.');
-    }
-
+    // Returns 'pending' or 'failed'
     return NextResponse.json({
       success: true,
-      mockupUrl: mockupUrl,
-      taskId: taskId
+      status: task.status,
+      message: task.status === 'pending' ? 'Mockup is still processing.' : 'Generation failed.'
     });
 
   } catch (error) {
-    console.error('[MOCKUP GEN ERROR]:', error);
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    );
+    console.error('[MOCKUP v2 STATUS ERROR]:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
