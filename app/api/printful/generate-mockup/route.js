@@ -58,7 +58,7 @@ export async function POST(req) {
       if (status === 'completed') {
         // Find the first available high-resolution mockup
         const mockups = pollData.result.mockups || [];
-        mockupUrl = mockups[0]?.extra?.find(m => m.option === 'default')?.url || mockups[0]?.mockup_url;
+        mockupUrl = mockups[0]?.mockup_url || mockups[0]?.extra?.[0]?.url;
         break;
       } else if (status === 'failed') {
         throw new Error('Printful mockup generation failed.');

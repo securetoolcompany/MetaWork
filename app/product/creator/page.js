@@ -387,20 +387,14 @@ function ProductCreatorInner() {
   };
 
 const handleEdmSave = useCallback((payload) => {
-  console.log('Printful template saved:', payload);
-  
-  // Capture the data Printful just generated
+  console.log('EDM saved payload:', payload);
   setSavedDesign({
-    template_id: payload.templateId,
-    thumbnail_url: payload.previewUrl, // Printful provides a temporary mockup here
-    variant_ids: payload.variantIds,
-    placements: payload.placements
+    template_id: payload.templateId, // Printful often uses templateId (camelCase)
+    thumbnail_url: payload.previewUrl || payload.thumbnailUrl, // Check both possibilities
+    variant_ids: payload.variantIds || [],
+    placements: payload.placements || []
   });
-
-  toast.success('Design captured! Now add your product details.');
-  
-  // ➡️ NOW move to the title/description step
-  setStep('metadata'); 
+  setStep('metadata');
 }, []);
 
   const handleEdmError = useCallback((error) => {
