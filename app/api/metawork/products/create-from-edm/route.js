@@ -9,12 +9,12 @@ export async function POST(request) {
     const decoded = verifyToken(token);
     const body = await request.json();
 
-    // 1. Trigger Printful v2 Mockup Task (Async)
+    // Trigger Printful v2 Task
     const v2Res = await fetch('https://api.printful.com/v2/mockup-tasks', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
-        'Content-Type': 'application/json',
+      headers: { 
+        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`, 
+        'Content-Type': 'application/json' 
       },
       body: JSON.stringify({
         format: 'jpg',
@@ -23,7 +23,7 @@ export async function POST(request) {
           catalog_product_id: Number(body.catalogProductId),
           catalog_variant_ids: body.edmDesignData.variant_ids || [],
           placements: body.edmDesignData.placements?.map(p => ({
-            placement: p.placement,
+            placement: p.placement, 
             technique: 'dtg',
             layers: p.layers?.map(l => ({ type: 'file', url: l.url, position: l.position }))
           }))
@@ -32,20 +32,14 @@ export async function POST(request) {
     });
     const taskData = await v2Res.json();
 
-    // 2. Save Product to MongoDB with the Task ID
     const { db } = await connectToDatabase();
-    const product = {
+    await db.collection('products').insertOne({
       ...body,
       userId: decoded.userId,
-      mockupTaskId: taskData.data?.id, // Numeric ID for auto-pull
-      imageUrl: null, // UI stays in "generating" state
+      mockupTaskId: taskData.data?.id, // Store numeric ID for polling
+      imageUrl: null, 
       createdAt: new Date()
-    };
-
-    await db.collection('products').insertOne(product);
-    return NextResponse.json({ success: true, mockupTaskId: taskData.data?.id });
-
-  } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
-  }
+    });
+    return NextResponse.json({ success: true, taskId: taskData.data?.id });
+  } catch (e) { return NextResponse.json({ error: e.message }, { status: 500 }); }
 }
