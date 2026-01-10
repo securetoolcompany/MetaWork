@@ -386,15 +386,22 @@ function ProductCreatorInner() {
     }
   };
 
-  const handleEdmSave = useCallback((templateId) => {
-    console.log('EDM template saved, templateId:', templateId);
-    setSavedDesign({ template_id: templateId });
-    toast.success('Design saved!', {
-        description: 'Review the "Design Properties" panel to remove any unused IPs so you aren\'t charged for them.',
-        duration: 6000
-    });
-    setStep('metadata');
-  }, []);
+const handleEdmSave = useCallback((payload) => {
+  console.log('Printful template saved:', payload);
+  
+  // Capture the data Printful just generated
+  setSavedDesign({
+    template_id: payload.templateId,
+    thumbnail_url: payload.previewUrl, // Printful provides a temporary mockup here
+    variant_ids: payload.variantIds,
+    placements: payload.placements
+  });
+
+  toast.success('Design captured! Now add your product details.');
+  
+  // ➡️ NOW move to the title/description step
+  setStep('metadata'); 
+}, []);
 
   const handleEdmError = useCallback((error) => {
     console.error('EDM error:', error);
@@ -888,10 +895,17 @@ function ProductCreatorInner() {
                 <FileDown className="h-4 w-4 mr-2" />
                 Save as IP
               </Button>
-              <Button size="sm" onClick={() => setStep('metadata')}>
-                <Save className="h-4 w-4 mr-2" />
-                Save Design
-              </Button>
+              <Button size="sm" onClick={() => {
+  if (pfDesignMakerRef.current) {
+    // 📢 Tell Printful to open its internal save dialog
+    pfDesignMakerRef.current.sendMessage({ event: 'saveDesign' });
+  } else {
+    toast.error("Designer not ready");
+  }
+}}>
+  <Save className="h-4 w-4 mr-2" />
+  Save Design
+</Button>
             </>
           )}
         </div>
