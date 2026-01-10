@@ -951,11 +951,11 @@ const handleEdmSave = useCallback((payload) => {
             </div>
           )}
 
-          <div className="p-4 h-[calc(100vh-160px)]">
+          <div className="p-4 h-[calc(100vh-160px)] min-h-[600px]">
             <div
               id="edm-container"
               ref={edmContainerRef}
-              className="w-full h-full bg-white rounded-lg shadow-lg overflow-hidden"
+              className="w-full h-full bg-white rounded-lg shadow-lg overflow-visible"
             />
           </div>
 
