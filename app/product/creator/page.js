@@ -105,32 +105,34 @@ const filteredProducts = catalogProducts.filter(p => {
   const searchLower = searchQuery.toLowerCase();
   if (searchQuery) return p.name.toLowerCase().includes(searchLower);
 
-  // Printful strings are inconsistent, so we make them all lowercase to compare
   const tags = (p.allCategories || []).map(t => t.toLowerCase());
   const main = (p.mainCategory || "").toLowerCase();
   
-  // 1. Define demographic "Dealbreakers"
+  // 1. Define Demographic Checks
   const isKids = tags.some(t => t.includes("kids") || t.includes("youth") || t.includes("baby"));
   const isMens = tags.some(t => t.includes("men") && !t.includes("women"));
   const isWomens = tags.some(t => t.includes("women"));
 
-  // 2. Filter logic for the Sidebar
+  // 2. Route by Sidebar Category
   if (selectedCategory === "Men's Clothing") {
-    // Show if it's explicitly 'Men' OR a generic 'T-shirt' that isn't for kids
-    return (isMens || main.includes("shirt")) && !isKids;
+    return (isMens || main.includes("shirt") || main.includes("clothing")) && !isKids;
   }
 
   if (selectedCategory === "Women's Clothing") {
-    return (isWomens || main.includes("shirt")) && !isKids;
+    return (isWomens || main.includes("shirt") || main.includes("clothing")) && !isKids;
   }
 
   if (selectedCategory === "Kids' & Youth Clothing") {
     return isKids;
   }
 
-  // 3. Fallback for everything else (Hats, Mugs, etc.)
-  const targetTags = (CATEGORY_ID_MAP[selectedCategory] || []).map(t => t.toLowerCase());
-  return targetTags.includes(main) || tags.some(t => targetTags.includes(t));
+  // 3. Smart Matching for Non-Apparel (Hats, Accessories, Home)
+  const targetKeywords = (CATEGORY_ID_MAP[selectedCategory] || []).map(k => k.toLowerCase());
+  
+  // Check if the product's main category or any tags contain our keywords
+  return targetKeywords.some(keyword => 
+    main.includes(keyword) || tags.some(tag => tag.includes(keyword))
+  );
 });
 
   const initializeEDM = useCallback(async (extId, catId) => {
