@@ -44,11 +44,19 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
       const fetchDetails = async () => {
         setLoading(true);
         try {
+          // Use catalogProductId (the Printful ID) for the lookup
           const id = product.catalogProductId || product.id;
-          const res = await fetch(`/api/printful/catalog?id=${id}`);
+          
+          // CHANGE THIS LINE: Point to the new Metawork handler
+          const res = await fetch(`/api/metawork/products/${id}`); 
+          
           if (res.ok) {
             const data = await res.json();
-            setDetailedProduct(data); 
+            // Your handler returns { success: true, product: { ... } }
+            // So we set detailedProduct to data.product
+            setDetailedProduct(data.product); 
+          } else {
+            console.error("API Error:", await res.text());
           }
         } catch (error) {
           console.error("Failed to fetch variants:", error);
