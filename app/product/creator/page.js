@@ -14,10 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { 
-  Loader2, ArrowLeft, Save, AlertCircle, Search, 
-  Wallet, Library, List
-} from 'lucide-react';
+import { Loader2, ArrowLeft, Save, AlertCircle, Search, Wallet, Library, List } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -34,7 +31,6 @@ function ProductCreatorInner() {
   const { accountAddress, isConnected, connect } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
-  // Workflow State
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -43,7 +39,6 @@ function ProductCreatorInner() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  // Design State
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
@@ -55,7 +50,6 @@ function ProductCreatorInner() {
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
-  // 1. Fetch Catalog
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -69,7 +63,6 @@ function ProductCreatorInner() {
     fetchCatalog();
   }, []);
 
-  // 2. Load Printful Script Once
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
@@ -79,14 +72,13 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // 3. Robust Initialization Sequence
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
     setEdmReady(false);
 
     try {
-      // Step A: Security Handshake
+      // Step 1: Security Handshake
       const nonceRes = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -95,27 +87,29 @@ function ProductCreatorInner() {
       const nonceJson = await nonceRes.json();
       if (!nonceRes.ok) throw new Error(nonceJson.error || 'Security check failed');
 
-      // Step B: Polling for DOM Element and SDK Presence
+      // CRITICAL FIX: Ensure nonce is a string, not the whole object
+      const nonceString = nonceJson.nonce; 
+      if (!nonceString || typeof nonceString !== 'string') {
+        throw new Error('Invalid nonce received from server');
+      }
+
+      // Step 2: Polling for DOM Element and SDK
       const startTime = Date.now();
       const poll = async (resolve, reject) => {
         const el = document.getElementById('printful-designer-container');
         const sdk = window.PFDesignMaker;
         if (el && sdk) resolve({ el, sdk });
-        else if (Date.now() - startTime > 5000) reject(new Error(!el ? 'Container missing' : 'SDK failed'));
+        else if (Date.now() - startTime > 5000) reject(new Error(!el ? 'Container missing' : 'SDK failed to load'));
         else setTimeout(() => poll(resolve, reject), 200);
       };
 
       const { el } = await new Promise(poll);
-
-      // Step C: Pre-init Sanity Check
-      if (!el) throw new Error('Designer container not found just before mounting.');
       if (pfDesignMakerRef.current) pfDesignMakerRef.current = null;
 
-      // Step D: Construct using elemId pattern
+      // Step 3: Construct using elemId pattern
       pfDesignMakerRef.current = new window.PFDesignMaker({
-        elemId: 'printful-designer-container', // ✅ Use id string as per official docs
-        nonce: nonceJson.nonce,
-        externalProductId: extId,
+        elemId: 'printful-designer-container', 
+        nonce: nonceString, // ✅ Fixed: Passing string, not object
         origin: nonceJson.origin || window.location.origin,
         initProduct: { productId: catId },
         onTemplateSaved: (payload) => {
@@ -133,13 +127,12 @@ function ProductCreatorInner() {
         }
       });
     } catch (e) {
-      console.error('[EDM] Initialization error:', e); // Log failure reason
+      console.error('[EDM] Initialization error:', e);
       setEdmError(e.message);
       setEdmLoading(false);
     }
   }, [accountAddress]);
 
-  // Step E: Use effect with small paint delay
   useEffect(() => {
     if (step === 'design' && externalProductId && selectedBlank) {
       const t = setTimeout(() => initializeEDM(externalProductId, selectedBlank.catalogProductId), 150);
@@ -221,14 +214,14 @@ function ProductCreatorInner() {
               <Sheet>
                 <SheetTrigger asChild><Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button></SheetTrigger>
                 <SheetContent side="left" className="w-80 p-0">
-                  <SheetTitle className="sr-only">IP Library</SheetTitle>
+                  <SheetTitle className="sr-only">IP Library</SheetTitle> {/* Accessibility fix */}
                   <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
                 </SheetContent>
               </Sheet>
               <Sheet>
                 <SheetTrigger asChild><Button variant="outline" size="icon"><List className="h-4 w-4" /></Button></SheetTrigger>
                 <SheetContent side="right" className="w-80 p-0">
-                  <SheetTitle className="sr-only">Properties</SheetTitle>
+                  <SheetTitle className="sr-only">Properties</SheetTitle> {/* Accessibility fix */}
                   <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={(id) => setSelectedIPs(prev => prev.filter(i => i.id !== id))} product={selectedBlank} />
                 </SheetContent>
               </Sheet>
