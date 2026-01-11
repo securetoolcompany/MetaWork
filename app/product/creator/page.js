@@ -18,17 +18,20 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 
-// 1. CATEGORY MAPPING
+// 1. CATEGORY MAPPING (String-based keywords for flexible matching)
 const CATEGORY_ID_MAP = {
-  "Hats": ["hat", "cap", "beanie", "visor", "headwear"],
+  "Men's Clothing": ["t-shirt", "shirt", "hoodie", "sweatshirt", "pants", "shorts"], 
+  "Women's Clothing": ["t-shirt", "dress", "skirt", "swimwear", "leggings", "shirt"],
+  "Kids' & Youth Clothing": ["kids", "youth", "baby", "toddler"],
+  "Hats": ["hat", "cap", "beanie", "visor", "snapback"],
   "Wall Art": ["poster", "canvas", "print", "flag", "art"],
-  "Home Decor": ["pillow", "blanket", "towel", "home", "decor", "apron"],
+  "Home Decor": ["pillow", "blanket", "towel", "home", "decor"],
   "Drinkware": ["mug", "bottle", "tumbler", "cup", "drink"],
   "Stationery": ["notebook", "sticker", "card", "paper"],
   "Kitchen": ["apron", "coaster", "kitchen"],
   "Bags": ["bag", "backpack", "tote", "pouch"],
   "Tech Accessories": ["phone", "case", "mouse", "tech"],
-  "Footwear": ["shoe", "flop", "slipper", "footwear"],
+  "Footwear": ["shoe", "flop", "slipper", "boot"],
   "Small Accessories": ["patch", "pin", "accessory", "keychain"]
 };
 
@@ -49,11 +52,16 @@ function ProductCreatorInner() {
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
+  
+  // Modal / Specs State
+  const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
+  
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
   const [edmReady, setEdmReady] = useState(false);
   const [edmError, setEdmError] = useState(null);
+  
   const [savedDesign, setSavedDesign] = useState(null);
   const [selectedIPs, setSelectedIPs] = useState([]); 
   const [productForm, setProductForm] = useState({ title: '', price: '' });
@@ -61,77 +69,59 @@ function ProductCreatorInner() {
 
   // --- 1. FETCH CATALOG ---
   useEffect(() => {
-const fetchCatalog = async () => {
-  try {
-    const res = await fetch('/api/printful/products-with-pricing');
-    const data = await res.json();
-    
-    // --- DATA INSPECTOR START ---
-    console.log("--- PRINTFUL DATA INSPECTOR ---");
-    console.log("Total Products Received:", data.products?.length || 0);
-    
-    if (data.products && data.products.length > 0) {
-      console.log("First Product Sample:", data.products[0]);
-      
-      // Summarize all unique Category IDs found in your data
-      const foundIds = [...new Set(data.products.map(p => 
-        p.main_category_id || p.category_id || (p.category && p.category.id)
-      ))].sort((a, b) => a - b);
-      
-      console.log("Unique Category IDs in your data:", foundIds);
-      console.log("-------------------------------");
-    } else {
-      console.warn("WARNING: No products were returned by the API.");
-    }
-    // --- DATA INSPECTOR END ---
-
-    if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
-    setCatalogProducts(data.products || []);
-  } catch (e) { 
-    toast.error(e.message); 
-    console.error("Catalog Fetch Error:", e);
-  } finally { 
-    setLoadingCatalog(false); 
-  }
-};
+    const fetchCatalog = async () => {
+      try {
+        const res = await fetch('/api/printful/products-with-pricing');
+        const data = await res.json();
+        
+        // Data Inspector for Debugging
+        console.log("--- PRINTFUL DATA INSPECTOR ---");
+        console.log("Total Received:", data.products?.length || 0);
+        
+        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+        setCatalogProducts(data.products || []);
+      } catch (e) { 
+        toast.error(e.message); 
+      } finally { 
+        setLoadingCatalog(false); 
+      }
+    };
     fetchCatalog();
   }, []);
 
-  // --- 2. FILTER LOGIC ---
-const filteredProducts = catalogProducts.filter(p => {
-  const searchLower = searchQuery.toLowerCase();
-  if (searchQuery) return p.name.toLowerCase().includes(searchLower);
+  // --- 2. FILTER LOGIC (Exclusive Demographic + Keyword Matching) ---
+  const filteredProducts = catalogProducts.filter(p => {
+    const searchLower = searchQuery.toLowerCase();
+    if (searchQuery) return p.name.toLowerCase().includes(searchLower);
 
-  const tags = (p.allCategories || []).map(t => t.toLowerCase());
-  const main = (p.mainCategory || "").toLowerCase();
-  
-  // 1. Define Demographic Checks
-  const isKids = tags.some(t => t.includes("kids") || t.includes("youth") || t.includes("baby"));
-  const isMens = tags.some(t => t.includes("men") && !t.includes("women"));
-  const isWomens = tags.some(t => t.includes("women"));
+    const tags = (p.allCategories || []).map(t => t.toLowerCase());
+    const main = (p.mainCategory || "").toLowerCase();
+    
+    // Demographic Dealbreakers
+    const isKids = tags.some(t => t.includes("kids") || t.includes("youth") || t.includes("baby") || t.includes("toddler"));
+    const isMens = tags.some(t => t.includes("men") && !t.includes("women"));
+    const isWomens = tags.some(t => t.includes("women"));
 
-  // 2. Route by Sidebar Category
-  if (selectedCategory === "Men's Clothing") {
-    return (isMens || main.includes("shirt") || main.includes("clothing")) && !isKids;
-  }
+    if (selectedCategory === "Men's Clothing") {
+      const isApparel = main.includes("shirt") || tags.some(t => t.includes("clothing") || t.includes("shirts"));
+      return isApparel && !isKids && (isMens || !isWomens); 
+    }
 
-  if (selectedCategory === "Women's Clothing") {
-    return (isWomens || main.includes("shirt") || main.includes("clothing")) && !isKids;
-  }
+    if (selectedCategory === "Women's Clothing") {
+      const isApparel = main.includes("shirt") || tags.some(t => t.includes("clothing") || t.includes("shirts"));
+      return isApparel && !isKids && (isWomens || !isMens);
+    }
 
-  if (selectedCategory === "Kids' & Youth Clothing") {
-    return isKids;
-  }
+    if (selectedCategory === "Kids' & Youth Clothing") {
+      return isKids;
+    }
 
-  // 3. Smart Matching for Non-Apparel (Hats, Accessories, Home)
-  const targetKeywords = (CATEGORY_ID_MAP[selectedCategory] || []).map(k => k.toLowerCase());
-  
-  // Check if the product's main category or any tags contain our keywords
-  return targetKeywords.some(keyword => 
-    main.includes(keyword) || tags.some(tag => tag.includes(keyword))
-  );
-});
+    // Keyword Match for Non-Apparel
+    const targetKeywords = (CATEGORY_ID_MAP[selectedCategory] || []).map(k => k.toLowerCase());
+    return targetKeywords.some(kw => main.includes(kw) || tags.some(t => t.includes(kw)));
+  });
 
+  // --- 3. EDM INITIALIZATION ---
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
@@ -151,7 +141,7 @@ const filteredProducts = catalogProducts.filter(p => {
         const el = document.getElementById('printful-designer-container');
         const sdk = window.PFDesignMaker;
         if (el && sdk) resolve({ el, sdk });
-        else if (Date.now() - startTime > 5000) reject(new Error('Mount timeout'));
+        else if (Date.now() - startTime > 7000) reject(new Error('Mount timeout'));
         else setTimeout(() => poll(resolve, reject), 200);
       };
 
@@ -168,13 +158,6 @@ const filteredProducts = catalogProducts.filter(p => {
         onReady: () => { setEdmReady(true); setEdmLoading(false); },
         onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
       });
-
-      setTimeout(() => {
-        if (document.querySelector('#printful-designer-container iframe')) {
-          setEdmLoading(false);
-          setEdmReady(true);
-        }
-      }, 4500);
     } catch (e) { setEdmError(e.message); setEdmLoading(false); }
   }, [accountAddress]);
 
@@ -211,17 +194,13 @@ const filteredProducts = catalogProducts.filter(p => {
               <div className="flex-1 overflow-y-auto p-3 space-y-6">
                 {Object.entries(TOP_LEVEL_GROUPS).map(([group, subCats]) => (
                   <div key={group} className="space-y-1">
-                    <h3 className="px-3 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-2">
-                      {group}
-                    </h3>
+                    <h3 className="px-3 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-2">{group}</h3>
                     {subCats.map(sub => (
                       <button
                         key={sub}
                         onClick={() => setSelectedCategory(sub)}
                         className={`w-full text-left px-3 py-2 text-sm rounded-md transition-all ${
-                          selectedCategory === sub 
-                          ? 'bg-primary text-primary-foreground font-medium shadow-sm' 
-                          : 'hover:bg-muted text-muted-foreground'
+                          selectedCategory === sub ? 'bg-primary text-primary-foreground font-medium' : 'hover:bg-muted text-muted-foreground'
                         }`}
                       >
                         {sub}
@@ -259,6 +238,7 @@ const filteredProducts = catalogProducts.filter(p => {
                         <BlankProductCard 
                           key={p.catalogProductId} 
                           product={p} 
+                          onInspect={() => setInspectingProduct(p)}
                           onSelect={(prod) => { 
                             setSelectedBlank(prod); 
                             setExternalProductId(uuidv4()); 
@@ -298,6 +278,43 @@ const filteredProducts = catalogProducts.filter(p => {
           </>
         )}
       </div>
+
+      {/* FULL SPECS MODAL */}
+      {inspectingProduct && (
+        <Sheet open={!!inspectingProduct} onOpenChange={() => setInspectingProduct(null)}>
+          <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
+            <SheetTitle className="text-xl font-bold mb-4">{inspectingProduct.name}</SheetTitle>
+            <div className="space-y-6">
+              <img src={inspectingProduct.thumbnailUrl} alt={inspectingProduct.name} className="w-full rounded-lg border shadow-sm" />
+              <div className="space-y-2">
+                <h3 className="font-semibold text-lg border-b pb-1">Product Description</h3>
+                <p className="text-sm text-muted-foreground whitespace-pre-line">{inspectingProduct.description}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 bg-muted rounded-md text-center">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Variants</p>
+                  <p className="text-lg font-semibold">{inspectingProduct.variantCount}</p>
+                </div>
+                <div className="p-3 bg-muted rounded-md text-center">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Category</p>
+                  <p className="text-sm font-medium">{inspectingProduct.mainCategory}</p>
+                </div>
+              </div>
+              <Button 
+                className="w-full" 
+                onClick={() => {
+                  setSelectedBlank(inspectingProduct);
+                  setExternalProductId(uuidv4());
+                  setStep('design');
+                  setInspectingProduct(null);
+                }}
+              >
+                Select this Blank
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
     </div>
   );
 }
