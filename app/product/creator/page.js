@@ -46,24 +46,23 @@ function ProductCreatorInner() {
   const { accountAddress, isConnected } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
+  // --- STATE ---
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
-  
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
-
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
   const [edmReady, setEdmReady] = useState(false);
   const [edmError, setEdmError] = useState(null);
-  
   const [savedDesign, setSavedDesign] = useState(null);
   const [selectedIPs, setSelectedIPs] = useState([]); 
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
+  // --- 1. FETCH CATALOG ---
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -71,31 +70,29 @@ function ProductCreatorInner() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
         setCatalogProducts(data.products || []);
-      } catch (e) { toast.error(e.message); } finally { setLoadingCatalog(false); }
+      } catch (e) { 
+        toast.error(e.message); 
+      } finally { 
+        setLoadingCatalog(false); 
+      }
     };
     fetchCatalog();
   }, []);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !window.PFDesignMaker) {
-      const script = document.createElement('script');
-      script.src = 'https://files.cdn.printful.com/embed/embed.js';
-      script.async = true;
-      document.head.appendChild(script);
-    }
-  }, []);
-
-  // 2. UNIFIED FILTER LOGIC
+  // --- 2. FILTER LOGIC ---
+  // This version handles the numeric ID mapping to make products appear
   const filteredProducts = catalogProducts.filter(p => {
     const searchLower = searchQuery.toLowerCase();
     const matchesSearch = p.name.toLowerCase().includes(searchLower);
     
-    // Check if product's numeric ID belongs to the current category list
+    // Get the numeric IDs for the selected sidebar category (e.g., [3, 4, 5] for Men's)
     const validIds = CATEGORY_ID_MAP[selectedCategory] || [];
+    
+    // Printful IDs come in as numbers; ensure we compare them correctly
     const productCatId = Number(p.main_category_id || p.category_id);
     const matchesCat = validIds.includes(productCatId);
     
-    // Search bypasses category filter; otherwise, enforce category match
+    // If searching, show all matches; otherwise, strictly filter by the selected category
     return searchQuery ? matchesSearch : (matchesSearch && matchesCat);
   });
 
