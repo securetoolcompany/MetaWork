@@ -85,20 +85,20 @@ const fetchCatalog = async () => {
 
   // --- 2. FILTER LOGIC ---
   // This version handles the numeric ID mapping to make products appear
-  const filteredProducts = catalogProducts.filter(p => {
-    const searchLower = searchQuery.toLowerCase();
-    const matchesSearch = p.name.toLowerCase().includes(searchLower);
-    
-    // Get the numeric IDs for the selected sidebar category (e.g., [3, 4, 5] for Men's)
-    const validIds = CATEGORY_ID_MAP[selectedCategory] || [];
-    
-    // Printful IDs come in as numbers; ensure we compare them correctly
-    const productCatId = Number(p.main_category_id || p.category_id);
-    const matchesCat = validIds.includes(productCatId);
-    
-    // If searching, show all matches; otherwise, strictly filter by the selected category
-    return searchQuery ? matchesSearch : (matchesSearch && matchesCat);
-  });
+const filteredProducts = catalogProducts.filter(p => {
+  const searchLower = searchQuery.toLowerCase();
+  const matchesSearch = p.name.toLowerCase().includes(searchLower);
+  
+  if (searchQuery) return matchesSearch;
+
+  const validIds = CATEGORY_ID_MAP[selectedCategory] || [];
+  
+  // Checks every known Printful category field
+  const productCatId = Number(p.main_category_id || p.category_id || p.category?.id || 0);
+  
+  const matchesCat = validIds.includes(productCatId);
+  return matchesCat;
+});
 
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
