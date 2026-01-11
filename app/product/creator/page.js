@@ -64,18 +64,22 @@ function ProductCreatorInner() {
 
   // --- 1. FETCH CATALOG ---
   useEffect(() => {
-    const fetchCatalog = async () => {
-      try {
-        const res = await fetch('/api/printful/products-with-pricing');
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
-        setCatalogProducts(data.products || []);
-      } catch (e) { 
-        toast.error(e.message); 
-      } finally { 
-        setLoadingCatalog(false); 
-      }
-    };
+const fetchCatalog = async () => {
+  try {
+    const res = await fetch('/api/printful/products-with-pricing');
+    const data = await res.json();
+    
+    // DEBUG LOG: Check this in your browser console!
+    console.log("RAW PRODUCTS:", data.products?.slice(0, 3)); 
+    
+    if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+    setCatalogProducts(data.products || []);
+  } catch (e) { 
+    toast.error(e.message); 
+  } finally { 
+    setLoadingCatalog(false); 
+  }
+};
     fetchCatalog();
   }, []);
 
