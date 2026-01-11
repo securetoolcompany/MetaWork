@@ -6,11 +6,10 @@ export async function GET(request, { params }) {
     const { id } = params;
     const { db } = await connectToDatabase();
     
-    // 1. Check local DB (optional/parallel)
+    // 1. Check local DB (optional metadata)
     const localProduct = await db.collection('products').findOne({ id: id });
 
-    // 2. MANDATORY Live Fetch from Printful
-    // This MUST run to fix the "No outgoing requests" issue
+    // 2. MANDATORY Live Fetch from Printful (This fixes 'No outgoing requests')
     const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
       headers: { 
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
@@ -20,22 +19,20 @@ export async function GET(request, { params }) {
 
     if (!pfRes.ok) {
       console.error(`Printful API Error: ${pfRes.status}`);
-      return NextResponse.json({ error: 'Failed to fetch from Printful' }, { status: pfRes.status });
+      return NextResponse.json({ success: false, error: 'Not found in Printful' }, { status: 404 });
     }
 
     const pfData = await pfRes.json();
 
-    // 3. Construct the merged object
-    // We prioritize Printful's 'variants' array for the pricing table
+    // 3. Merge and return
     const fullProduct = {
       ...(localProduct || {}),
       ...pfData.result.product,
-      variants: pfData.result.variants || [] 
+      variants: pfData.result.variants || [] // The frontend table needs this!
     };
 
     return NextResponse.json({ success: true, product: fullProduct });
   } catch (e) {
-    console.error("Route Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
