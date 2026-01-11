@@ -284,15 +284,15 @@ function ProductCreatorInner() {
 <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
   <SheetContent 
     side="right" 
-    className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-white shadow-2xl"
+    className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl"
   >
-    <SheetTitle className="text-xl font-bold mb-4 border-b pb-2">
+    <SheetTitle className="text-xl font-bold mb-4 border-b border-slate-800 pb-2 text-white">
       {inspectingProduct?.name || "Product Specifications"}
     </SheetTitle>
     
     {inspectingProduct && (
       <div className="space-y-6">
-        <div className="relative aspect-square w-full bg-muted rounded-lg overflow-hidden border">
+        <div className="relative aspect-square w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
            <img 
             src={inspectingProduct.thumbnailUrl} 
             alt={inspectingProduct.name} 
@@ -300,27 +300,30 @@ function ProductCreatorInner() {
           />
         </div>
         
-        {/* NEW PRICING SECTION */}
+        {/* SIZES & PRICING TABLE */}
         <div className="space-y-3">
-          <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Available Sizes & Pricing</h3>
-          <div className="border rounded-md overflow-hidden">
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Available Sizes & Pricing</h3>
+          <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
             <table className="w-full text-sm">
-              <thead className="bg-muted">
+              <thead className="bg-slate-800/50">
                 <tr>
-                  <th className="text-left p-2 font-semibold">Size</th>
-                  <th className="text-right p-2 font-semibold">Blank Price</th>
+                  <th className="text-left p-3 font-semibold text-slate-300">Size</th>
+                  <th className="text-right p-3 font-semibold text-slate-300">Your Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {inspectingProduct.variants?.map((v) => (
-                  <tr key={v.id} className="hover:bg-muted/50 transition-colors">
-                    <td className="p-2 font-medium">{v.size}</td>
-                    <td className="p-2 text-right text-green-600 font-bold">${v.price}</td>
+              <tbody className="divide-y divide-slate-800">
+                {/* Check both 'variants' and 'sync_variants' depending on your API structure */}
+                {(inspectingProduct.variants || inspectingProduct.sync_variants)?.map((v) => (
+                  <tr key={v.id || v.external_id} className="hover:bg-slate-800/30 transition-colors">
+                    <td className="p-3 font-medium text-slate-200">{v.size || v.name}</td>
+                    <td className="p-3 text-right text-emerald-400 font-mono font-bold">
+                      ${v.price || v.retail_price}
+                    </td>
                   </tr>
                 )) || (
                   <tr>
-                    <td colSpan="2" className="p-4 text-center text-muted-foreground italic">
-                      Pricing details loading...
+                    <td colSpan="2" className="p-8 text-center text-slate-500 italic">
+                      No pricing variants found. Check API mapping.
                     </td>
                   </tr>
                 )}
@@ -330,15 +333,15 @@ function ProductCreatorInner() {
         </div>
 
         <div className="space-y-3">
-          <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Description</h3>
-          <div className="text-sm text-foreground leading-relaxed whitespace-pre-line bg-muted/30 p-4 rounded-md border">
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
+          <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/30 p-4 rounded-md border border-slate-800">
             {inspectingProduct.description}
           </div>
         </div>
 
         <Button 
           size="lg"
-          className="w-full font-bold shadow-lg" 
+          className="w-full font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" 
           onClick={() => {
             setSelectedBlank(inspectingProduct);
             setExternalProductId(uuidv4());
@@ -346,7 +349,7 @@ function ProductCreatorInner() {
             setInspectingProduct(null);
           }}
         >
-          Select this Blank
+          Use this Blank
         </Button>
       </div>
     )}
