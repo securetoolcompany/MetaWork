@@ -8,7 +8,11 @@ import { useWallet } from '@/lib/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { Loader2, ArrowLeft, Save, AlertCircle, Library, List, Info } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Loader2, ArrowLeft, Save, AlertCircle, 
+  Library, List, Info, Search, Filter, Tag, Check
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -25,8 +29,13 @@ function ProductCreatorInner() {
   // App & Catalog State
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   
+  // Sidebar Filter State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+
   // Designer State
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
@@ -40,18 +49,34 @@ function ProductCreatorInner() {
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
-  // 1. Fetch Catalog
+  // 1. Fetch Catalog & Extract Categories
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
         const res = await fetch('/api/printful/products-with-pricing');
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+        
         setCatalogProducts(data.products || []);
+        
+        // Extract unique categories for the Sidebar
+        const uniqueCats = new Set(['All']);
+        data.products.forEach(p => {
+          if (p.mainCategory) uniqueCats.add(p.mainCategory);
+        });
+        setCategories(Array.from(uniqueCats).sort());
+        
       } catch (e) { toast.error(e.message); } finally { setLoadingCatalog(false); }
     };
     fetchCatalog();
   }, []);
+
+  // Filter Logic
+  const filteredProducts = catalogProducts.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCat = selectedCategory === 'All' || p.mainCategory === selectedCategory;
+    return matchesSearch && matchesCat;
+  });
 
   // 2. Load SDK
   useEffect(() => {
@@ -63,28 +88,21 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // 3. Asset Management
+  // 3. Asset Injection
   const handleSelectIP = (ip) => {
     if (!pfDesignMakerRef.current || !edmReady) return toast.error("Designer not ready");
-    
     const url = ip.imageUrl || ip.thumbnailUrl;
     const fullUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
-    
-    pfDesignMakerRef.current.sendMessage({ 
-      event: 'setUrlImageLayer', 
-      imageUrl: fullUrl 
-    });
-    
-    // Add to the tracking list for the third panel
+    pfDesignMakerRef.current.sendMessage({ event: 'setUrlImageLayer', imageUrl: fullUrl });
     setSelectedIPs(prev => prev.find(i => i.id === ip.id) ? prev : [...prev, ip]);
-    toast.success(`Injected ${ip.name}`);
+    toast.success(`Added ${ip.name}`);
   };
 
   const handleRemoveIP = (id) => {
     setSelectedIPs(prev => prev.filter(i => i.id !== id));
   };
 
-  // 4. Initialize
+  // 4. Initialize Handshake
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
@@ -128,6 +146,7 @@ function ProductCreatorInner() {
         onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
       });
 
+      // Safety timeout for spinner
       setTimeout(() => {
         if (document.querySelector('#printful-designer-container iframe')) {
           setEdmLoading(false);
@@ -194,121 +213,131 @@ function ProductCreatorInner() {
 
       <div className="flex-1 flex overflow-hidden">
         {step === 'catalog' && (
-          <main className="flex-1 overflow-y-auto p-6 md:p-12">
-            <div className="max-w-7xl mx-auto">
-              <div className="mb-10 text-center">
-                <h2 className="text-3xl font-bold tracking-tight mb-2">Select a Base Product</h2>
-                <p className="text-muted-foreground">Pick a blank to start applying your IP assets</p>
+          <>
+            {/* CATALOG SIDEBAR FILTER */}
+            <aside className="w-64 border-r bg-card hidden md:flex flex-col">
+              <div className="p-4 border-b flex items-center gap-2 font-semibold">
+                <Filter className="h-4 w-4" /> Filter Catalog
               </div>
-              {loadingCatalog ? (
-                <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10" /></div>
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-                  {catalogProducts.map(p => (
-                    <BlankProductCard 
-                      key={p.catalogProductId} 
-                      product={p} 
-                      onSelect={(prod) => { 
-                        setSelectedBlank(prod); 
-                        setExternalProductId(uuidv4()); 
-                        setStep('design'); 
-                      }} 
-                    />
+              <div className="flex-1 overflow-y-auto p-2">
+                <div className="space-y-1">
+                  {categories.map(cat => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors ${
+                        selectedCategory === cat 
+                        ? 'bg-primary text-primary-foreground font-medium' 
+                        : 'hover:bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      <span className="truncate">{cat}</span>
+                      {selectedCategory === cat && <Check className="h-3 w-3" />}
+                    </button>
                   ))}
                 </div>
-              )}
-            </div>
-          </main>
+              </div>
+            </aside>
+
+            {/* CATALOG MAIN CONTENT */}
+            <main className="flex-1 overflow-y-auto flex flex-col">
+              <div className="sticky top-0 bg-background/95 backdrop-blur z-20 border-b p-4">
+                <div className="max-w-2xl relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Search for blanks..." 
+                    className="pl-10 h-10 w-full"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="p-6 md:p-8">
+                {loadingCatalog ? (
+                  <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10" /></div>
+                ) : (
+                  <>
+                    <div className="mb-6 flex items-center justify-between">
+                      <h2 className="text-xl font-bold flex items-center gap-2">
+                         {selectedCategory} <Badge variant="secondary" className="ml-2">{filteredProducts.length}</Badge>
+                      </h2>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
+                      {filteredProducts.map(p => (
+                        <BlankProductCard 
+                          key={p.catalogProductId} 
+                          product={p} 
+                          onSelect={(prod) => { 
+                            setSelectedBlank(prod); 
+                            setExternalProductId(uuidv4()); 
+                            setStep('design'); 
+                          }} 
+                        />
+                      ))}
+                    </div>
+
+                    {filteredProducts.length === 0 && (
+                      <div className="py-20 text-center border rounded-xl bg-muted/10">
+                        <Search className="h-10 w-10 mx-auto text-muted-foreground mb-4 opacity-20" />
+                        <p className="text-muted-foreground font-medium">No matches found.</p>
+                        <Button variant="link" onClick={() => { setSearchQuery(''); setSelectedCategory('All'); }}>
+                          Reset all filters
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </main>
+          </>
         )}
 
         {step === 'design' && (
           <>
-            {/* PANEL 1: LEFT - IP ASSETS */}
+            {/* PANEL 1: LEFT - ASSETS */}
             <aside className="w-72 border-r bg-card hidden xl:flex flex-col">
               <div className="p-4 border-b flex items-center gap-2 font-medium">
-                <Library className="h-4 w-4 text-primary" /> Asset Library
+                <Library className="h-4 w-4 text-primary" /> Assets
               </div>
               <div className="flex-1 overflow-y-auto">
-                <IPLibraryPanel 
-                  onSelectIP={handleSelectIP} 
-                  selectedIPs={selectedIPs} 
-                  isConnected={isConnected} 
-                />
+                <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
               </div>
             </aside>
 
             {/* PANEL 2: CENTER - DESIGNER */}
             <main className="flex-1 relative bg-muted/20">
               {edmLoading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-40">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/90 z-40">
                   <Loader2 className="h-10 w-10 animate-spin text-primary mb-2" />
-                  <p className="text-sm font-medium">Loading Workspace...</p>
-                </div>
-              )}
-              {edmError && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-40 p-6 text-center">
-                  <AlertCircle className="h-12 w-12 text-destructive mb-4" />
-                  <p className="text-destructive font-bold mb-4">{edmError}</p>
-                  <Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button>
+                  <p className="text-sm font-medium">Preparing Studio...</p>
                 </div>
               )}
               <div id="printful-designer-container" className="w-full h-full bg-white" />
             </main>
 
-            {/* PANEL 3: RIGHT - PROPERTIES & TRACKING */}
+            {/* PANEL 3: RIGHT - STATS */}
             <aside className="w-80 border-l bg-card hidden lg:flex flex-col">
               <div className="p-4 border-b flex items-center gap-2 font-medium">
-                <Info className="h-4 w-4 text-primary" /> Design Details
+                <Info className="h-4 w-4 text-primary" /> Properties
               </div>
               <div className="flex-1 overflow-y-auto p-4">
-                <DesignPropertiesPanel 
-                  selectedIPs={selectedIPs} 
-                  onRemoveIP={handleRemoveIP}
-                  product={selectedBlank}
-                />
+                <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} />
               </div>
             </aside>
-
-            {/* MOBILE NAVIGATION */}
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3 lg:hidden">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button size="sm" className="rounded-full shadow-lg border">
-                    <Library className="mr-2 h-4 w-4" /> Assets
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-80 p-0">
-                  <SheetTitle className="p-4 border-b">Assets</SheetTitle>
-                  <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
-                </SheetContent>
-              </Sheet>
-              
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button size="sm" variant="secondary" className="rounded-full shadow-lg border">
-                    <List className="mr-2 h-4 w-4" /> Tracking
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="right" className="w-80 p-0">
-                  <SheetTitle className="p-4 border-b">Design Stats</SheetTitle>
-                  <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} />
-                </SheetContent>
-              </Sheet>
-            </div>
           </>
         )}
 
         {step === 'metadata' && (
-          <main className="flex-1 flex items-center justify-center p-6 bg-muted/10">
+          <main className="flex-1 flex items-center justify-center bg-muted/10 p-4">
             <div className="bg-card border rounded-2xl shadow-2xl w-full max-w-lg p-8">
-              <h2 className="text-2xl font-bold mb-2 text-center">Finalize Listing</h2>
-              <p className="text-muted-foreground text-center mb-8">Set your market details before publishing.</p>
-              
-              <div className="space-y-5">
+              <h2 className="text-2xl font-bold mb-6 text-center">Listing Details</h2>
+              <div className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold">Listing Title</label>
+                  <label className="text-sm font-semibold">Title</label>
                   <Input 
-                    placeholder="Enter product name..." 
+                    placeholder="E.g. Vintage IP Hoodie" 
                     value={productForm.title} 
                     onChange={e => setProductForm({...productForm, title: e.target.value})} 
                   />
@@ -317,29 +346,18 @@ function ProductCreatorInner() {
                   <label className="text-sm font-semibold">Retail Price (USD)</label>
                   <Input 
                     type="number" 
-                    placeholder="0.00" 
+                    placeholder="29.99" 
                     value={productForm.price} 
                     onChange={e => setProductForm({...productForm, price: e.target.value})} 
                   />
                 </div>
-                
-                <div className="pt-4 space-y-3">
-                  <Button 
-                    className="w-full h-12" 
-                    onClick={handleSaveProduct} 
-                    disabled={saving || !productForm.title || !productForm.price}
-                  >
-                    {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Publishing...</> : 'Publish to Marketplace'}
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    className="w-full" 
-                    onClick={() => setStep('design')}
-                    disabled={saving}
-                  >
-                    Return to Designer
-                  </Button>
-                </div>
+                <Button 
+                  className="w-full h-12 mt-4" 
+                  onClick={handleSaveProduct} 
+                  disabled={saving || !productForm.title || !productForm.price}
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm & Publish'}
+                </Button>
               </div>
             </div>
           </main>
@@ -351,7 +369,7 @@ function ProductCreatorInner() {
 
 export default function ProductCreatorPage() {
   return (
-    <Suspense fallback={<div className="h-screen flex items-center justify-center">Loading Application...</div>}>
+    <Suspense fallback={<div className="h-screen flex items-center justify-center">Loading...</div>}>
       <ProductCreatorInner />
     </Suspense>
   );
