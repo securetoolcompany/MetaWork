@@ -69,13 +69,30 @@ const fetchCatalog = async () => {
     const res = await fetch('/api/printful/products-with-pricing');
     const data = await res.json();
     
-    // DEBUG LOG: Check this in your browser console!
-    console.log("RAW PRODUCTS:", data.products?.slice(0, 3)); 
+    // --- DATA INSPECTOR START ---
+    console.log("--- PRINTFUL DATA INSPECTOR ---");
+    console.log("Total Products Received:", data.products?.length || 0);
     
+    if (data.products && data.products.length > 0) {
+      console.log("First Product Sample:", data.products[0]);
+      
+      // Summarize all unique Category IDs found in your data
+      const foundIds = [...new Set(data.products.map(p => 
+        p.main_category_id || p.category_id || (p.category && p.category.id)
+      ))].sort((a, b) => a - b);
+      
+      console.log("Unique Category IDs in your data:", foundIds);
+      console.log("-------------------------------");
+    } else {
+      console.warn("WARNING: No products were returned by the API.");
+    }
+    // --- DATA INSPECTOR END ---
+
     if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
     setCatalogProducts(data.products || []);
   } catch (e) { 
     toast.error(e.message); 
+    console.error("Catalog Fetch Error:", e);
   } finally { 
     setLoadingCatalog(false); 
   }
