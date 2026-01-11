@@ -20,19 +20,19 @@ import DesignPropertiesPanel from '@/components/product-creator/DesignProperties
 
 // 1. CATEGORY MAPPING
 const CATEGORY_ID_MAP = {
-  "Men's Clothing": [3, 4, 5, 6, 7, 8], 
-  "Women's Clothing": [9, 10, 11, 12, 13, 14, 15, 16],
-  "Kids' & Youth Clothing": [17, 18, 19, 20, 21, 22],
-  "Hats": [23, 24, 25, 26, 27],
-  "Wall Art": [29, 30, 31, 32],
-  "Home Decor": [33, 34, 35, 36, 37],
-  "Drinkware": [38, 39, 40, 41],
-  "Stationery": [42, 43, 44],
-  "Kitchen": [45, 46, 47],
-  "Bags": [49, 50, 51, 52],
-  "Tech Accessories": [53, 54, 55],
-  "Footwear": [56, 57],
-  "Small Accessories": [58, 59]
+  "Men's Clothing": ["T-Shirt", "All shirts", "Hoodies", "Sweatshirts", "Pants", "Shorts"], 
+  "Women's Clothing": ["T-Shirt", "Dresses", "Skirts", "Swimwear", "Leggings"],
+  "Kids' & Youth Clothing": ["Kids clothing", "Baby clothing"],
+  "Hats": ["Hats", "Beanies", "Caps"],
+  "Wall Art": ["Posters", "Canvas", "Flags"],
+  "Home Decor": ["Pillows", "Blankets", "Towels"],
+  "Drinkware": ["Mugs", "Water bottles", "Tumblers"],
+  "Stationery": ["Notebooks", "Stickers", "Cards"],
+  "Kitchen": ["Aprons", "Coasters"],
+  "Bags": ["Tote bags", "Backpacks", "Drawstring bags"],
+  "Tech Accessories": ["Phone cases", "Mouse pads"],
+  "Footwear": ["Shoes", "Flip-flops"],
+  "Small Accessories": ["Patches", "Pins"]
 };
 
 const TOP_LEVEL_GROUPS = {
@@ -101,20 +101,17 @@ const fetchCatalog = async () => {
   }, []);
 
   // --- 2. FILTER LOGIC ---
-  // This version handles the numeric ID mapping to make products appear
 const filteredProducts = catalogProducts.filter(p => {
   const searchLower = searchQuery.toLowerCase();
   const matchesSearch = p.name.toLowerCase().includes(searchLower);
   
   if (searchQuery) return matchesSearch;
 
-  const validIds = CATEGORY_ID_MAP[selectedCategory] || [];
+  // Use the map to check against the 'mainCategory' string
+  const validStrings = CATEGORY_ID_MAP[selectedCategory] || [];
   
-  // Checks every known Printful category field
-  const productCatId = Number(p.main_category_id || p.category_id || p.category?.id || 0);
-  
-  const matchesCat = validIds.includes(productCatId);
-  return matchesCat;
+  // Check if p.mainCategory (e.g., "T-Shirt") is in our allowed list
+  return validStrings.includes(p.mainCategory);
 });
 
   const initializeEDM = useCallback(async (extId, catId) => {
