@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
+
+// UI Components
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +20,7 @@ import DesignPropertiesPanel from '@/components/product-creator/DesignProperties
 
 export default function ProductCreatorPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Initializing MetaWork...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Initializing Creator...</div>}>
       <ProductCreatorInner />
     </Suspense>
   );
@@ -26,9 +28,10 @@ export default function ProductCreatorPage() {
 
 function ProductCreatorInner() {
   const router = useRouter();
-  const { accountAddress, isConnected, connect } = useWallet();
+  const { accountAddress, isConnected } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
+  // View & Catalog State
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -37,6 +40,7 @@ function ProductCreatorInner() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
+  // Designer State
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
@@ -45,10 +49,11 @@ function ProductCreatorInner() {
   const [savedDesign, setSavedDesign] = useState(null);
   const [selectedIPs, setSelectedIPs] = useState([]); 
 
+  // Publishing State
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
-  // Load Catalog
+  // 1. Fetch Printful Catalog
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -62,7 +67,7 @@ function ProductCreatorInner() {
     fetchCatalog();
   }, []);
 
-  // Load Script
+  // 2. Inject Printful SDK Script
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
@@ -72,7 +77,7 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // Initialize Designer
+  // 3. Handshake & Initialization Logic
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
@@ -90,13 +95,13 @@ function ProductCreatorInner() {
         throw new Error(nonceJson.error || 'The server failed to provide a security token.');
       }
 
-      // Step: Poll for DOM & SDK
+      // Polling loop to ensure DOM is ready
       const startTime = Date.now();
       const poll = async (resolve, reject) => {
         const el = document.getElementById('printful-designer-container');
         const sdk = window.PFDesignMaker;
         if (el && sdk) resolve({ el, sdk });
-        else if (Date.now() - startTime > 5000) reject(new Error('Container not found.'));
+        else if (Date.now() - startTime > 5000) reject(new Error('Mount timed out.'));
         else setTimeout(() => poll(resolve, reject), 200);
       };
 
@@ -109,13 +114,20 @@ function ProductCreatorInner() {
         origin: nonceJson.origin,
         initProduct: { productId: catId },
         onTemplateSaved: (payload) => {
-          setSavedDesign({ template_id: payload.templateId, variant_ids: payload.variantIds, placements: payload.placements });
+          setSavedDesign({ 
+            template_id: payload.templateId, 
+            variant_ids: payload.variantIds, 
+            placements: payload.placements 
+          });
           setStep('metadata');
         },
         onReady: () => { setEdmReady(true); setEdmLoading(false); },
         onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
       });
-    } catch (e) { setEdmError(e.message); setEdmLoading(false); }
+    } catch (e) {
+      setEdmError(e.message);
+      setEdmLoading(false);
+    }
   }, [accountAddress]);
 
   useEffect(() => {
@@ -125,7 +137,7 @@ function ProductCreatorInner() {
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
 
-  // Save Final Product
+  // 4. Submit Logic
   const handleSaveProduct = async () => {
     if (!isConnected) return toast.error('Connect wallet');
     setSaving(true);
@@ -143,7 +155,7 @@ function ProductCreatorInner() {
         }),
       });
       if (!res.ok) throw new Error('Save failed');
-      toast.success('Redirecting to dashboard...');
+      toast.success('Success! Redirecting...');
       router.push('/my-products');
     } catch (e) { toast.error(e.message); setSaving(false); }
   };
@@ -159,13 +171,17 @@ function ProductCreatorInner() {
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="p-4 border-b bg-card">
             <h1 className="text-2xl font-bold mb-4">MetaWork Creator</h1>
-            <Input placeholder="Search..." className="max-w-md" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <Input placeholder="Search catalog..." className="max-w-md" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
           <div className="flex-1 overflow-y-auto p-4">
-            {loadingCatalog ? <Loader2 className="animate-spin m-auto" /> :
+            {loadingCatalog ? <div className="flex justify-center p-12"><Loader2 className="animate-spin" /></div> :
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
                 {filteredProducts.map(p => (
-                  <BlankProductCard key={p.catalogProductId} product={p} onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} />
+                  <BlankProductCard key={p.catalogProductId} product={p} onSelect={(prod) => { 
+                    setSelectedBlank(prod); 
+                    setExternalProductId(uuidv4()); 
+                    setStep('design'); 
+                  }} />
                 ))}
               </div>
             }
@@ -181,7 +197,7 @@ function ProductCreatorInner() {
               <Sheet>
                 <SheetTrigger asChild><Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button></SheetTrigger>
                 <SheetContent side="left" className="w-80 p-0">
-                  <SheetTitle className="sr-only">IP Library</SheetTitle>
+                  <SheetTitle className="sr-only">IP Library</SheetTitle> {/* Accessibility Fix */}
                   <IPLibraryPanel onSelectIP={() => {}} selectedIPs={selectedIPs} isConnected={isConnected} />
                 </SheetContent>
               </Sheet>
@@ -189,8 +205,19 @@ function ProductCreatorInner() {
             {edmReady && <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}><Save className="mr-2 h-4 w-4" />Save</Button>}
           </div>
           <div className="flex-1 flex overflow-hidden relative">
-            {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin" /><p>Connecting...</p></div>}
-            {edmError && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center"><AlertCircle className="h-12 w-12 text-destructive mb-4" /><p className="text-destructive font-semibold mb-4">{edmError}</p><Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button></div>}
+            {edmLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50">
+                <Loader2 className="h-10 w-10 animate-spin" />
+                <p className="mt-2 text-sm">Connecting to Printful...</p>
+              </div>
+            )}
+            {edmError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <p className="text-destructive font-semibold mb-2">{edmError}</p>
+                <Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry Handshake</Button>
+              </div>
+            )}
             <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" style={{ minHeight: '500px' }} />
           </div>
         </div>
@@ -201,7 +228,7 @@ function ProductCreatorInner() {
           <h1 className="text-2xl font-bold">Details</h1>
           <Input placeholder="Title" value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
           <Input type="number" placeholder="Price" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} />
-          <Button className="w-full" size="lg" onClick={handleSaveProduct} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : 'Confirm'}</Button>
+          <Button className="w-full" size="lg" onClick={handleSaveProduct} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : 'Confirm Publish'}</Button>
         </div>
       )}
     </div>
