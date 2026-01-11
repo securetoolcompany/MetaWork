@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export const dynamic = 'force-dynamic'; // Prevent Next.js from caching empty responses
+export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
   try {
@@ -23,15 +23,21 @@ export async function POST(req) {
 
     const data = await response.json();
 
-    // If the response is not 200, log the error and return it
     if (!response.ok) {
-      console.error('[Printful API Error]:', data);
+      console.error('[Printful API Rejection]:', data);
       return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
     }
 
-    // THE FIX: Ensure we specifically return 'nonce' from the 'result.token' path
+    // ROBUST EXTRACTION: Try v1 path, then v2 path as fallback
+    const extractedToken = data.result?.token || data.data?.token;
+
+    if (!extractedToken) {
+      console.error('[Token Missing] Full Response:', JSON.stringify(data));
+      return NextResponse.json({ error: 'Token not found in Printful response' }, { status: 500 });
+    }
+
     return NextResponse.json({ 
-      nonce: data.result?.token || null, // Check the 'result' object specifically
+      nonce: extractedToken, 
       origin: origin 
     });
   } catch (error) {
