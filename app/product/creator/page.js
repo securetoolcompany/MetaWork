@@ -67,7 +67,6 @@ function ProductCreatorInner() {
         throw new Error(nonceJson.error || 'Failed to retrieve security token.');
       }
 
-      // Polling for container and global SDK object
       const startTime = Date.now();
       const poll = async (resolve, reject) => {
         const el = document.getElementById('printful-designer-container');
@@ -79,11 +78,11 @@ function ProductCreatorInner() {
 
       const { sdk } = await new Promise(poll);
 
-      // CORRECTION: Add externalProductId and remove origin override
+      // Initialize SDK
       pfDesignMakerRef.current = new sdk({
         elemId: 'printful-designer-container',
-        nonce: String(nonceJson.nonce), 
-        externalProductId: extId, // Bound to the handshake ID
+        nonce: String(nonceJson.nonce),
+        externalProductId: extId, 
         initProduct: { productId: catId },
         onTemplateSaved: (payload) => {
           setSavedDesign({ 
@@ -94,14 +93,26 @@ function ProductCreatorInner() {
           setStep('metadata');
         },
         onReady: () => { 
+          console.log('[EDM] Designer is ready');
           setEdmReady(true); 
           setEdmLoading(false); 
         },
         onError: (err) => { 
-          setEdmError(err?.message); 
+          console.error('[EDM] Error:', err);
+          setEdmError(err?.message || 'Printful error'); 
           setEdmLoading(false); 
         }
       });
+
+      // SAFETY TIMEOUT: If Printful launches but onReady doesn't fire
+      setTimeout(() => {
+        if (document.querySelector('#printful-designer-container iframe')) {
+          console.log('[EDM] Safety check: Iframe exists, clearing spinner.');
+          setEdmLoading(false);
+          setEdmReady(true);
+        }
+      }, 4000);
+
     } catch (e) { 
       setEdmError(e.message); 
       setEdmLoading(false); 
@@ -157,7 +168,7 @@ function ProductCreatorInner() {
       {step === 'design' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="p-3 border-b flex justify-between items-center z-10 bg-card">
-            <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setStep('catalog'); pfDesignMakerRef.current = null; }}><ArrowLeft className="mr-2 h-4 w-4" />Back</Button>
             <Sheet>
               <SheetTrigger asChild><Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button></SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
@@ -165,19 +176,35 @@ function ProductCreatorInner() {
                 <IPLibraryPanel onSelectIP={() => {}} selectedIPs={[]} isConnected={isConnected} />
               </SheetContent>
             </Sheet>
-            {edmReady && <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}><Save className="mr-2 h-4 w-4" />Finish</Button>}
+            {(edmReady || !edmLoading) && (
+              <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}>
+                <Save className="mr-2 h-4 w-4" />Finish
+              </Button>
+            )}
           </div>
           <div className="flex-1 relative">
-            {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin" /><p className="mt-2 text-sm">Launching Designer...</p></div>}
-            {edmError && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center"><AlertCircle className="h-12 w-12 text-destructive mb-4" /><p>{edmError}</p><Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry Handshake</Button></div>}
-            <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-xl" style={{ minHeight: '550px' }} />
+            {/* The spinner will now hide if the safety timeout detects the iframe */}
+            {edmLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/90 z-50">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <p className="mt-2 text-sm font-medium">Launching Designer...</p>
+              </div>
+            )}
+            {edmError && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center">
+                <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+                <p className="font-semibold text-destructive">{edmError}</p>
+                <Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button>
+              </div>
+            )}
+            <div id="printful-designer-container" className="w-full h-full bg-white" style={{ minHeight: '600px' }} />
           </div>
         </div>
       )}
 
       {step === 'metadata' && (
         <div className="p-8 max-w-xl mx-auto space-y-6">
-          <h1 className="text-2xl font-bold text-center">Set Your Price</h1>
+          <h1 className="text-2xl font-bold text-center">Final Details</h1>
           <Input placeholder="Product Title" value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
           <Input type="number" placeholder="Price (USD)" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} />
           <Button className="w-full" size="lg" onClick={handleSaveProduct} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : 'Publish'}</Button>
