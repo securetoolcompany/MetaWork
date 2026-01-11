@@ -53,6 +53,7 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
             const data = await res.json();
             if (data.success && data.product) {
               // FLATTEN: Merge the live specs directly into a single object
+              // This ensures catalogProductId and variants are at the top level
               setDetailedProduct({
                 ...product,
                 ...data.product
@@ -265,7 +266,9 @@ export default function BlankProductDetailsDialog({ open, onOpenChange, product,
           <Button variant="outline" onClick={() => onOpenChange(false)} className="border-slate-700 text-slate-300">Close</Button>
           <Button 
              onClick={() => {
-                onSelect(activeProduct); // Pass the flattened detailed product
+                // PASSING THE FLATTENED OBJECT
+                // This ensures the parent and SDK receive IDs at the top level
+                onSelect(activeProduct); 
                 onOpenChange(false);
              }}
              disabled={loading || report.stockStatus.isOutOfStock}

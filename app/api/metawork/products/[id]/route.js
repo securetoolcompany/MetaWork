@@ -4,42 +4,38 @@ import { connectToDatabase } from '@/lib/mongodb';
 export const dynamic = 'force-dynamic'; 
 
 export async function GET(request, { params }) {
-  // CRITICAL: Log immediately to see what Next.js is passing
-  console.log('[METAWORK DEBUG] Received params:', params);
+  // 1. TOP-LEVEL LOGGING
+  console.log('[METAWORK DEBUG] Initializing handler');
 
   try {
-    // Ensure we are grabbing the string ID correctly
-    const id = params.id;
+    // 2. THE CRITICAL FIX: Await params for Next.js 15 compatibility
+    const resolvedParams = await params; 
+    const id = resolvedParams?.id;
 
-    if (!id || id === 'undefined' || id === '[object Object]') {
-      console.error('[METAWORK DEBUG] Invalid ID detected:', id);
-      return NextResponse.json({ success: false, error: 'Invalid ID' }, { status: 400 });
+    console.log('[METAWORK DEBUG] Resolved ID:', id);
+
+    if (!id || id === 'undefined') {
+      return NextResponse.json({ success: false, error: 'Invalid or missing ID' }, { status: 400 });
     }
 
-    console.log(`[METAWORK DEBUG] Fetching live specs for ID: ${id}`);
-
-    // 1. Live Fetch from Printful (The logic Vercel was missing)
+    // 3. MANDATORY Live Fetch from Printful
     const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
       headers: { 
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      next: { revalidate: 0 }
+      next: { revalidate: 0 } 
     });
 
     if (!pfRes.ok) {
-      const pfError = await pfRes.text();
-      console.error('[METAWORK DEBUG] Printful Error:', pfError);
-      return NextResponse.json({ success: false, error: 'Not found in Printful' }, { status: 404 });
+      console.error('[METAWORK DEBUG] Printful Not Found');
+      return NextResponse.json({ success: false, error: 'Product not found in Printful' }, { status: 404 });
     }
 
     const pfData = await pfRes.json();
-
-    // 2. Initialize DB connection
     const { db } = await connectToDatabase();
-    const numericId = Number(id);
     
-    // Fetch local metadata
+    const numericId = Number(id);
     const localProduct = await db.collection('products').findOne({ 
       $or: [
         { id: id }, 
@@ -49,17 +45,16 @@ export async function GET(request, { params }) {
       ] 
     });
 
-    // 3. Merge and Return
     const mergedProduct = {
       ...(localProduct || {}),
       ...pfData.result.product,
-      variants: pfData.result.variants || [],
+      variants: pfData.result.variants || [], 
       lastUpdated: new Date().toISOString()
     };
 
     return NextResponse.json({ success: true, product: mergedProduct });
   } catch (e) {
-    console.error("[METAWORK DEBUG] Handler Crash:", e.message);
+    console.error("[METAWORK DEBUG] Route Error:", e.message);
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
