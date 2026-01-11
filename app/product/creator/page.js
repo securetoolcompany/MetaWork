@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/s
 import { Badge } from '@/components/ui/badge';
 import { 
   Loader2, ArrowLeft, Save, AlertCircle, 
-  Library, List, Info, Search, ChevronRight, LayoutGrid
+  Library, Info, Search, LayoutGrid
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
@@ -18,7 +18,23 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 
-// Comprehensive Category Mapping
+// 1. CATEGORY MAPPING: Required because Printful uses numeric IDs
+const CATEGORY_ID_MAP = {
+  "Men's Clothing": [3, 4, 5, 6, 7, 8], 
+  "Women's Clothing": [9, 10, 11, 12, 13, 14, 15, 16],
+  "Kids' & Youth Clothing": [17, 18, 19, 20, 21, 22],
+  "Hats": [23, 24, 25, 26, 27],
+  "Wall Art": [29, 30, 31, 32],
+  "Home Decor": [33, 34, 35, 36, 37],
+  "Drinkware": [38, 39, 40, 41],
+  "Stationery": [42, 43, 44],
+  "Kitchen": [45, 46, 47],
+  "Bags": [49, 50, 51, 52],
+  "Tech Accessories": [53, 54, 55],
+  "Footwear": [56, 57],
+  "Small Accessories": [58, 59]
+};
+
 const TOP_LEVEL_GROUPS = {
   "Apparel": ["Men's Clothing", "Women's Clothing", "Kids' & Youth Clothing", "Hats"],
   "Home & Living": ["Wall Art", "Home Decor", "Drinkware", "Stationery", "Kitchen"],
@@ -36,7 +52,6 @@ function ProductCreatorInner() {
   
   // Filtering State
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeGroup, setActiveGroup] = useState('Apparel');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
 
   const [selectedBlank, setSelectedBlank] = useState(null);
@@ -71,10 +86,17 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // Comprehensive Filter Logic
+  // 2. UPDATED FILTER LOGIC: Uses numeric ID mapping
   const filteredProducts = catalogProducts.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCat = p.mainCategory === selectedCategory;
+    const searchLower = searchQuery.toLowerCase();
+    const matchesSearch = p.name.toLowerCase().includes(searchLower);
+    
+    // Check if product's numeric ID belongs to the current category list
+    const validIds = CATEGORY_ID_MAP[selectedCategory] || [];
+    const productCatId = Number(p.main_category_id || p.category_id);
+    const matchesCat = validIds.includes(productCatId);
+    
+    // If searching, ignore category filter; otherwise, enforce it
     return searchQuery ? matchesSearch : (matchesSearch && matchesCat);
   });
 
@@ -150,7 +172,6 @@ function ProductCreatorInner() {
       <div className="flex-1 flex overflow-hidden">
         {step === 'catalog' && (
           <>
-            {/* COMPREHENSIVE CATEGORY SIDEBAR */}
             <aside className="w-64 border-r bg-card hidden md:flex flex-col">
               <div className="p-4 border-b font-bold flex items-center gap-2">
                 <LayoutGrid className="h-4 w-4" /> Categories
