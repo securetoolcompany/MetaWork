@@ -20,19 +20,16 @@ import DesignPropertiesPanel from '@/components/product-creator/DesignProperties
 
 // 1. CATEGORY MAPPING
 const CATEGORY_ID_MAP = {
-  "Men's Clothing": ["T-Shirt", "All shirts", "Hoodies", "Sweatshirts", "Pants", "Shorts"], 
-  "Women's Clothing": ["T-Shirt", "Dresses", "Skirts", "Swimwear", "Leggings"],
-  "Kids' & Youth Clothing": ["Kids clothing", "Baby clothing"],
-  "Hats": ["Hats", "Beanies", "Caps"],
-  "Wall Art": ["Posters", "Canvas", "Flags"],
-  "Home Decor": ["Pillows", "Blankets", "Towels"],
-  "Drinkware": ["Mugs", "Water bottles", "Tumblers"],
-  "Stationery": ["Notebooks", "Stickers", "Cards"],
-  "Kitchen": ["Aprons", "Coasters"],
-  "Bags": ["Tote bags", "Backpacks", "Drawstring bags"],
-  "Tech Accessories": ["Phone cases", "Mouse pads"],
-  "Footwear": ["Shoes", "Flip-flops"],
-  "Small Accessories": ["Patches", "Pins"]
+  "Hats": ["hat", "cap", "beanie", "visor", "headwear"],
+  "Wall Art": ["poster", "canvas", "print", "flag", "art"],
+  "Home Decor": ["pillow", "blanket", "towel", "home", "decor", "apron"],
+  "Drinkware": ["mug", "bottle", "tumbler", "cup", "drink"],
+  "Stationery": ["notebook", "sticker", "card", "paper"],
+  "Kitchen": ["apron", "coaster", "kitchen"],
+  "Bags": ["bag", "backpack", "tote", "pouch"],
+  "Tech Accessories": ["phone", "case", "mouse", "tech"],
+  "Footwear": ["shoe", "flop", "slipper", "footwear"],
+  "Small Accessories": ["patch", "pin", "accessory", "keychain"]
 };
 
 const TOP_LEVEL_GROUPS = {
