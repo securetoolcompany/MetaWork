@@ -14,7 +14,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { Loader2, ArrowLeft, Save, AlertCircle, Search, Wallet, Library, List } from 'lucide-react';
+import { 
+  Loader2, ArrowLeft, Save, AlertCircle, Search, 
+  Wallet, Library, List
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -31,6 +34,7 @@ function ProductCreatorInner() {
   const { accountAddress, isConnected, connect } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
+  // Workflow State
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -39,6 +43,7 @@ function ProductCreatorInner() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
+  // Design State
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
@@ -50,6 +55,7 @@ function ProductCreatorInner() {
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
+  // 1. Fetch Catalog
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -63,6 +69,7 @@ function ProductCreatorInner() {
     fetchCatalog();
   }, []);
 
+  // 2. Load Printful Script Once
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
@@ -72,20 +79,23 @@ function ProductCreatorInner() {
     }
   }, []);
 
+  // 3. Robust Initialization Sequence
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
     setEdmReady(false);
 
     try {
+      // Step A: Security Handshake
       const nonceRes = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalProductId: extId, externalCustomerId: accountAddress || null }),
       });
       const nonceJson = await nonceRes.json();
-      if (!nonceRes.ok) throw new Error(nonceJson.error || 'Nonce failed');
+      if (!nonceRes.ok) throw new Error(nonceJson.error || 'Security check failed');
 
+      // Step B: Polling for DOM Element and SDK Presence
       const startTime = Date.now();
       const poll = async (resolve, reject) => {
         const el = document.getElementById('printful-designer-container');
@@ -95,30 +105,49 @@ function ProductCreatorInner() {
         else setTimeout(() => poll(resolve, reject), 200);
       };
 
-      const { el, sdk } = await new Promise(poll);
+      const { el } = await new Promise(poll);
+
+      // Step C: Pre-init Sanity Check
+      if (!el) throw new Error('Designer container not found just before mounting.');
       if (pfDesignMakerRef.current) pfDesignMakerRef.current = null;
-      
-      pfDesignMakerRef.current = new sdk({
+
+      // Step D: Construct using elemId pattern
+      pfDesignMakerRef.current = new window.PFDesignMaker({
+        elemId: 'printful-designer-container', // ✅ Use id string as per official docs
         nonce: nonceJson.nonce,
-        container: el,
+        externalProductId: extId,
         origin: nonceJson.origin || window.location.origin,
         initProduct: { productId: catId },
         onTemplateSaved: (payload) => {
-          setSavedDesign({ template_id: payload.templateId, variant_ids: payload.variantIds, placements: payload.placements });
+          setSavedDesign({
+            template_id: payload.templateId,
+            variant_ids: payload.variantIds,
+            placements: payload.placements,
+          });
           setStep('metadata');
         },
         onReady: () => { setEdmReady(true); setEdmLoading(false); },
-        onError: (err) => { setEdmError(err?.message || 'Printful internal error'); setEdmLoading(false); }
+        onError: (err) => { 
+          setEdmError(err?.message || 'Printful internal error'); 
+          setEdmLoading(false); 
+        }
       });
-    } catch (e) { setEdmError(e.message); setEdmLoading(false); }
+    } catch (e) {
+      console.error('[EDM] Initialization error:', e); // Log failure reason
+      setEdmError(e.message);
+      setEdmLoading(false);
+    }
   }, [accountAddress]);
 
+  // Step E: Use effect with small paint delay
   useEffect(() => {
     if (step === 'design' && externalProductId && selectedBlank) {
-      initializeEDM(externalProductId, selectedBlank.catalogProductId);
+      const t = setTimeout(() => initializeEDM(externalProductId, selectedBlank.catalogProductId), 150);
+      return () => clearTimeout(t);
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
 
+  // Handlers
   const handleSelectIP = (ip) => {
     if (!pfDesignMakerRef.current || !edmReady) return;
     const url = ip.imageUrl || ip.thumbnailUrl;
@@ -161,8 +190,11 @@ function ProductCreatorInner() {
           <div className="p-4 md:p-8 border-b bg-card">
             <h1 className="text-2xl font-bold mb-4">Product Catalog</h1>
             <div className="flex flex-col md:flex-row gap-4">
-              <Input placeholder="Search..." className="max-w-md" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {categories.map(cat => (
                   <Badge key={cat} variant={selectedCategory === cat ? "default" : "secondary"} className="cursor-pointer" onClick={() => setSelectedCategory(cat)}>{cat}</Badge>
                 ))}
@@ -208,7 +240,7 @@ function ProductCreatorInner() {
               <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
             </div>
             <div className="flex-1 p-4 relative bg-muted/20">
-              {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin text-primary mb-2" /><p className="text-sm font-medium">Connecting...</p></div>}
+              {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin text-primary mb-2" /><p className="text-sm font-medium">Connecting to Printful...</p></div>}
               {edmError && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center"><AlertCircle className="h-12 w-12 text-destructive mb-4" /><p className="text-destructive font-semibold mb-4">{edmError}</p><Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button></div>}
               <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" style={{ minHeight: '500px' }} />
             </div>
@@ -221,7 +253,7 @@ function ProductCreatorInner() {
 
       {step === 'metadata' && (
         <div className="p-8 max-w-xl mx-auto space-y-6">
-          <h1 className="text-2xl font-bold">Final Details</h1>
+          <h1 className="text-2xl font-bold">Details</h1>
           <Input placeholder="Title" value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
           <Input type="number" placeholder="Price" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} />
           <Button className="w-full" size="lg" onClick={handleSaveProduct} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : 'Confirm'}</Button>
