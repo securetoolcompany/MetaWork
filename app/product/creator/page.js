@@ -13,7 +13,11 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ArrowLeft, Save, AlertCircle, Search, Wallet, LayoutGrid } from 'lucide-react';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { 
+  Loader2, ArrowLeft, Save, AlertCircle, Search, 
+  Wallet, LayoutGrid, Library, Info, List
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -46,13 +50,12 @@ function ProductCreatorInner() {
   const [edmReady, setEdmReady] = useState(false);
   const [edmError, setEdmError] = useState(null);
   const [savedDesign, setSavedDesign] = useState(null);
-  const [selectedIPs, setSelectedIPs] = useState([]); // Restored for panels
+  const [selectedIPs, setSelectedIPs] = useState([]); 
 
   // Form State
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
-  // 1. Fetch Catalog
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -71,7 +74,6 @@ function ProductCreatorInner() {
     fetchCatalog();
   }, []);
 
-  // 2. Load Printful Script
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
@@ -81,7 +83,6 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // 3. EDM Initialization
   const waitForPF = () => new Promise(res => {
     const check = () => { if (window.PFDesignMaker) res(); else setTimeout(check, 100); };
     check();
@@ -136,22 +137,20 @@ function ProductCreatorInner() {
     }
   }, [step, externalProductId, selectedBlank]);
 
-  // 4. IP Selection Handlers for Panels
   const handleSelectIP = (ip) => {
     if (!pfDesignMakerRef.current) return toast.warning('Designer not ready');
     const fullUrl = (ip.imageUrl || ip.thumbnailUrl).startsWith('http') 
       ? (ip.imageUrl || ip.thumbnailUrl) 
       : `${window.location.origin}${ip.imageUrl || ip.thumbnailUrl}`;
-    
     pfDesignMakerRef.current.sendMessage({ event: 'setUrlImageLayer', imageUrl: fullUrl });
     setSelectedIPs(prev => prev.some(i => i.id === ip.id) ? prev : [...prev, ip]);
+    toast.success('Asset added to designer');
   };
 
   const handleRemoveIP = (ipId) => {
     setSelectedIPs(prev => prev.filter(ip => ip.id !== ipId));
   };
 
-  // 5. Final Save
   const handleSaveProduct = async () => {
     if (!isConnected) return toast.error('Please connect wallet');
     setSaving(true);
@@ -165,11 +164,11 @@ function ProductCreatorInner() {
           title: productForm.title,
           price: parseFloat(productForm.price),
           edmDesignData: savedDesign,
-          selectedIPs: selectedIPs.map(ip => ip.id) // Track IP usage
+          ipUsages: selectedIPs.map(ip => ({ ipAssetId: ip.id, licensingFee: ip.licensingFee })) 
         }),
       });
       if (!res.ok) throw new Error('Failed to save');
-      toast.success('Product saved! Generating mockups...');
+      toast.success('Product saved!');
       router.push('/my-products');
     } catch (e) {
       toast.error(e.message);
@@ -188,25 +187,22 @@ function ProductCreatorInner() {
       {/* STEP 1: CATALOG */}
       {step === 'catalog' && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="p-8 pb-4 border-b bg-card/50">
-            <div className="flex justify-between items-center mb-6">
-              <h1 className="text-3xl font-bold">Product Catalog</h1>
-              {!isConnected && <Button onClick={connect} variant="outline" className="gap-2"><Wallet className="h-4 w-4" /> Connect</Button>}
-            </div>
-            <div className="flex flex-col md:flex-row gap-4 items-center">
-              <div className="relative w-full md:w-96">
+          <div className="p-4 md:p-8 pb-4 border-b bg-card/50">
+            <h1 className="text-2xl md:text-3xl font-bold mb-4">Product Catalog</h1>
+            <div className="flex flex-col md:flex-row gap-4">
+              <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search..." className="pl-10 bg-background" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                <Input placeholder="Search..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-2 w-full no-scrollbar">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
                 {categories.map((cat) => (
-                  <Badge key={cat} variant={selectedCategory === cat ? "default" : "secondary"} className="cursor-pointer px-4 py-1.5" onClick={() => setSelectedCategory(cat)}>{cat}</Badge>
+                  <Badge key={cat} variant={selectedCategory === cat ? "default" : "secondary"} className="cursor-pointer whitespace-nowrap" onClick={() => setSelectedCategory(cat)}>{cat}</Badge>
                 ))}
               </div>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
+          <div className="flex-1 overflow-y-auto p-4 md:p-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
               {filteredProducts.map(product => (
                 <BlankProductCard key={product.catalogProductId} product={product} onSelect={(p) => { setSelectedBlank(p); setExternalProductId(uuidv4()); setStep('design'); }} />
               ))}
@@ -215,41 +211,54 @@ function ProductCreatorInner() {
         </div>
       )}
 
-      {/* STEP 2: FULL DESIGN EDITOR LAYOUT */}
+      {/* STEP 2: DESIGN EDITOR */}
       {step === 'design' && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Editor Header */}
           <div className="p-3 border-b flex justify-between bg-card items-center shadow-sm z-10">
-             <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Exit to Catalog</Button>
+             <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Exit</Button>
+             
+             {/* Mobile Tool Icons */}
+             <div className="flex lg:hidden gap-2">
+                <Sheet>
+                    <SheetTrigger asChild>
+                        <Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="w-80 p-0">
+                        <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
+                    </SheetContent>
+                </Sheet>
+                <Sheet>
+                    <SheetTrigger asChild>
+                        <Button variant="outline" size="icon"><List className="h-4 w-4" /></Button>
+                    </SheetTrigger>
+                    <SheetContent side="right" className="w-80 p-0">
+                        <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
+                    </SheetContent>
+                </Sheet>
+             </div>
+
              <div className="flex items-center gap-3">
                {edmReady && (
                  <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}>
-                   <Save className="mr-2 h-4 w-4" /> Save Design
+                   <Save className="mr-2 h-4 w-4" /> <span className="hidden sm:inline">Save</span>
                  </Button>
                )}
              </div>
           </div>
 
           <div className="flex-1 flex overflow-hidden">
-             {/* Left Panel: IP Library */}
-             <div className="w-72 border-r bg-muted/10 hidden lg:block overflow-y-auto">
+             {/* Desktop Sidebars */}
+             <div className="w-72 border-r bg-card hidden lg:block overflow-y-auto">
                <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
              </div>
 
-             {/* Center: Printful Design Maker */}
-             <div className="flex-1 p-4 relative bg-muted/20">
+             <div className="flex-1 p-2 md:p-4 relative bg-muted/20">
                {edmLoading && <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>}
                <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" />
              </div>
 
-             {/* Right Panel: Used IP & Properties */}
-             <div className="w-80 border-l bg-muted/10 hidden xl:block overflow-y-auto">
-               <DesignPropertiesPanel 
-                  selectedIPs={selectedIPs} 
-                  onRemoveIP={handleRemoveIP} 
-                  product={selectedBlank}
-                  baseProductPrice={selectedBlank?.basePrice || 0}
-               />
+             <div className="w-80 border-l bg-card hidden lg:block overflow-y-auto">
+               <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
              </div>
           </div>
         </div>
@@ -257,8 +266,8 @@ function ProductCreatorInner() {
 
       {/* STEP 3: METADATA */}
       {step === 'metadata' && (
-        <div className="p-8 max-w-xl mx-auto space-y-8">
-          <div className="flex items-center gap-4"><Button variant="ghost" size="icon" onClick={() => setStep('design')}><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-3xl font-bold">Details</h1></div>
+        <div className="p-4 md:p-8 max-w-xl mx-auto space-y-8">
+          <div className="flex items-center gap-4"><Button variant="ghost" size="icon" onClick={() => setStep('design')}><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-2xl md:text-3xl font-bold">Details</h1></div>
           <div className="space-y-6">
             <div className="space-y-2"><label className="text-sm font-medium">Title</label><Input value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} /></div>
             <div className="space-y-2"><label className="text-sm font-medium">Price (USD)</label><Input type="number" value={productForm.price} onChange={e => setProductForm({...productForm, price: e.target.value})} /></div>
