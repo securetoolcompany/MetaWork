@@ -18,7 +18,7 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 
-// 1. CATEGORY MAPPING: Required because Printful identifies categories by numeric IDs
+// 1. CATEGORY MAPPING
 const CATEGORY_ID_MAP = {
   "Men's Clothing": [3, 4, 5, 6, 7, 8], 
   "Women's Clothing": [9, 10, 11, 12, 13, 14, 15, 16],
@@ -85,7 +85,7 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // 2. UPDATED FILTER LOGIC: Corrected to use the ID map
+  // 2. UNIFIED FILTER LOGIC
   const filteredProducts = catalogProducts.filter(p => {
     const searchLower = searchQuery.toLowerCase();
     const matchesSearch = p.name.toLowerCase().includes(searchLower);
