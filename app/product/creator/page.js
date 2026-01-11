@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { DialogTitle } from '@/components/ui/dialog'; // Added for accessibility fix
 import { 
   Loader2, ArrowLeft, Save, AlertCircle, Search, 
   Wallet, LayoutGrid, Library, Info, List
@@ -33,6 +34,9 @@ function ProductCreatorInner() {
   const router = useRouter();
   const { accountAddress, isConnected, connect } = useWallet();
   const pfDesignMakerRef = useRef(null);
+  
+  // Use a ref for the container to avoid document.getElementById race conditions
+  const containerRef = useRef(null);
 
   // Workflow State
   const [step, setStep] = useState('catalog'); 
@@ -56,6 +60,7 @@ function ProductCreatorInner() {
   const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
+  // Load Catalog
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
@@ -74,6 +79,7 @@ function ProductCreatorInner() {
     fetchCatalog();
   }, []);
 
+  // Ensure Script is loaded
   useEffect(() => {
     if (typeof window !== 'undefined' && !window.PFDesignMaker) {
       const script = document.createElement('script');
@@ -89,6 +95,9 @@ function ProductCreatorInner() {
   });
 
   const initializeEDM = async (extId, catId) => {
+    // Kill existing instance if any
+    if (pfDesignMakerRef.current) pfDesignMakerRef.current = null;
+
     try {
       setEdmLoading(true);
       setEdmError(null);
@@ -103,37 +112,53 @@ function ProductCreatorInner() {
       if (!res.ok) throw new Error(json.error || 'Security handshake failed');
 
       await waitForPF();
-      if (step !== 'design') return;
-      const container = document.getElementById('printful-designer-container');
-      if (!container) return;
 
-      if (!pfDesignMakerRef.current) {
-        pfDesignMakerRef.current = new window.PFDesignMaker({
-          nonce: json.nonce,
-          container,
-          origin: json.origin || window.location.origin,
-          initProduct: { productId: catId },
-          onTemplateSaved: (payload) => {
-            setSavedDesign({
-              template_id: payload.templateId,
-              variant_ids: payload.variantIds,
-              placements: payload.placements,
-            });
-            setStep('metadata');
-          },
-          onReady: () => { setEdmReady(true); setEdmLoading(false); },
-          onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
-        });
+      // IMPORTANT: Verify the DOM ref is actually attached
+      if (!containerRef.current) {
+        console.error("EDM Container Ref is null. Retrying in 200ms...");
+        setTimeout(() => initializeEDM(extId, catId), 200);
+        return;
       }
+
+      console.log("Initializing Printful Designer on:", containerRef.current);
+
+      pfDesignMakerRef.current = new window.PFDesignMaker({
+        nonce: json.nonce,
+        container: containerRef.current, // Use Ref instead of ID to be safe
+        origin: json.origin || window.location.origin,
+        initProduct: { productId: catId },
+        onTemplateSaved: (payload) => {
+          setSavedDesign({
+            template_id: payload.templateId,
+            variant_ids: payload.variantIds,
+            placements: payload.placements,
+          });
+          setStep('metadata');
+        },
+        onReady: () => { 
+            setEdmReady(true); 
+            setEdmLoading(false); 
+        },
+        onError: (err) => { 
+            console.error("Printful SDK Error:", err);
+            setEdmError(err?.message || "Designer failed to load"); 
+            setEdmLoading(false); 
+        }
+      });
     } catch (e) {
       setEdmError(e.message);
       setEdmLoading(false);
     }
   };
 
+  // Trigger initialization ONLY when we are sure we are on the design step
   useEffect(() => {
     if (step === 'design' && externalProductId && selectedBlank) {
-      setTimeout(() => initializeEDM(externalProductId, selectedBlank.catalogProductId), 150);
+      // Give React one extra tick to mount the div
+      const timeout = setTimeout(() => {
+        initializeEDM(externalProductId, selectedBlank.catalogProductId);
+      }, 300);
+      return () => clearTimeout(timeout);
     }
   }, [step, externalProductId, selectedBlank]);
 
@@ -144,11 +169,6 @@ function ProductCreatorInner() {
       : `${window.location.origin}${ip.imageUrl || ip.thumbnailUrl}`;
     pfDesignMakerRef.current.sendMessage({ event: 'setUrlImageLayer', imageUrl: fullUrl });
     setSelectedIPs(prev => prev.some(i => i.id === ip.id) ? prev : [...prev, ip]);
-    toast.success('Asset added to designer');
-  };
-
-  const handleRemoveIP = (ipId) => {
-    setSelectedIPs(prev => prev.filter(ip => ip.id !== ipId));
   };
 
   const handleSaveProduct = async () => {
@@ -184,7 +204,6 @@ function ProductCreatorInner() {
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
-      {/* STEP 1: CATALOG */}
       {step === 'catalog' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="p-4 md:p-8 pb-4 border-b bg-card/50">
@@ -211,19 +230,21 @@ function ProductCreatorInner() {
         </div>
       )}
 
-      {/* STEP 2: DESIGN EDITOR */}
       {step === 'design' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="p-3 border-b flex justify-between bg-card items-center shadow-sm z-10">
-             <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Exit</Button>
+             <Button variant="ghost" size="sm" onClick={() => {
+                 setStep('catalog');
+                 if(pfDesignMakerRef.current) pfDesignMakerRef.current = null;
+             }}><ArrowLeft className="mr-2 h-4 w-4" />Exit</Button>
              
-             {/* Mobile Tool Icons */}
              <div className="flex lg:hidden gap-2">
                 <Sheet>
                     <SheetTrigger asChild>
                         <Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button>
                     </SheetTrigger>
                     <SheetContent side="left" className="w-80 p-0">
+                        <DialogTitle className="sr-only">IP Library</DialogTitle>
                         <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
                     </SheetContent>
                 </Sheet>
@@ -232,7 +253,8 @@ function ProductCreatorInner() {
                         <Button variant="outline" size="icon"><List className="h-4 w-4" /></Button>
                     </SheetTrigger>
                     <SheetContent side="right" className="w-80 p-0">
-                        <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
+                        <DialogTitle className="sr-only">Design Properties</DialogTitle>
+                        <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={(id) => setSelectedIPs(prev => prev.filter(i => i.id !== id))} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
                     </SheetContent>
                 </Sheet>
              </div>
@@ -247,24 +269,27 @@ function ProductCreatorInner() {
           </div>
 
           <div className="flex-1 flex overflow-hidden">
-             {/* Desktop Sidebars */}
              <div className="w-72 border-r bg-card hidden lg:block overflow-y-auto">
                <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
              </div>
 
              <div className="flex-1 p-2 md:p-4 relative bg-muted/20">
                {edmLoading && <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>}
-               <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" />
+               {/* THE MOUNTING POINT */}
+               <div 
+                id="printful-designer-container" 
+                ref={containerRef} 
+                className="w-full h-full bg-white rounded-lg shadow-2xl border" 
+               />
              </div>
 
              <div className="w-80 border-l bg-card hidden lg:block overflow-y-auto">
-               <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={handleRemoveIP} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
+               <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={(id) => setSelectedIPs(prev => prev.filter(i => i.id !== id))} product={selectedBlank} baseProductPrice={selectedBlank?.basePrice || 0} />
              </div>
           </div>
         </div>
       )}
 
-      {/* STEP 3: METADATA */}
       {step === 'metadata' && (
         <div className="p-4 md:p-8 max-w-xl mx-auto space-y-8">
           <div className="flex items-center gap-4"><Button variant="ghost" size="icon" onClick={() => setStep('design')}><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-2xl md:text-3xl font-bold">Details</h1></div>
