@@ -23,23 +23,12 @@ export async function POST(req) {
     });
 
     const data = await response.json();
+    if (!response.ok) return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
 
-    if (!response.ok) {
-      return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
-    }
+    const token = data.result?.nonce?.nonce;
+    if (!token) return NextResponse.json({ error: 'Token path mismatch' }, { status: 500 });
 
-    // MATCHING YOUR LOG: The token is in data.result.nonce.nonce
-    const tokenString = data.result?.nonce?.nonce;
-
-    if (!tokenString) {
-      console.error('[Token Extraction Failed] Raw Data:', JSON.stringify(data));
-      return NextResponse.json({ error: 'Token path mismatch in response' }, { status: 500 });
-    }
-
-    return NextResponse.json({ 
-      nonce: tokenString, 
-      origin: origin 
-    });
+    return NextResponse.json({ nonce: token, origin: origin });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

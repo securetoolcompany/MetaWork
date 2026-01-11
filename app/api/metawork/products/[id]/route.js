@@ -3,28 +3,46 @@ import { connectToDatabase } from '@/lib/mongodb';
 
 export async function GET(request, { params }) {
   try {
+    const { id } = params; // This is the ID from the URL
     const { db } = await connectToDatabase();
-    const product = await db.collection('products').findOne({ id: params.id });
+    
+    // 1. MANDATORY Live Fetch from Printful
+    const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
+      headers: { 
+        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      next: { revalidate: 0 } // Bypass Next.js cache for fresh pricing
+    });
 
-    if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-
-    // Auto-pull sync
-    if (product.mockupTaskId && !product.imageUrl) {
-      const origin = new URL(request.url).origin;
-      const checkRes = await fetch(`${origin}/api/printful/generate-mockup?taskId=${product.mockupTaskId}`);
-      const checkData = await checkRes.json();
-
-      if (checkData.success && checkData.status === 'completed' && checkData.mockupUrl) {
-        await db.collection('products').updateOne(
-          { id: params.id },
-          { $set: { imageUrl: checkData.mockupUrl, thumbnailUrl: checkData.mockupUrl } }
-        );
-        product.imageUrl = checkData.mockupUrl;
-      }
+    if (!pfRes.ok) {
+      return NextResponse.json({ success: false, error: 'Product not found in Printful' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, product });
+    const pfData = await pfRes.json();
+
+    // 2. Fetch local metadata (e.g., your mockups, internal status)
+    // Ensure we match the ID type (Printful IDs are often numbers)
+    const localProduct = await db.collection('products').findOne({ 
+      $or: [
+        { id: id }, 
+        { id: Number(id) }, 
+        { catalogProductId: id }, 
+        { catalogProductId: Number(id) }
+      ] 
+    });
+
+    // 3. Merge: Live Specs/Pricing override local stale fields
+    const mergedProduct = {
+      ...(localProduct || {}),
+      ...pfData.result.product,
+      variants: pfData.result.variants || [], // Fresh variant/pricing array
+      lastUpdated: new Date().toISOString()
+    };
+
+    return NextResponse.json({ success: true, product: mergedProduct });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error("Route Error:", e.message);
+    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
