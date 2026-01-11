@@ -168,18 +168,22 @@ function ProductCreatorInner() {
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
   
-  useEffect(() => {
+useEffect(() => {
   const fetchFullSpecs = async () => {
-    // Only fetch if we have an inspectingProduct but no variants data yet
-    if (!inspectingProduct || inspectingProduct.variants) return;
+    // Only fetch if we have an item selected but NO variants yet
+    if (!inspectingProduct || inspectingProduct.variants || inspectingProduct.sync_variants) return;
 
     try {
+      // Use catalogProductId as the primary lookup ID for Printful
       const id = inspectingProduct.catalogProductId || inspectingProduct.id;
       const res = await fetch(`/api/product/${id}`);
       const data = await res.json();
-      if (data.success) {
-        // This updates the local state with the rich data from Printful
+      
+      if (data.success && data.product) {
+        // IMPORTANT: Ensure we aren't nesting the object twice
         setInspectingProduct(data.product); 
+      } else {
+        console.error("API returned success:false or empty product data");
       }
     } catch (e) {
       console.error("Failed to fetch full specs:", e);
@@ -309,6 +313,7 @@ function ProductCreatorInner() {
     <SheetTitle className="text-xl font-bold mb-4 border-b border-slate-800 pb-2 text-white">
       {inspectingProduct?.name || "Product Specifications"}
     </SheetTitle>
+    <div className="sr-only">Detailed specifications and pricing for {inspectingProduct?.name}</div>
     
     {inspectingProduct && (
       <div className="space-y-6">
