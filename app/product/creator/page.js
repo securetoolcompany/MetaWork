@@ -18,7 +18,7 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 
-// 1. CATEGORY MAPPING: Required because Printful uses numeric IDs
+// 1. CATEGORY MAPPING: Required because Printful identifies categories by numeric IDs
 const CATEGORY_ID_MAP = {
   "Men's Clothing": [3, 4, 5, 6, 7, 8], 
   "Women's Clothing": [9, 10, 11, 12, 13, 14, 15, 16],
@@ -50,7 +50,6 @@ function ProductCreatorInner() {
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   
-  // Filtering State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
 
@@ -86,7 +85,7 @@ function ProductCreatorInner() {
     }
   }, []);
 
-  // 2. UPDATED FILTER LOGIC: Uses numeric ID mapping
+  // 2. UPDATED FILTER LOGIC: Corrected to use the ID map
   const filteredProducts = catalogProducts.filter(p => {
     const searchLower = searchQuery.toLowerCase();
     const matchesSearch = p.name.toLowerCase().includes(searchLower);
@@ -96,7 +95,7 @@ function ProductCreatorInner() {
     const productCatId = Number(p.main_category_id || p.category_id);
     const matchesCat = validIds.includes(productCatId);
     
-    // If searching, ignore category filter; otherwise, enforce it
+    // Search bypasses category filter; otherwise, enforce category match
     return searchQuery ? matchesSearch : (matchesSearch && matchesCat);
   });
 
