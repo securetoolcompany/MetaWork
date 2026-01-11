@@ -281,39 +281,77 @@ function ProductCreatorInner() {
 
       {/* FULL SPECS MODAL */}
       {inspectingProduct && (
-        <Sheet open={!!inspectingProduct} onOpenChange={() => setInspectingProduct(null)}>
-          <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
-            <SheetTitle className="text-xl font-bold mb-4">{inspectingProduct.name}</SheetTitle>
-            <div className="space-y-6">
-              <img src={inspectingProduct.thumbnailUrl} alt={inspectingProduct.name} className="w-full rounded-lg border shadow-sm" />
-              <div className="space-y-2">
-                <h3 className="font-semibold text-lg border-b pb-1">Product Description</h3>
-                <p className="text-sm text-muted-foreground whitespace-pre-line">{inspectingProduct.description}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 bg-muted rounded-md text-center">
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Variants</p>
-                  <p className="text-lg font-semibold">{inspectingProduct.variantCount}</p>
-                </div>
-                <div className="p-3 bg-muted rounded-md text-center">
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Category</p>
-                  <p className="text-sm font-medium">{inspectingProduct.mainCategory}</p>
-                </div>
-              </div>
-              <Button 
-                className="w-full" 
-                onClick={() => {
-                  setSelectedBlank(inspectingProduct);
-                  setExternalProductId(uuidv4());
-                  setStep('design');
-                  setInspectingProduct(null);
-                }}
-              >
-                Select this Blank
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
+<Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
+  <SheetContent 
+    side="right" 
+    className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-white shadow-2xl"
+  >
+    <SheetTitle className="text-xl font-bold mb-4 border-b pb-2">
+      {inspectingProduct?.name || "Product Specifications"}
+    </SheetTitle>
+    
+    {inspectingProduct && (
+      <div className="space-y-6">
+        <div className="relative aspect-square w-full bg-muted rounded-lg overflow-hidden border">
+           <img 
+            src={inspectingProduct.thumbnailUrl} 
+            alt={inspectingProduct.name} 
+            className="object-contain w-full h-full" 
+          />
+        </div>
+        
+        {/* NEW PRICING SECTION */}
+        <div className="space-y-3">
+          <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Available Sizes & Pricing</h3>
+          <div className="border rounded-md overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-muted">
+                <tr>
+                  <th className="text-left p-2 font-semibold">Size</th>
+                  <th className="text-right p-2 font-semibold">Blank Price</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {inspectingProduct.variants?.map((v) => (
+                  <tr key={v.id} className="hover:bg-muted/50 transition-colors">
+                    <td className="p-2 font-medium">{v.size}</td>
+                    <td className="p-2 text-right text-green-600 font-bold">${v.price}</td>
+                  </tr>
+                )) || (
+                  <tr>
+                    <td colSpan="2" className="p-4 text-center text-muted-foreground italic">
+                      Pricing details loading...
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Description</h3>
+          <div className="text-sm text-foreground leading-relaxed whitespace-pre-line bg-muted/30 p-4 rounded-md border">
+            {inspectingProduct.description}
+          </div>
+        </div>
+
+        <Button 
+          size="lg"
+          className="w-full font-bold shadow-lg" 
+          onClick={() => {
+            setSelectedBlank(inspectingProduct);
+            setExternalProductId(uuidv4());
+            setStep('design');
+            setInspectingProduct(null);
+          }}
+        >
+          Select this Blank
+        </Button>
+      </div>
+    )}
+  </SheetContent>
+</Sheet>
       )}
     </div>
   );
