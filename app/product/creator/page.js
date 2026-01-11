@@ -167,6 +167,26 @@ function ProductCreatorInner() {
       return () => clearTimeout(t);
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
+  
+  useEffect(() => {
+  const fetchFullSpecs = async () => {
+    // Only fetch if we have an inspectingProduct but no variants data yet
+    if (!inspectingProduct || inspectingProduct.variants) return;
+
+    try {
+      const id = inspectingProduct.catalogProductId || inspectingProduct.id;
+      const res = await fetch(`/api/product/${id}`);
+      const data = await res.json();
+      if (data.success) {
+        // This updates the local state with the rich data from Printful
+        setInspectingProduct(data.product); 
+      }
+    } catch (e) {
+      console.error("Failed to fetch full specs:", e);
+    }
+  };
+  fetchFullSpecs();
+}, [inspectingProduct]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -312,22 +332,25 @@ function ProductCreatorInner() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
-                {/* Check both 'variants' and 'sync_variants' depending on your API structure */}
-                {(inspectingProduct.variants || inspectingProduct.sync_variants)?.map((v) => (
-                  <tr key={v.id || v.external_id} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="p-3 font-medium text-slate-200">{v.size || v.name}</td>
-                    <td className="p-3 text-right text-emerald-400 font-mono font-bold">
-                      ${v.price || v.retail_price}
-                    </td>
-                  </tr>
-                )) || (
-                  <tr>
-                    <td colSpan="2" className="p-8 text-center text-slate-500 italic">
-                      No pricing variants found. Check API mapping.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
+  {/* If we have variants, map them. If we are waiting for the useEffect, show a loader. */}
+  {(inspectingProduct.variants || inspectingProduct.sync_variants) ? (
+    (inspectingProduct.variants || inspectingProduct.sync_variants).map((v) => (
+      <tr key={v.id || v.external_id} className="hover:bg-slate-800/30 transition-colors">
+        <td className="p-3 font-medium text-slate-200">{v.size || v.name}</td>
+        <td className="p-3 text-right text-emerald-400 font-mono font-bold">
+          ${v.price || v.retail_price}
+        </td>
+      </tr>
+    ))
+  ) : (
+    <tr>
+      <td colSpan="2" className="p-8 text-center text-slate-500 italic">
+        <Loader2 className="animate-spin h-4 w-4 inline mr-2" />
+        Fetching live pricing...
+      </td>
+    </tr>
+  )}
+</tbody>
             </table>
           </div>
         </div>
