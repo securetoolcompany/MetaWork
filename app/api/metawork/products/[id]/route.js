@@ -6,10 +6,11 @@ export async function GET(request, { params }) {
     const { id } = params;
     const { db } = await connectToDatabase();
     
-    // 1. Check local DB
+    // 1. Check local DB (optional/parallel)
     const localProduct = await db.collection('products').findOne({ id: id });
 
-    // 2. MANDATORY Live Fetch from Printful (This fixes the "No outgoing requests" issue)
+    // 2. MANDATORY Live Fetch from Printful
+    // This MUST run to fix the "No outgoing requests" issue
     const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
       headers: { 
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
@@ -24,11 +25,12 @@ export async function GET(request, { params }) {
 
     const pfData = await pfRes.json();
 
-    // 3. Construct the full object with variants
+    // 3. Construct the merged object
+    // We prioritize Printful's 'variants' array for the pricing table
     const fullProduct = {
       ...(localProduct || {}),
       ...pfData.result.product,
-      variants: pfData.result.variants // This is the data the frontend is waiting for
+      variants: pfData.result.variants || [] 
     };
 
     return NextResponse.json({ success: true, product: fullProduct });
