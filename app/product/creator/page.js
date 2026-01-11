@@ -103,15 +103,30 @@ const fetchCatalog = async () => {
   // --- 2. FILTER LOGIC ---
 const filteredProducts = catalogProducts.filter(p => {
   const searchLower = searchQuery.toLowerCase();
-  const matchesSearch = p.name.toLowerCase().includes(searchLower);
-  
-  if (searchQuery) return matchesSearch;
+  if (searchQuery) return p.name.toLowerCase().includes(searchLower);
 
-  // Use the map to check against the 'mainCategory' string
+  const tags = p.allCategories || [];
+  const main = p.mainCategory || "";
+
+  // 1. Identify the Demographic first
+  const isMens = tags.includes("Men's clothing");
+  const isWomens = tags.includes("Women's clothing");
+  const isKids = tags.includes("Kids' & youth clothing") || tags.includes("Baby clothing");
+
+  // 2. Apply strict filtering based on the sidebar selection
+  if (selectedCategory === "Men's Clothing") {
+    return isMens && !isKids; // Ensure no kids' items leak in
+  }
+  if (selectedCategory === "Women's Clothing") {
+    return isWomens && !isKids;
+  }
+  if (selectedCategory === "Kids' & Youth Clothing") {
+    return isKids;
+  }
+
+  // 3. Fallback for non-apparel (Hats, Mugs, etc.)
   const validStrings = CATEGORY_ID_MAP[selectedCategory] || [];
-  
-  // Check if p.mainCategory (e.g., "T-Shirt") is in our allowed list
-  return validStrings.includes(p.mainCategory);
+  return validStrings.includes(main) || tags.some(t => validStrings.includes(t));
 });
 
   const initializeEDM = useCallback(async (extId, catId) => {
