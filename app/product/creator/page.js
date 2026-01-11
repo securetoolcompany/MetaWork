@@ -105,28 +105,32 @@ const filteredProducts = catalogProducts.filter(p => {
   const searchLower = searchQuery.toLowerCase();
   if (searchQuery) return p.name.toLowerCase().includes(searchLower);
 
-  const tags = p.allCategories || [];
-  const main = p.mainCategory || "";
+  // Printful strings are inconsistent, so we make them all lowercase to compare
+  const tags = (p.allCategories || []).map(t => t.toLowerCase());
+  const main = (p.mainCategory || "").toLowerCase();
+  
+  // 1. Define demographic "Dealbreakers"
+  const isKids = tags.some(t => t.includes("kids") || t.includes("youth") || t.includes("baby"));
+  const isMens = tags.some(t => t.includes("men") && !t.includes("women"));
+  const isWomens = tags.some(t => t.includes("women"));
 
-  // 1. Identify the Demographic first
-  const isMens = tags.includes("Men's clothing");
-  const isWomens = tags.includes("Women's clothing");
-  const isKids = tags.includes("Kids' & youth clothing") || tags.includes("Baby clothing");
-
-  // 2. Apply strict filtering based on the sidebar selection
+  // 2. Filter logic for the Sidebar
   if (selectedCategory === "Men's Clothing") {
-    return isMens && !isKids; // Ensure no kids' items leak in
+    // Show if it's explicitly 'Men' OR a generic 'T-shirt' that isn't for kids
+    return (isMens || main.includes("shirt")) && !isKids;
   }
+
   if (selectedCategory === "Women's Clothing") {
-    return isWomens && !isKids;
+    return (isWomens || main.includes("shirt")) && !isKids;
   }
+
   if (selectedCategory === "Kids' & Youth Clothing") {
     return isKids;
   }
 
-  // 3. Fallback for non-apparel (Hats, Mugs, etc.)
-  const validStrings = CATEGORY_ID_MAP[selectedCategory] || [];
-  return validStrings.includes(main) || tags.some(t => validStrings.includes(t));
+  // 3. Fallback for everything else (Hats, Mugs, etc.)
+  const targetTags = (CATEGORY_ID_MAP[selectedCategory] || []).map(t => t.toLowerCase());
+  return targetTags.includes(main) || tags.some(t => targetTags.includes(t));
 });
 
   const initializeEDM = useCallback(async (extId, catId) => {
