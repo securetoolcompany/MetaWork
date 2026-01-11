@@ -1,18 +1,25 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 
+export const dynamic = 'force-dynamic'; // Ensures the handler runs on every request
+
 export async function GET(request, { params }) {
   try {
-    const { id } = params; // This is the ID from the URL
-    const { db } = await connectToDatabase();
-    
-    // 1. MANDATORY Live Fetch from Printful
+    const { id } = params;
+    const numericId = Number(id);
+
+    // [CORRECTION] Prevent invalid API calls to Printful
+    if (isNaN(numericId)) {
+      return NextResponse.json({ success: false, error: 'Invalid ID format' }, { status: 400 });
+    }
+
+    // 1. MANDATORY Live Fetch from Printful (Source of Truth)
     const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
       headers: { 
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      next: { revalidate: 0 } // Bypass Next.js cache for fresh pricing
+      next: { revalidate: 0 } // Bypass cache for live pricing
     });
 
     if (!pfRes.ok) {
@@ -21,14 +28,16 @@ export async function GET(request, { params }) {
 
     const pfData = await pfRes.json();
 
-    // 2. Fetch local metadata (e.g., your mockups, internal status)
-    // Ensure we match the ID type (Printful IDs are often numbers)
+    // 2. [FIXED] Initialize DB connection
+    const { db } = await connectToDatabase();
+    
+    // Fetch local metadata and match against both String and Number IDs
     const localProduct = await db.collection('products').findOne({ 
       $or: [
         { id: id }, 
-        { id: Number(id) }, 
+        { id: numericId }, 
         { catalogProductId: id }, 
-        { catalogProductId: Number(id) }
+        { catalogProductId: numericId }
       ] 
     });
 
