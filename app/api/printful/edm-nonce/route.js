@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic'; // Prevent Next.js from caching empty responses
+
 export async function POST(req) {
   try {
     const { externalProductId, externalCustomerId } = await req.json();
-    
-    // Origin must match your current browser URL exactly
     const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL;
 
     const response = await fetch('https://api.printful.com/embedded-designer/nonces', {
@@ -13,6 +13,7 @@ export async function POST(req) {
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json',
       },
+      cache: 'no-store',
       body: JSON.stringify({
         external_product_id: String(externalProductId),
         external_customer_id: String(externalCustomerId || 'guest'),
@@ -22,17 +23,17 @@ export async function POST(req) {
 
     const data = await response.json();
 
+    // If the response is not 200, log the error and return it
     if (!response.ok) {
-      console.error('[Printful Error Log]:', data);
+      console.error('[Printful API Error]:', data);
       return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
     }
 
-    // THE FIX: Accessing result.token for the stable v1 API
+    // THE FIX: Ensure we specifically return 'nonce' from the 'result.token' path
     return NextResponse.json({ 
-      nonce: data.result.token, 
+      nonce: data.result?.token || null, // Check the 'result' object specifically
       origin: origin 
     });
-
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
