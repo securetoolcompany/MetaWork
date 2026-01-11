@@ -16,7 +16,7 @@ import DesignPropertiesPanel from '@/components/product-creator/DesignProperties
 
 export default function ProductCreatorPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Initializing Creator...</div>}>
+    <Suspense fallback={<div className="p-8 text-center">Initializing...</div>}>
       <ProductCreatorInner />
     </Suspense>
   );
@@ -82,10 +82,9 @@ function ProductCreatorInner() {
       const nonceJson = await nonceRes.json();
       
       if (!nonceRes.ok || !nonceJson.nonce) {
-        throw new Error(nonceJson.error || 'Failed to retrieve designer token.');
+        throw new Error(nonceJson.error || 'The server failed to provide a security token.');
       }
 
-      // Polling for DOM
       const startTime = Date.now();
       const poll = async (resolve, reject) => {
         const el = document.getElementById('printful-designer-container');
@@ -96,9 +95,10 @@ function ProductCreatorInner() {
       };
 
       const { sdk } = await new Promise(poll);
+      if (pfDesignMakerRef.current) pfDesignMakerRef.current = null;
 
       pfDesignMakerRef.current = new sdk({
-        elemId: 'printful-designer-container', // Official ID pattern
+        elemId: 'printful-designer-container',
         nonce: String(nonceJson.nonce), 
         origin: nonceJson.origin,
         initProduct: { productId: catId },
@@ -109,10 +109,7 @@ function ProductCreatorInner() {
         onReady: () => { setEdmReady(true); setEdmLoading(false); },
         onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
       });
-    } catch (e) {
-      setEdmError(e.message);
-      setEdmLoading(false);
-    }
+    } catch (e) { setEdmError(e.message); setEdmLoading(false); }
   }, [accountAddress]);
 
   useEffect(() => {
@@ -121,14 +118,6 @@ function ProductCreatorInner() {
       return () => clearTimeout(t);
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
-
-  const handleSelectIP = (ip) => {
-    if (!pfDesignMakerRef.current || !edmReady) return;
-    const url = ip.imageUrl || ip.thumbnailUrl;
-    const fullUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
-    pfDesignMakerRef.current.sendMessage({ event: 'setUrlImageLayer', imageUrl: fullUrl });
-    setSelectedIPs(prev => prev.find(i => i.id === ip.id) ? prev : [...prev, ip]);
-  };
 
   const handleSaveProduct = async () => {
     if (!isConnected) return toast.error('Connect wallet');
@@ -152,11 +141,6 @@ function ProductCreatorInner() {
     } catch (e) { toast.error(e.message); setSaving(false); }
   };
 
-  const filteredProducts = catalogProducts.filter(p => 
-    p.name?.toLowerCase().includes(searchQuery.toLowerCase()) &&
-    (selectedCategory === 'All' || p.allCategories?.includes(selectedCategory))
-  );
-
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       {step === 'catalog' && (
@@ -168,7 +152,7 @@ function ProductCreatorInner() {
           <div className="flex-1 overflow-y-auto p-4">
             {loadingCatalog ? <Loader2 className="animate-spin m-auto" /> :
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                {filteredProducts.map(p => (
+                {catalogProducts.map(p => (
                   <BlankProductCard key={p.catalogProductId} product={p} onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} />
                 ))}
               </div>
@@ -180,34 +164,22 @@ function ProductCreatorInner() {
       {step === 'design' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="p-3 border-b flex justify-between items-center z-10">
-            <Button variant="ghost" size="sm" onClick={() => { setStep('catalog'); pfDesignMakerRef.current = null; }}><ArrowLeft className="mr-2 h-4 w-4" />Exit</Button>
+            <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" />Exit</Button>
             <div className="flex lg:hidden gap-2">
               <Sheet>
                 <SheetTrigger asChild><Button variant="outline" size="icon"><Library className="h-4 w-4" /></Button></SheetTrigger>
                 <SheetContent side="left" className="w-80 p-0">
                   <SheetTitle className="sr-only">IP Library</SheetTitle>
-                  <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
-                </SheetContent>
-              </Sheet>
-              <Sheet>
-                <SheetTrigger asChild><Button variant="outline" size="icon"><List className="h-4 w-4" /></Button></SheetTrigger>
-                <SheetContent side="right" className="w-80 p-0">
-                  <SheetTitle className="sr-only">Properties</SheetTitle>
-                  <DesignPropertiesPanel selectedIPs={selectedIPs} onRemoveIP={(id) => setSelectedIPs(prev => prev.filter(i => i.id !== id))} product={selectedBlank} />
+                  <IPLibraryPanel onSelectIP={() => {}} selectedIPs={selectedIPs} isConnected={isConnected} />
                 </SheetContent>
               </Sheet>
             </div>
             {edmReady && <Button size="sm" onClick={() => pfDesignMakerRef.current?.sendMessage({ event: 'saveDesign' })}><Save className="mr-2 h-4 w-4" />Save</Button>}
           </div>
-          <div className="flex-1 flex overflow-hidden">
-            <div className="w-72 border-r hidden lg:block overflow-y-auto bg-card">
-              <IPLibraryPanel onSelectIP={handleSelectIP} selectedIPs={selectedIPs} isConnected={isConnected} />
-            </div>
-            <div className="flex-1 p-4 relative bg-muted/20">
-              {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin" /><p>Connecting to Printful...</p></div>}
-              {edmError && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center"><AlertCircle className="h-12 w-12 text-destructive mb-4" /><p className="text-destructive font-semibold mb-4">{edmError}</p><Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button></div>}
-              <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" style={{ minHeight: '500px' }} />
-            </div>
+          <div className="flex-1 flex overflow-hidden relative">
+            {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-50"><Loader2 className="h-10 w-10 animate-spin" /><p>Connecting to Printful...</p></div>}
+            {edmError && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50 p-6 text-center"><AlertCircle className="h-12 w-12 text-destructive mb-4" /><p className="text-destructive font-semibold mb-4">{edmError}</p><Button onClick={() => initializeEDM(externalProductId, selectedBlank.catalogProductId)}>Retry</Button></div>}
+            <div id="printful-designer-container" className="w-full h-full bg-white rounded-lg shadow-2xl border" style={{ minHeight: '500px' }} />
           </div>
         </div>
       )}
