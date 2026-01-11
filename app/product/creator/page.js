@@ -170,16 +170,20 @@ function ProductCreatorInner() {
   
 useEffect(() => {
   const fetchFullSpecs = async () => {
+    // Only fetch if we have an item but NO variants yet
     if (!inspectingProduct || inspectingProduct.variants) return;
 
     try {
       const id = inspectingProduct.catalogProductId || inspectingProduct.id;
-      // UPDATE THIS LINE TO MATCH THE NEW HANDLER
-      const res = await fetch(`/api/metawork/products/${id}`); 
+      const res = await fetch(`/api/metawork/products/${id}`); // Corrected Path
       const data = await res.json();
       
       if (data.success && data.product) {
-        setInspectingProduct(data.product); 
+        // FLATTEN THE DATA: Spread data.product into the state
+        setInspectingProduct({
+          ...inspectingProduct,
+          ...data.product
+        }); 
       }
     } catch (e) {
       console.error("Failed to fetch full specs:", e);

@@ -20,14 +20,13 @@ import {
 export default function DesignPropertiesPanel({ 
   selectedIPs = [], 
   onRemoveIP, 
-  product, // Receiving the full product object
+  product, 
   baseProductPrice = 0
 }) {
   const [variants, setVariants] = useState([]);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [loadingVariants, setLoadingVariants] = useState(false);
 
-  // 1. Smart Fetch: Load variants from the LIVE-FIRST API
   useEffect(() => {
     setVariants([]);
     setSelectedVariantId(null);
@@ -35,7 +34,7 @@ export default function DesignPropertiesPanel({
     const loadVariants = async () => {
       if (!product) return;
 
-      // If variants are already provided in the flattened object, use them
+      // Use variants if they exist in the flattened object
       if (product.variants && product.variants.length > 0) {
         setVariants(product.variants);
         return;
@@ -46,11 +45,10 @@ export default function DesignPropertiesPanel({
 
       try {
         setLoadingVariants(true);
-        // Corrected Path: Match the dynamic metawork route
+        // Corrected Path to your new handler
         const res = await fetch(`/api/metawork/products/${id}`);
         if (res.ok) {
           const data = await res.json();
-          // API returns { success: true, product: { ..., variants: [] } }
           if (data.success && data.product?.variants) {
             setVariants(data.product.variants);
           }
@@ -65,7 +63,6 @@ export default function DesignPropertiesPanel({
     loadVariants();
   }, [product]);
 
-  // 2. Set Default Variant
   useEffect(() => {
     if (variants.length > 0 && !selectedVariantId) {
       const defaultVar = variants.find(v => v.size === 'L') || variants.find(v => v.size === 'M') || variants[0];
@@ -73,7 +70,6 @@ export default function DesignPropertiesPanel({
     }
   }, [variants, selectedVariantId]);
 
-  // 3. Calculate Costs (Live Analysis)
   const costAnalysis = useMemo(() => {
     let currentBasePrice = Number(baseProductPrice || 0);
     let selectedSize = "Standard";
@@ -144,7 +140,7 @@ export default function DesignPropertiesPanel({
            ) : variants.length > 1 ? (
               <Select value={selectedVariantId ? String(selectedVariantId) : ''} onValueChange={(val) => setSelectedVariantId(Number(val))}>
                 <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200"><SelectValue placeholder="Select Size" /></SelectTrigger>
-                <SelectContent className="bg-slate-800 border-slate-700 text-slate-200">
+                <SelectContent className="bg-slate-800 border-slate-700 text-slate-200 max-h-[200px]">
                   {variants.map((v) => (
                     <SelectItem key={v.id || v.variant_id} value={String(v.id || v.variant_id)} className="text-xs">
                       <span className="flex justify-between w-full gap-4">
