@@ -1,6 +1,7 @@
 import React from 'react';
 import { Info, Paintbrush } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 // Ensure onInspect is included in the { } braces here!
 export function BlankProductCard({ product, onSelect, onInspect }) {
