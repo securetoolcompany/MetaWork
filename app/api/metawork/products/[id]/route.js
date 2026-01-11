@@ -8,7 +8,6 @@ export async function GET(request, { params }) {
     const { id } = params;
     const numericId = Number(id);
 
-    // [CORRECTION] Prevent invalid API calls to Printful
     if (isNaN(numericId)) {
       return NextResponse.json({ success: false, error: 'Invalid ID format' }, { status: 400 });
     }
@@ -19,7 +18,7 @@ export async function GET(request, { params }) {
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      next: { revalidate: 0 } // Bypass cache for live pricing
+      next: { revalidate: 0 } 
     });
 
     if (!pfRes.ok) {
@@ -28,10 +27,9 @@ export async function GET(request, { params }) {
 
     const pfData = await pfRes.json();
 
-    // 2. [FIXED] Initialize DB connection
+    // 2. Initialize DB connection
     const { db } = await connectToDatabase();
     
-    // Fetch local metadata and match against both String and Number IDs
     const localProduct = await db.collection('products').findOne({ 
       $or: [
         { id: id }, 
@@ -41,11 +39,11 @@ export async function GET(request, { params }) {
       ] 
     });
 
-    // 3. Merge: Live Specs/Pricing override local stale fields
+    // 3. Merge: Live Specs/Pricing override local fields
     const mergedProduct = {
       ...(localProduct || {}),
       ...pfData.result.product,
-      variants: pfData.result.variants || [], // Fresh variant/pricing array
+      variants: pfData.result.variants || [], 
       lastUpdated: new Date().toISOString()
     };
 
