@@ -170,20 +170,16 @@ function ProductCreatorInner() {
   
 useEffect(() => {
   const fetchFullSpecs = async () => {
-    // Only fetch if we have an item selected but NO variants yet
-    if (!inspectingProduct || inspectingProduct.variants || inspectingProduct.sync_variants) return;
+    if (!inspectingProduct || inspectingProduct.variants) return;
 
     try {
-      // Use catalogProductId as the primary lookup ID for Printful
       const id = inspectingProduct.catalogProductId || inspectingProduct.id;
-      const res = await fetch(`/api/product/${id}`);
+      // UPDATE THIS LINE TO MATCH THE NEW HANDLER
+      const res = await fetch(`/api/metawork/products/${id}`); 
       const data = await res.json();
       
       if (data.success && data.product) {
-        // IMPORTANT: Ensure we aren't nesting the object twice
         setInspectingProduct(data.product); 
-      } else {
-        console.error("API returned success:false or empty product data");
       }
     } catch (e) {
       console.error("Failed to fetch full specs:", e);
