@@ -123,49 +123,73 @@ function getPrimaryCategory(product) {
  */
 function transformProductData(printfulProduct, detailedProduct) {
   const now = new Date();
-  const cacheExpiry = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const primaryCat = getPrimaryCategory(printfulProduct);
+  
+  // --- 1. DE-DUPE VARIANTS & CAPTURE REGIONS ---
+  const uniqueVariantsMap = new Map();
+  const productionCountries = new Set();
+  const shippingRegions = new Set();
+
+  (detailedProduct?.variants || []).forEach(v => {
+    // Unique key to prevent duplicates in the UI
+    const key = `${v.size}-${v.color}`.toLowerCase();
+    
+    // Capture global availability data for the product card
+    if (v.availability) {
+      v.availability.forEach(loc => {
+        if (loc.region) shippingRegions.add(loc.region);
+      });
+    }
+
+    if (!uniqueVariantsMap.has(key)) {
+      uniqueVariantsMap.set(key, {
+        variantId: v.id,
+        sku: v.sku || '',
+        size: v.size || '',
+        color: v.color || '',
+        colorCode: v.color_code || '',
+        price: parseFloat(v.price || 0),
+        inStock: v.in_stock !== false,
+        // Keep the specific availability for per-variant checks if needed
+        regions: v.availability ? v.availability.map(a => a.region) : []
+      });
+    }
+  });
+
+  // Capture origin countries if available in the description or metadata
+  if (detailedProduct?.product?.origin_country) {
+    productionCountries.add(detailedProduct.product.origin_country);
+  }
+
+  const uniqueVariants = Array.from(uniqueVariantsMap.values());
+
+  // --- 2. FIX DESCRIPTION FORMATTING ---
+  const rawDescription = detailedProduct?.product?.description || printfulProduct.description || '';
+  const formattedDescription = rawDescription
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.length > 0)
+    .join('\n• '); // Forces clear bullet points on new lines
 
   return {
     catalogProductId: printfulProduct.id,
     catalogProductName: printfulProduct.title,
-    
     printfulId: printfulProduct.id,
-    printfulType: printfulProduct.type,
     
-    // FORCED FIX: Ensure these fields are explicitly defined
-    mainCategoryId: printfulProduct.main_category_id || null, 
-    printfulThumbnail: printfulProduct.thumbnail_url || printfulProduct.image || '', 
-    printfulImage: printfulProduct.image || '',
+    // --- 3. MISSING INFO (Colors & Techniques) ---
+    preferredTechnique: detailedProduct?.product?.techniques?.[0]?.display_name || 'Standard',
+    availableColors: [...new Set(uniqueVariants.map(v => v.color).filter(Boolean))],
+    availableSizes: [...new Set(uniqueVariants.map(v => v.size).filter(Boolean))],
     
-    description: detailedProduct?.product?.description || printfulProduct.description || '',
+    // --- GLOBAL SHIPPING INFO ---
+    producedIn: [...productionCountries].join(', ') || 'Multiple Locations',
+    shipsTo: [...shippingRegions].join(', ') || 'Global',
     
-    variants: (detailedProduct?.variants || []).map(v => ({
-      variantId: v.id,
-      sku: v.sku || '',
-      name: v.name || '',
-      size: v.size || '',
-      color: v.color || '',
-      price: parseFloat(v.price || 0),
-      inStock: v.in_stock !== false,
-    })),
+    description: '• ' + formattedDescription,
+    variants: uniqueVariants,
     
-    basePrice: detailedProduct?.variants?.[0]?.price || 0,
-    currency: detailedProduct?.variants?.[0]?.currency || 'USD',
-    
-    // FORCED FIX: Set category based on improved Title-match
-    category: primaryCat, 
-    printfulCategories: primaryCat === 'apparel' ? ['apparel', 'clothing'] : [primaryCat],
-    
-    printFiles: detailedProduct?.product?.files || [],
-    printTechniques: detailedProduct?.product?.techniques || [],
-    
+    basePrice: uniqueVariants[0]?.price || 0,
     isActive: true,
-    isAvailable: printfulProduct.is_discontinued !== true,
-    
-    syncSource: 'printful',
     lastSyncedAt: now,
-    cacheExpiry: cacheExpiry,
     updatedAt: now,
   };
 }

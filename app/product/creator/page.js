@@ -337,60 +337,107 @@ function ProductCreatorInner() {
       </div>
 
       {inspectingProduct && (
-        <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
-          <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl">
-            <SheetTitle className="text-xl font-bold mb-4 border-b border-slate-800 pb-2 text-white">
-              {inspectingProduct?.name || "Product Specifications"}
-            </SheetTitle>
-            <div className="space-y-6">
-              <div className="relative aspect-square w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
-                <img src={inspectingProduct.thumbnailUrl} alt={inspectingProduct.name} className="object-contain w-full h-full" />
-              </div>
-              <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Available Sizes & Pricing</h3>
-                <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-800/50">
-                      <tr>
-                        <th className="text-left p-3 font-semibold text-slate-300">Size</th>
-                        <th className="text-right p-3 font-semibold text-slate-300">Your Cost</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800">
-                      {inspectingProduct.variants?.map((v) => (
-                        <tr key={v.variantId || v.id} className="hover:bg-slate-800/30 transition-colors">
-                          <td className="p-3 font-medium text-slate-200">{v.size || v.name}</td>
-                          <td className="p-3 text-right text-emerald-400 font-mono font-bold">${v.price?.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+  <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
+    <SheetContent 
+      side="right" 
+      className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl"
+    >
+      <SheetTitle className="text-xl font-bold mb-2 border-b border-slate-800 pb-2 text-white">
+        {inspectingProduct?.name || "Product Specifications"}
+      </SheetTitle>
+
+      {/* 1. TECHNIQUE & SHIPPING BADGES */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
+          <Paintbrush className="w-3 h-3 mr-1" /> {inspectingProduct.preferredTechnique}
+        </Badge>
+        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+          Ships to: {inspectingProduct.shipsTo}
+        </Badge>
+        <Badge variant="outline" className="bg-slate-800 text-slate-400">
+          Produced in: {inspectingProduct.producedIn}
+        </Badge>
+      </div>
+
+      <div className="space-y-8">
+        <div className="relative aspect-square w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
+          <img 
+            src={inspectingProduct.thumbnailUrl} 
+            alt={inspectingProduct.name} 
+            className="object-contain w-full h-full" 
+          />
+        </div>
+
+        {/* 2. COLOR CIRCLES (Calculated only when modal is open) */}
+        <div className="space-y-3">
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Available Colors</h3>
+          <div className="flex flex-wrap gap-3">
+            {inspectingProduct.availableColors?.map((colorName) => {
+              // Extract the color code from the first variant that matches this color name
+              const variant = inspectingProduct.variants?.find(v => v.color === colorName);
+              return (
+                <div key={colorName} className="group relative flex flex-col items-center">
+                  <div 
+                    className="w-8 h-8 rounded-full border border-white/10 shadow-inner cursor-help transition-transform hover:scale-110"
+                    style={{ backgroundColor: variant?.colorCode || '#555' }}
+                  />
+                  <span className="absolute -top-8 bg-slate-800 text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+                    {colorName}
+                  </span>
                 </div>
-              </div>
-              <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
-                <div className="text-sm text-slate-300 leading-relaxed bg-slate-900/30 p-4 rounded-md border border-slate-800">
-                  {inspectingProduct.description}
-                </div>
-              </div>
-              <Button 
-                size="lg"
-                className="w-full font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" 
-                onClick={() => {
-                  const newId = uuidv4();
-                  setSelectedBlank(inspectingProduct);
-                  setExternalProductId(newId);
-                  localStorage.setItem('metawork_current_draft_id', newId);
-                  setStep('design');
-                  setInspectingProduct(null);
-                }}
-              >
-                Use this Blank
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
-      )}
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. SIZES & PRICING TABLE */}
+        <div className="space-y-3">
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Sizes & Pricing</h3>
+          <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-800/50">
+                <tr>
+                  <th className="text-left p-3 font-semibold text-slate-300">Size</th>
+                  <th className="text-right p-3 font-semibold text-slate-300">Cost</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {/* uniqueVariants logic from your sync script makes this table clean and dupe-free */}
+                {inspectingProduct.variants?.map((v) => (
+                  <tr key={v.variantId} className="hover:bg-slate-800/30">
+                    <td className="p-3 text-slate-200">{v.size} {v.color && <span className="text-slate-500 ml-1">({v.color})</span>}</td>
+                    <td className="p-3 text-right text-emerald-400 font-mono font-bold">${v.price.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 4. DESCRIPTION (Using whitespace-pre-line to fix formatting) */}
+        <div className="space-y-3">
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
+          <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/30 p-4 rounded-md border border-slate-800">
+            {inspectingProduct.description}
+          </div>
+        </div>
+
+        <Button 
+          size="lg"
+          className="w-full font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg" 
+          onClick={() => {
+            setSelectedBlank(inspectingProduct);
+            setExternalProductId(uuidv4());
+            setStep('design');
+            setInspectingProduct(null);
+          }}
+        >
+          Use this Blank
+        </Button>
+      </div>
+    </SheetContent>
+  </Sheet>
+)}
     </div>
   );
 }
