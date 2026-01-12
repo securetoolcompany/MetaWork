@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
 
-// 1. FORCE NO CACHING AT THE VERCEL LEVEL
 export const dynamic = 'force-dynamic';
-export const revalidate = 0; 
+export const revalidate = 0;
 
 export async function GET() {
   const uri = process.env.MONGODB_URI;
@@ -14,19 +13,41 @@ export async function GET() {
     const db = client.db('metawork_db');
     const collection = db.collection('blank_product');
 
-    // 2. ADD A TIMESTAMP TO THE QUERY (Bypasses some Mongo-level caches)
-    const products = await collection.find({ isActive: true }).toArray();
+    const rawProducts = await collection.find({ isActive: true }).toArray();
 
-    // 3. SET EXPLICIT HEADERS TO KILL BROWSER CACHE
+    const products = rawProducts.map((p) => {
+      const variants = p.variants || [];
+
+      const fallbackImage =
+        p.printfulImage ||
+        p.printfulThumbnail ||
+        variants[0]?.image ||
+        variants[0]?.files?.[0]?.preview_url ||
+        '';
+
+      const derivedColors =
+        p.availableColors?.length
+          ? p.availableColors
+          : [...new Set(variants.map((v) => v.color).filter(Boolean))];
+
+      return {
+        ...p,
+        printfulImage: p.printfulImage || fallbackImage,
+        thumbnailUrl: p.thumbnailUrl || p.printfulImage || fallbackImage,
+        description: p.description || 'No description available.',
+        availableColors: derivedColors,
+      };
+    });
+
     return NextResponse.json(
       { success: true, products },
       {
         headers: {
           'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0',
+          Pragma: 'no-cache',
+          Expires: '0',
         },
-      }
+      },
     );
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
