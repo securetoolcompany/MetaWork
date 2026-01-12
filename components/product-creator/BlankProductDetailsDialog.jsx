@@ -1,343 +1,152 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogFooter,
-  DialogDescription
+  Dialog, DialogContent, DialogHeader, DialogTitle, 
+  DialogFooter, DialogDescription 
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { 
-  Palette, 
-  Ruler, 
-  DollarSign, 
-  Layers, 
-  Info, 
-  CheckCircle, 
-  AlertTriangle, 
-  XCircle,
-  Paintbrush,
-  Loader2,
-  Shapes
+  Palette, Ruler, DollarSign, Layers, Info, CheckCircle, 
+  AlertTriangle, XCircle, Paintbrush, Loader2, Shapes 
 } from 'lucide-react';
 
 export default function BlankProductDetailsDialog({ open, onOpenChange, product, onSelect }) {
-  
   const [detailedProduct, setDetailedProduct] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Reset state on close
   useEffect(() => {
-    if (!open) {
-      setDetailedProduct(null);
-      setLoading(false);
-    }
+    if (!open) { setDetailedProduct(null); setLoading(false); }
   }, [open]);
 
-  // Fetch full details (variants) on open
   useEffect(() => {
     if (open && product && !detailedProduct) {
       const fetchDetails = async () => {
         setLoading(true);
         try {
           const id = product.catalogProductId || product.id;
-          
-          // Use the dynamic Metawork handler
           const res = await fetch(`/api/metawork/products/${id}`); 
-          
           if (res.ok) {
             const data = await res.json();
             if (data.success && data.product) {
-              // FLATTEN: Merge the live specs directly into a single object
-              // This prevents duplicate variant counting by ensuring a single source of truth
-              setDetailedProduct({
-                ...product,
-                ...data.product
-              }); 
+              setDetailedProduct({ ...product, ...data.product }); 
             }
-          } else {
-            console.error("API Error:", await res.text());
           }
-        } catch (error) {
-          console.error("Failed to fetch variants:", error);
-        } finally {
-          setLoading(false);
-        }
+        } catch (error) { console.error("Fetch error:", error); }
+        finally { setLoading(false); }
       };
       fetchDetails();
     }
   }, [open, product, detailedProduct]);
 
-  // Use the detailed (flattened) product if available, otherwise fallback to base prop
   const activeProduct = detailedProduct || product;
 
-  // --- DATA ANALYSIS (The "Report" Logic) ---
   const report = useMemo(() => {
     if (!activeProduct) return null;
 
-    // Use only the variants from the current active object
-    const variants = activeProduct.variants || [];
-    const hasVariants = variants.length > 0;
+    const rawVariants = activeProduct.variants || [];
+    const seen = new Set();
     
-    // 1. Detect Technique / Type
-    const isAOP = 
-      activeProduct.type?.toLowerCase().includes('all-over') || 
-      activeProduct.technique?.toLowerCase().includes('all-over') ||
-      activeProduct.name?.toLowerCase().includes('all-over');
-
-    // 2. Smart Labeling Logic
-    let useShapeLabels = false;
-
-    if (hasVariants && variants.length > 1) {
-        const sizeMap = new Map();
-        for (const v of variants) {
-            const key = `${v.size || 'one-size'}-${v.color || 'no-color'}`;
-            if (sizeMap.has(key)) {
-                useShapeLabels = true; 
-                break;
-            }
-            sizeMap.set(key, true);
-        }
-        
-        if (activeProduct.name?.toLowerCase().includes('ornament')) {
-            useShapeLabels = true;
-        }
-    }
-
-    const getVariantLabel = (v) => {
-        if (!useShapeLabels) return v.size || "Standard";
-        
-        if (v.name && activeProduct.name) {
-            let label = v.name.replace(activeProduct.name, '').replace(/^-/, '').trim();
-            if (v.color) {
-                label = label.replace(v.color, '').replace(/[\/\-]/g, '').trim();
-            }
-            if (label) return label;
-        }
-        return v.size || "Standard";
-    };
-
-    // 3. Aggregate Data
-    const uniqueColors = new Map();
-    const uniqueOptions = new Set();
-    const prices = new Map(); 
-    let inStockCount = 0;
-
-    if (hasVariants) {
-      variants.forEach(v => {
-        if (v.color) uniqueColors.set(v.color, v.color_code || '#e2e8f0');
-        
-        const label = getVariantLabel(v);
-        uniqueOptions.add(label);
-
-        if (v.in_stock) inStockCount++;
-        
-        const p = Number(v.retail_price || v.price || 0).toFixed(2);
-        if (Number(p) > 0) {
-            if (!prices.has(p)) prices.set(p, new Set());
-            prices.get(p).add(label);
-        }
-      });
-    }
-
-    // 4. Format for UI
-    const sortedOptions = Array.from(uniqueOptions).sort((a, b) => {
-       const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
-       const idxA = sizeOrder.indexOf(a);
-       const idxB = sizeOrder.indexOf(b);
-       if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-       return a.localeCompare(b);
+    // FIX: Filter out duplicate sizes/prices. Ignore color for the UI table
+    const variants = rawVariants.filter(v => {
+      const price = Number(v.retail_price || v.price || 0).toFixed(2);
+      const size = v.size || 'One size';
+      const key = `${size}|${price}`; 
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
 
-    const colorList = Array.from(uniqueColors.entries()).map(([name, hex]) => ({ name, hex }));
-    
+    const uniqueColors = new Map();
+    rawVariants.forEach(v => {
+      if (v.color) uniqueColors.set(v.color, v.color_code || '#e2e8f0');
+    });
+
+    const prices = new Map(); 
+    variants.forEach(v => {
+      const p = Number(v.retail_price || v.price || 0).toFixed(2);
+      const sizeLabel = v.size || "One size";
+      if (Number(p) > 0) {
+        if (!prices.has(p)) prices.set(p, new Set());
+        prices.get(p).add(sizeLabel);
+      }
+    });
+
     const priceTable = Array.from(prices.entries()).map(([price, optSet]) => ({
       price,
       options: Array.from(optSet).join(', ')
     })).sort((a, b) => parseFloat(a.price) - parseFloat(b.price));
 
-    if (!hasVariants && !loading) {
-       const basePrice = Number(activeProduct.retail_price || activeProduct.price || 0).toFixed(2);
-       if (basePrice > 0) priceTable.push({ price: basePrice, options: 'Standard' });
-    }
-
     return {
-      colors: colorList,
-      options: sortedOptions,
+      colors: Array.from(uniqueColors.entries()).map(([name, hex]) => ({ name, hex })),
       priceTable,
-      isAOP,
-      technique: activeProduct.technique || (isAOP ? 'Sublimation' : 'DTG Printing'),
-      stockStatus: {
-        total: variants.length,
-        inStock: inStockCount,
-        isOutOfStock: hasVariants && inStockCount === 0,
-        isLowStock: hasVariants && inStockCount > 0 && inStockCount < variants.length
-      },
-      useShapeLabels
+      technique: activeProduct.technique || 'Standard Print',
+      stockStatus: { isOutOfStock: rawVariants.length > 0 && rawVariants.every(v => !v.in_stock) }
     };
-  }, [activeProduct, loading]);
+  }, [activeProduct]);
 
   if (!product || !report) return null;
 
-  const displayImage = activeProduct.image || product.thumbnailUrl || product.image;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl h-[85vh] p-0 gap-0 bg-slate-950 border-slate-800 text-slate-100 overflow-hidden flex flex-col">
-        
-        <DialogHeader className="p-6 border-b border-slate-800 bg-slate-900/50 flex-shrink-0">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <DialogTitle className="text-xl font-bold leading-tight">
-                {product.name}
-              </DialogTitle>
-              <DialogDescription className="text-slate-400 mt-1 flex items-center gap-2">
-                <Badge variant="outline" className="border-slate-700 text-slate-300">
-                   {report.technique}
-                </Badge>
-                
-                {loading ? (
-                   <Badge variant="secondary" className="bg-slate-800 text-slate-400">Loading stock...</Badge>
-                ) : report.stockStatus.isOutOfStock ? (
-                   <Badge variant="destructive" className="flex gap-1 items-center">
-                      <XCircle className="w-3 h-3" /> Out of Stock
-                   </Badge>
-                ) : report.stockStatus.isLowStock ? (
-                   <Badge variant="secondary" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20 flex gap-1 items-center">
-                      <AlertTriangle className="w-3 h-3" /> Low Stock
-                   </Badge>
-                ) : (
-                   <Badge variant="secondary" className="bg-green-500/10 text-green-500 border-green-500/20 flex gap-1 items-center">
-                      <CheckCircle className="w-3 h-3" /> In Stock
-                   </Badge>
-                )}
-              </DialogDescription>
-            </div>
-          </div>
+      <DialogContent className="max-w-4xl h-[85vh] p-0 bg-slate-950 border-slate-800 text-slate-100 overflow-hidden flex flex-col">
+        <DialogHeader className="p-6 border-b border-slate-800 bg-slate-900/50">
+          <DialogTitle className="text-xl font-bold">{product.name}</DialogTitle>
+          <Badge variant="outline" className="mt-2">{report.technique}</Badge>
         </DialogHeader>
 
         <ScrollArea className="flex-1">
-          <div className="grid md:grid-cols-12 gap-0 min-h-full">
-            <div className="md:col-span-5 bg-white p-8 flex flex-col items-center justify-start border-r border-slate-800/50">
-              <div className="aspect-square w-full relative mb-6">
-                <img 
-                  src={displayImage} 
-                  alt={product.name}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              
-              {!loading && report.colors.length > 0 && (
-                 <div className="w-full">
-                    <h4 className="text-slate-900 font-bold text-sm mb-3 flex items-center gap-2">
-                        <Palette className="w-4 h-4" /> Available Colors
-                    </h4>
-                    <div className="flex flex-wrap gap-2">
-                       {report.colors.map((c, i) => (
-                          <div 
-                             key={i}
-                             className="w-8 h-8 rounded-full border-2 border-slate-200 shadow-sm relative group/color"
-                             style={{ backgroundColor: c.hex }}
-                             title={c.name}
-                          />
-                       ))}
-                    </div>
-                 </div>
-              )}
+          <div className="grid md:grid-cols-12 min-h-full">
+            <div className="md:col-span-5 bg-white p-8 border-r border-slate-800/50 flex items-center justify-center">
+              <img src={activeProduct.image || product.thumbnailUrl} alt={product.name} className="max-h-full object-contain" />
             </div>
-
             <div className="md:col-span-7 p-6 space-y-8 bg-slate-950/50">
-              <div className="space-y-2">
-                 <h3 className="font-semibold text-white flex items-center gap-2">
-                    <Info className="w-4 h-4 text-blue-500" /> Description
-                 </h3>
-                 <p className="text-sm text-slate-400 leading-relaxed max-w-prose">
-                    {activeProduct.description || "No description available."}
-                 </p>
-              </div>
-
-              <Separator className="bg-slate-800" />
-
-              <div className="grid grid-cols-2 gap-6">
-                 <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-slate-300 flex items-center gap-2">
-                       {report.useShapeLabels ? (
-                           <> <Shapes className="w-4 h-4 text-purple-500" /> Shapes / Options </>
-                       ) : (
-                           <> <Ruler className="w-4 h-4 text-purple-500" /> Size Range </>
-                       )}
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                       {report.options.length > 0 ? report.options.map(s => (
-                          <span key={s} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">
-                             {s}
-                          </span>
-                       )) : <span className="text-slate-500 text-sm">N/A</span>}
-                    </div>
-                 </div>
-
-                 <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-slate-300 flex items-center gap-2">
-                       <Layers className="w-4 h-4 text-orange-500" /> Print Info
-                    </h4>
-                    <ul className="text-sm text-slate-400 space-y-1">
-                       <li>• {report.isAOP ? "All-Over Print capable" : "Standard Print Area"}</li>
-                       <li>• {report.technique}</li>
-                    </ul>
-                 </div>
+              <div className="space-y-4">
+                 <h3 className="font-semibold text-white">Description</h3>
+                 <p className="text-sm text-slate-400">{activeProduct.description || "No description available."}</p>
+                 
+                 {report.colors.length > 0 && (
+                   <div className="pt-2">
+                     <h4 className="text-xs font-semibold text-slate-500 uppercase mb-2">Available Colors</h4>
+                     <div className="flex flex-wrap gap-2">
+                       {report.colors.map((c, i) => (
+                         <div key={i} className="w-6 h-6 rounded-full border border-slate-700" style={{ backgroundColor: c.hex }} title={c.name} />
+                       ))}
+                     </div>
+                   </div>
+                 )}
               </div>
 
               <Separator className="bg-slate-800" />
 
               <div className="space-y-3">
-                 <h4 className="text-sm font-medium text-slate-300 flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-green-500" /> Base Cost Analysis
-                 </h4>
-                 
-                 <div className="w-full rounded-md border border-slate-800 overflow-hidden text-sm">
-                    <div className="grid grid-cols-12 bg-slate-900 p-2 border-b border-slate-800 font-medium text-slate-400">
-                       <div className="col-span-8">Variant</div>
-                       <div className="col-span-4 text-right">Base Cost</div>
+                 <h4 className="text-sm font-medium text-slate-300 flex items-center gap-2"><DollarSign className="w-4 h-4 text-green-500" /> Pricing Matrix</h4>
+                 <div className="rounded-md border border-slate-800 overflow-hidden text-sm bg-slate-900/50">
+                    <div className="grid grid-cols-12 p-2 border-b border-slate-800 font-medium text-slate-400">
+                       <div className="col-span-8">Size</div>
+                       <div className="col-span-4 text-right">Your Cost</div>
                     </div>
-                    
                     {loading ? (
-                        <div className="p-4 flex justify-center">
-                            <Loader2 className="animate-spin h-5 w-5 text-slate-500" />
-                        </div>
+                        <div className="p-4 flex justify-center"><Loader2 className="animate-spin h-5 w-5" /></div>
                     ) : report.priceTable.map((row, idx) => (
-                       <div key={idx} className="grid grid-cols-12 p-2 border-b border-slate-800/50 last:border-0 hover:bg-slate-900/30 transition-colors">
-                          <div className="col-span-8 text-slate-300 font-mono text-xs">{row.options}</div>
-                          <div className="col-span-4 text-right text-green-400 font-mono font-medium">${row.price}</div>
+                       <div key={idx} className="grid grid-cols-12 p-2 border-b border-slate-800/50 last:border-0">
+                          <div className="col-span-8 text-slate-300">{row.options}</div>
+                          <div className="col-span-4 text-right text-green-400 font-bold">${row.price}</div>
                        </div>
                     ))}
                  </div>
               </div>
-
             </div>
           </div>
         </ScrollArea>
 
-        <DialogFooter className="p-6 border-t border-slate-800 bg-slate-900/50 flex-shrink-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="border-slate-700 hover:bg-slate-800 text-slate-300">
-             Close
-          </Button>
-          <Button 
-             onClick={() => {
-                onSelect(activeProduct); // Pass the flattened, non-nested product
-                onOpenChange(false);
-             }}
-             disabled={loading || report.stockStatus.isOutOfStock}
-             className="bg-blue-600 hover:bg-blue-500 text-white min-w-[140px]"
-          >
-             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paintbrush className="w-4 h-4 mr-2" />}
+        <DialogFooter className="p-6 border-t border-slate-800 bg-slate-900/50">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          <Button onClick={() => onSelect(activeProduct)} disabled={loading || report.stockStatus.isOutOfStock} className="bg-blue-600">
              Design Product
           </Button>
         </DialogFooter>
-
       </DialogContent>
     </Dialog>
   );
