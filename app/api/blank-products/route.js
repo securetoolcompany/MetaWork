@@ -1,27 +1,40 @@
 import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
 
-// 1. FORCE DYNAMIC: This tells Vercel not to try and build this page at compile time
+// This prevents Vercel from trying to "pre-build" the database call
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const client = new MongoClient(process.env.MONGODB_URI);
+  // Use environment variables for security
+  const uri = process.env.MONGODB_URI;
+  const client = new MongoClient(uri);
 
   try {
     await client.connect();
     const db = client.db('metawork_db');
     
-    // 2. DEFINE COLLECTION INSIDE THE HANDLER: 
-    // This ensures it only runs when a user actually calls the API
+    // We define 'collection' INSIDE the function so it is always defined when called
     const collection = db.collection('blank_product');
 
-    const products = await collection.find({ isActive: true }).toArray();
+    // Fetch products that are active
+    const products = await collection
+      .find({ isActive: true })
+      .sort({ displayOrder: 1 })
+      .toArray();
 
-    return NextResponse.json({ success: true, products });
+    return NextResponse.json({ 
+      success: true, 
+      products 
+    });
+
   } catch (error) {
-    console.error("Database error:", error);
-    return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
+    console.error('❌ Database API Error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to fetch catalog from database' },
+      { status: 500 }
+    );
   } finally {
+    // Crucial: Always close the connection to prevent Atlas from hitting its limit
     await client.close();
   }
 }
