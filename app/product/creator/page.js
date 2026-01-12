@@ -232,24 +232,31 @@ useEffect(() => {
             <div className="flex flex-wrap gap-2 mb-6">
               <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400">{inspectingProduct.preferredTechnique}</Badge>
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400">Ships to: {inspectingProduct.shipsTo || 'Global'}</Badge>
-            <Badge variant="outline" className="bg-amber-500/10 text-amber-400 flex items-center gap-2">
-  Origin: {inspectingProduct.producedIn || 'Multiple Locations'}
-  
-  {/* Render flags if they exist in the array */}
-  {inspectingProduct.originFlags && inspectingProduct.originFlags.length > 0 && (
-    <div className="flex gap-1 ml-1">
-      {inspectingProduct.originFlags.map(code => (
-        <img 
-          key={code}
-          src={`https://flagcdn.com/w20/${code}.png`}
-          alt={code}
-          title={code.toUpperCase()} // Adds a small tooltip on hover
-          className="w-4 h-auto rounded-sm border border-white/10"
-          onError={(e) => { e.target.style.display = 'none'; }} // Hide broken flag icons
-        />
-      ))}
-    </div>
-  )}
+            <Badge variant="outline" className="bg-amber-500/10 text-amber-400 flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+  <span className="font-semibold mr-1">Origin:</span>
+  <div className="flex flex-wrap items-center gap-x-2">
+    {inspectingProduct.producedIn.split(/and|,|&/g).map((name, index) => {
+      const cleanName = name.trim();
+      const flagCode = inspectingProduct.originFlags?.[index];
+
+      return (
+        <div key={index} className="flex items-center gap-1.5">
+          <span>{cleanName}</span>
+          {flagCode && (
+            <img 
+              src={`https://flagcdn.com/w20/${flagCode.toLowerCase()}.png`}
+              alt={flagCode}
+              className="w-4 h-auto rounded-sm border border-white/10"
+            />
+          )}
+          {/* Add a comma if it's not the last item */}
+          {index < inspectingProduct.producedIn.split(/and|,|&/g).length - 1 && (
+            <span className="text-amber-400/50 -ml-1">,</span>
+          )}
+        </div>
+      );
+    })}
+  </div>
 </Badge>
             </div>
 
