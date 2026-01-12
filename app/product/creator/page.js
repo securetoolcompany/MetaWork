@@ -232,6 +232,25 @@ useEffect(() => {
             <div className="flex flex-wrap gap-2 mb-6">
               <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400">{inspectingProduct.preferredTechnique}</Badge>
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400">Ships to: {inspectingProduct.shipsTo || 'Global'}</Badge>
+            <Badge variant="outline" className="bg-amber-500/10 text-amber-400 flex items-center gap-2">
+  Origin: {inspectingProduct.producedIn || 'Multiple Locations'}
+  
+  {/* Render flags if they exist in the array */}
+  {inspectingProduct.originFlags && inspectingProduct.originFlags.length > 0 && (
+    <div className="flex gap-1 ml-1">
+      {inspectingProduct.originFlags.map(code => (
+        <img 
+          key={code}
+          src={`https://flagcdn.com/w20/${code}.png`}
+          alt={code}
+          title={code.toUpperCase()} // Adds a small tooltip on hover
+          className="w-4 h-auto rounded-sm border border-white/10"
+          onError={(e) => { e.target.style.display = 'none'; }} // Hide broken flag icons
+        />
+      ))}
+    </div>
+  )}
+</Badge>
             </div>
 
             <div className="space-y-8 mt-4">
