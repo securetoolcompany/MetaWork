@@ -7,7 +7,6 @@
         "build": "next build",
         "start": "next start"
     },
-
     "dependencies": {
         "@agoralabs-sh/avm-web-provider": "^1.7.0",
         "@auth/mongodb-adapter": "^3.11.1",
@@ -59,6 +58,8 @@
         "date-fns": "^4.1.0",
         "dotenv": "^17.2.3",
         "embla-carousel-react": "^8.6.0",
+        "gray-matter": "^4.0.3",
+        "he": "^1.2.0",
         "input-otp": "^1.4.2",
         "jsonwebtoken": "^9.0.3",
         "lucide-react": "^0.516.0",
@@ -82,14 +83,35 @@
         "tweetnacl": "^1.0.3",
         "uuid": "^13.0.0",
         "vaul": "^1.1.2",
+        "xml2js": "^0.6.2",
         "zod": "^4.2.1"
     },
     "devDependencies": {
         "@types/jsonwebtoken": "^9.0.10",
+        "@types/react": "19.2.8",
         "autoprefixer": "^10.4.19",
         "globals": "^16.2.0",
         "postcss": "^8",
-        "tailwindcss": "^3.4.1"
+        "tailwindcss": "^3.4.1",
+        "typescript": "5.9.3"
     },
-    "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
+    "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
+    "description": "A modern Web3 creator platform built with Next.js 14, featuring a dark professional interface with electric blue and purple accents. This application allows creators to upload their intellectual property (IP), design custom products, and earn from their creations.",
+    "main": "next.config.js",
+    "directories": {
+        "lib": "lib",
+        "test": "tests"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/securetoolcompany/MetaWork.git"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "module",
+    "bugs": {
+        "url": "https://github.com/securetoolcompany/MetaWork/issues"
+    },
+    "homepage": "https://github.com/securetoolcompany/MetaWork#readme"
 }
