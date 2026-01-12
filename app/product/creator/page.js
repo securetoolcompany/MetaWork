@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Loader2, ArrowLeft, Save, 
+  Loader2, ArrowLeft, Save, Paintbrush,
   Library, Info, Search, LayoutGrid
 } from 'lucide-react';
 import { toast } from 'sonner';
