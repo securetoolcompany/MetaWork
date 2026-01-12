@@ -51,6 +51,7 @@ function ProductCreatorInner() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
   
+  const [selectedColor, setSelectedColor] = useState(null);
   const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
   
@@ -63,32 +64,67 @@ function ProductCreatorInner() {
   const [selectedIPs, setSelectedIPs] = useState([]); 
   const [saving, setSaving] = useState(false);
 
-  // --- 1. FETCH CATALOG FROM DATABASE ---
-  useEffect(() => {
-    const fetchCatalog = async () => {
-      try {
-        const res = await fetch('/api/blank-products'); 
-        const data = await res.json();
-        
-        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
-        
-        // Map DB fields to match UI expectations
-        const mappedProducts = (data.products || []).map(p => ({
+// --- 1. FETCH CATALOG FROM DATABASE ---
+useEffect(() => {
+  const fetchCatalog = async () => {
+    try {
+      const res = await fetch('/api/blank-products'); 
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+      
+      const mappedProducts = (data.products || []).map(p => {
+        const variants = p.variants || [];
+
+        // 1. DERIVE COLORS: Extract unique color names from variants
+        const derivedColors = [...new Set(
+          variants.map(v => v.color).filter(Boolean)
+        )];
+
+        // 2. DERIVE SIZES: Extract unique size names from variants
+        const derivedSizes = [...new Set(
+          variants.map(v => v.size).filter(Boolean)
+        )];
+
+        // 3. FALLBACK TECHNIQUE: Use specific field or first technique name
+        const preferredTechnique = 
+          p.preferredTechnique || 
+          p.printTechniques?.[0]?.display_name || 
+          'Standard';
+
+        return {
           ...p,
           name: p.catalogProductName,
           thumbnailUrl: p.printfulThumbnail || p.printfulImage,
-          allCategories: p.printfulCategories || []
-        }));
+          allCategories: p.printfulCategories || [],
+          variants,
+          // Use DB values if they exist, otherwise use our derived arrays
+          availableColors: p.availableColors?.length ? p.availableColors : derivedColors,
+          availableSizes: p.availableSizes?.length ? p.availableSizes : derivedSizes,
+          producedIn: p.producedIn || 'International',
+          shipsTo: p.shipsTo || 'Global',
+          preferredTechnique,
+        };
+      });
 
-        setCatalogProducts(mappedProducts);
-      } catch (e) { 
-        toast.error(e.message); 
-      } finally { 
-        setLoadingCatalog(false); 
-      }
-    };
-    fetchCatalog();
-  }, []);
+      console.log('Mapped Product (fixed):', mappedProducts[0]);
+      setCatalogProducts(mappedProducts);
+    } catch (e) { 
+      toast.error(e.message); 
+    } finally { 
+      setLoadingCatalog(false); 
+    }
+  };
+  fetchCatalog();
+}, []);
+
+  useEffect(() => {
+  if (inspectingProduct && !selectedColor) {
+    if (inspectingProduct.availableColors?.length > 0) {
+      setSelectedColor(inspectingProduct.availableColors[0]);
+    }
+  }
+}, [inspectingProduct, selectedColor]);
 
   // --- 2. RESUME DRAFT FLOW ---
   useEffect(() => {
@@ -336,26 +372,31 @@ function ProductCreatorInner() {
         )}
       </div>
 
-      {inspectingProduct && (
-  <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
+{inspectingProduct && (
+  <Sheet open={!!inspectingProduct} onOpenChange={(open) => { 
+    if(!open) {
+      setInspectingProduct(null);
+      setSelectedColor(null); // Reset color on close
+    } 
+  }}>
     <SheetContent 
       side="right" 
       className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl"
     >
       <SheetTitle className="text-xl font-bold mb-2 border-b border-slate-800 pb-2 text-white">
-        {inspectingProduct?.name || "Product Specifications"}
+        {inspectingProduct.name}
       </SheetTitle>
 
-      {/* 1. TECHNIQUE & SHIPPING BADGES */}
+      {/* 1. TECHNIQUE & SHIPPING BADGES - Fixed to show correctly */}
       <div className="flex flex-wrap gap-2 mb-6">
         <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
-          <Paintbrush className="w-3 h-3 mr-1" /> {inspectingProduct.preferredTechnique}
+          <Paintbrush className="w-3 h-3 mr-1" /> {inspectingProduct.preferredTechnique || 'Standard'}
         </Badge>
         <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
-          Ships to: {inspectingProduct.shipsTo}
+          Ships to: {inspectingProduct.shipsTo || 'Global'}
         </Badge>
-        <Badge variant="outline" className="bg-slate-800 text-slate-400">
-          Produced in: {inspectingProduct.producedIn}
+        <Badge variant="outline" className="bg-slate-800 text-slate-400 border-slate-700">
+          Produced in: {inspectingProduct.producedIn || 'International'}
         </Badge>
       </div>
 
@@ -368,53 +409,88 @@ function ProductCreatorInner() {
           />
         </div>
 
-        {/* 2. COLOR CIRCLES (Calculated only when modal is open) */}
-        <div className="space-y-3">
-          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Available Colors</h3>
-          <div className="flex flex-wrap gap-3">
-            {inspectingProduct.availableColors?.map((colorName) => {
-              // Extract the color code from the first variant that matches this color name
-              const variant = inspectingProduct.variants?.find(v => v.color === colorName);
-              return (
-                <div key={colorName} className="group relative flex flex-col items-center">
-                  <div 
-                    className="w-8 h-8 rounded-full border border-white/10 shadow-inner cursor-help transition-transform hover:scale-110"
-                    style={{ backgroundColor: variant?.colorCode || '#555' }}
-                  />
-                  <span className="absolute -top-8 bg-slate-800 text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
-                    {colorName}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+{/* 2. COLOR CIRCLES - Robust Hex Matching */}
+<div className="space-y-3">
+  <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400 mb-3">
+    Available Colors: <span className="text-indigo-400 ml-2">
+      {selectedColor || inspectingProduct.availableColors?.[0]}
+    </span>
+  </h3>
+  <div className="flex flex-wrap gap-3">
+  {inspectingProduct.availableColors?.map((colorName) => {
+    // Look for the color match in variants to get the colorCode
+    const variant = inspectingProduct.variants?.find(v => 
+      v.color?.toLowerCase() === colorName.toLowerCase()
+    );
 
-        {/* 3. SIZES & PRICING TABLE */}
+    // ADD THIS LOG
+  console.log('Circle debug:', { 
+    colorName, 
+    foundVariantColor: variant?.color, 
+    foundVariantCode: variant?.colorCode 
+  });
+    
+    // Check for colorName match OR default to the first color in the list
+    const isActive = (selectedColor || inspectingProduct.availableColors[0]) === colorName;
+
+    return (
+      <button 
+        key={colorName} 
+        onClick={() => setSelectedColor(colorName)}
+        className={`group relative flex flex-col items-center transition-all ${isActive ? 'scale-110' : 'opacity-70 hover:opacity-100'}`}
+      >
+        <div 
+          className={`w-10 h-10 rounded-full border-2 shadow-inner transition-all ${isActive ? 'border-indigo-500' : 'border-white/10'}`}
+          style={{ 
+            // VITAL: Match the log's property name 'colorCode'
+            backgroundColor: variant?.colorCode || '#333' 
+          }}
+        />
+        {isActive && <div className="absolute -bottom-2 w-1.5 h-1.5 bg-indigo-500 rounded-full" />}
+        
+        <span className="absolute -top-8 bg-slate-800 text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+          {colorName}
+        </span>
+      </button>
+    );
+  })}
+</div>
+</div>
+
+        {/* 3. SIZES & PRICING TABLE - Filtered by Color to remove dupes */}
         <div className="space-y-3">
-          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Sizes & Pricing</h3>
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">
+            {selectedColor ? `Pricing for ${selectedColor}` : 'Sizes & Pricing'}
+          </h3>
           <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm text-left">
               <thead className="bg-slate-800/50">
                 <tr>
-                  <th className="text-left p-3 font-semibold text-slate-300">Size</th>
-                  <th className="text-right p-3 font-semibold text-slate-300">Cost</th>
+                  <th className="p-3 font-semibold text-slate-300">Size</th>
+                  <th className="p-3 text-right font-semibold text-slate-300">Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
-                {/* uniqueVariants logic from your sync script makes this table clean and dupe-free */}
-                {inspectingProduct.variants?.map((v) => (
-                  <tr key={v.variantId} className="hover:bg-slate-800/30">
-                    <td className="p-3 text-slate-200">{v.size} {v.color && <span className="text-slate-500 ml-1">({v.color})</span>}</td>
-                    <td className="p-3 text-right text-emerald-400 font-mono font-bold">${v.price.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
+<tbody className="divide-y divide-slate-800">
+  {(inspectingProduct.variants || [])
+    .filter(v => {
+      // Must match circles: specific selection OR the first color in the list
+      const displayColor = selectedColor || inspectingProduct.availableColors?.[0];
+      return v.color?.trim().toLowerCase() === displayColor?.trim().toLowerCase();
+    })
+    .map((v) => (
+      <tr key={v.variantId} className="hover:bg-slate-800/30">
+        <td className="p-3 text-slate-200 font-medium">{v.size}</td>
+        <td className="p-3 text-right text-emerald-400 font-mono font-bold">
+          ${v.price.toFixed(2)}
+        </td>
+      </tr>
+    ))}
+</tbody>
             </table>
           </div>
         </div>
 
-        {/* 4. DESCRIPTION (Using whitespace-pre-line to fix formatting) */}
+        {/* 4. DESCRIPTION - Preserving your preferred formatting */}
         <div className="space-y-3">
           <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
           <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/30 p-4 rounded-md border border-slate-800">
@@ -432,7 +508,7 @@ function ProductCreatorInner() {
             setInspectingProduct(null);
           }}
         >
-          Use this Blank
+          Design This Product
         </Button>
       </div>
     </SheetContent>

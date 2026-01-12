@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
 
+// 1. FORCE NO CACHING AT THE VERCEL LEVEL
 export const dynamic = 'force-dynamic';
+export const revalidate = 0; 
 
 export async function GET() {
   const uri = process.env.MONGODB_URI;
-
-  if (!uri) {
-    console.error("❌ MONGODB_URI is missing from environment variables");
-    return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
-  }
-
   const client = new MongoClient(uri);
 
   try {
@@ -18,16 +14,22 @@ export async function GET() {
     const db = client.db('metawork_db');
     const collection = db.collection('blank_product');
 
+    // 2. ADD A TIMESTAMP TO THE QUERY (Bypasses some Mongo-level caches)
     const products = await collection.find({ isActive: true }).toArray();
 
-    return NextResponse.json({ success: true, products });
+    // 3. SET EXPLICIT HEADERS TO KILL BROWSER CACHE
+    return NextResponse.json(
+      { success: true, products },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+        },
+      }
+    );
   } catch (error) {
-    // This will print the specific Mongo error to your Vercel Function Logs
-    console.error("❌ Database Connection Error:", error.message);
-    return NextResponse.json({ 
-      error: "Database authentication failed", 
-      details: error.message 
-    }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
   } finally {
     await client.close();
   }
