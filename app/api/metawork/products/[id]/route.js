@@ -1,37 +1,41 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 
-export const dynamic = 'force-dynamic'; // Ensures the handler runs on every request
+export const dynamic = 'force-dynamic'; 
 
 export async function GET(request, { params }) {
-  try {
-    const { id } = params;
-    const numericId = Number(id);
+  // 1. TOP-LEVEL LOGGING
+  console.log('[METAWORK DEBUG] Initializing handler');
 
-    // [CORRECTION] Prevent invalid API calls to Printful
-    if (isNaN(numericId)) {
-      return NextResponse.json({ success: false, error: 'Invalid ID format' }, { status: 400 });
+  try {
+    // 2. THE CRITICAL FIX: Await params for Next.js 15 compatibility
+    const resolvedParams = await params; 
+    const id = resolvedParams?.id;
+
+    console.log('[METAWORK DEBUG] Resolved ID:', id);
+
+    if (!id || id === 'undefined') {
+      return NextResponse.json({ success: false, error: 'Invalid or missing ID' }, { status: 400 });
     }
 
-    // 1. MANDATORY Live Fetch from Printful (Source of Truth)
+    // 3. MANDATORY Live Fetch from Printful
     const pfRes = await fetch(`https://api.printful.com/products/${id}`, {
       headers: { 
         'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      next: { revalidate: 0 } // Bypass cache for live pricing
+      next: { revalidate: 0 } 
     });
 
     if (!pfRes.ok) {
+      console.error('[METAWORK DEBUG] Printful Not Found');
       return NextResponse.json({ success: false, error: 'Product not found in Printful' }, { status: 404 });
     }
 
     const pfData = await pfRes.json();
-
-    // 2. [FIXED] Initialize DB connection
     const { db } = await connectToDatabase();
     
-    // Fetch local metadata and match against both String and Number IDs
+    const numericId = Number(id);
     const localProduct = await db.collection('products').findOne({ 
       $or: [
         { id: id }, 
@@ -41,17 +45,16 @@ export async function GET(request, { params }) {
       ] 
     });
 
-    // 3. Merge: Live Specs/Pricing override local stale fields
     const mergedProduct = {
       ...(localProduct || {}),
       ...pfData.result.product,
-      variants: pfData.result.variants || [], // Fresh variant/pricing array
+      variants: pfData.result.variants || [], 
       lastUpdated: new Date().toISOString()
     };
 
     return NextResponse.json({ success: true, product: mergedProduct });
   } catch (e) {
-    console.error("Route Error:", e.message);
+    console.error("[METAWORK DEBUG] Route Error:", e.message);
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }

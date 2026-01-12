@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useWallet } from '@/lib/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Loader2, ArrowLeft, Save, AlertCircle, 
+  Loader2, ArrowLeft, Save, Paintbrush,
   Library, Info, Search, LayoutGrid
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +18,6 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
 
-// 1. CATEGORY MAPPING (String-based keywords for flexible matching)
 const CATEGORY_ID_MAP = {
   "Men's Clothing": ["t-shirt", "shirt", "hoodie", "sweatshirt", "pants", "shorts"], 
   "Women's Clothing": ["t-shirt", "dress", "skirt", "swimwear", "leggings", "shirt"],
@@ -46,14 +45,13 @@ function ProductCreatorInner() {
   const { accountAddress, isConnected } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
-  // --- STATE ---
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
   
-  // Modal / Specs State
+  const [selectedColor, setSelectedColor] = useState(null);
   const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
   
@@ -64,32 +62,129 @@ function ProductCreatorInner() {
   
   const [savedDesign, setSavedDesign] = useState(null);
   const [selectedIPs, setSelectedIPs] = useState([]); 
-  const [productForm, setProductForm] = useState({ title: '', price: '' });
   const [saving, setSaving] = useState(false);
 
-  // --- 1. FETCH CATALOG ---
+// --- 1. FETCH CATALOG FROM DATABASE ---
+useEffect(() => {
+  const fetchCatalog = async () => {
+    try {
+      const res = await fetch('/api/blank-products'); 
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+      
+      const mappedProducts = (data.products || []).map(p => {
+        const variants = p.variants || [];
+
+        // 1. DERIVE COLORS: Extract unique color names from variants
+        const derivedColors = [...new Set(
+          variants.map(v => v.color).filter(Boolean)
+        )];
+
+        // 2. DERIVE SIZES: Extract unique size names from variants
+        const derivedSizes = [...new Set(
+          variants.map(v => v.size).filter(Boolean)
+        )];
+
+        // 3. FALLBACK TECHNIQUE: Use specific field or first technique name
+        const preferredTechnique = 
+          p.preferredTechnique || 
+          p.printTechniques?.[0]?.display_name || 
+          'Standard';
+
+        return {
+          ...p,
+          name: p.catalogProductName,
+          thumbnailUrl: p.printfulThumbnail || p.printfulImage,
+          allCategories: p.printfulCategories || [],
+          variants,
+          // Use DB values if they exist, otherwise use our derived arrays
+          availableColors: p.availableColors?.length ? p.availableColors : derivedColors,
+          availableSizes: p.availableSizes?.length ? p.availableSizes : derivedSizes,
+          producedIn: p.producedIn || 'International',
+          shipsTo: p.shipsTo || 'Global',
+          preferredTechnique,
+        };
+      });
+
+      console.log('Mapped Product (fixed):', mappedProducts[0]);
+      setCatalogProducts(mappedProducts);
+    } catch (e) { 
+      toast.error(e.message); 
+    } finally { 
+      setLoadingCatalog(false); 
+    }
+  };
+  fetchCatalog();
+}, []);
+
   useEffect(() => {
-    const fetchCatalog = async () => {
-      try {
-        const res = await fetch('/api/printful/products-with-pricing');
-        const data = await res.json();
-        
-        // Data Inspector for Debugging
-        console.log("--- PRINTFUL DATA INSPECTOR ---");
-        console.log("Total Received:", data.products?.length || 0);
-        
-        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
-        setCatalogProducts(data.products || []);
-      } catch (e) { 
-        toast.error(e.message); 
-      } finally { 
-        setLoadingCatalog(false); 
+  if (inspectingProduct && !selectedColor) {
+    if (inspectingProduct.availableColors?.length > 0) {
+      setSelectedColor(inspectingProduct.availableColors[0]);
+    }
+  }
+}, [inspectingProduct, selectedColor]);
+
+  // --- 2. RESUME DRAFT FLOW ---
+  useEffect(() => {
+    const resumeDraft = async () => {
+      const savedDraftId = localStorage.getItem('metawork_current_draft_id');
+      
+      if (savedDraftId && step === 'catalog') {
+        try {
+          const res = await fetch(`/api/metawork/drafts?id=${savedDraftId}`);
+          const data = await res.json();
+          
+          if (data.success && data.draft) {
+            setExternalProductId(data.draft.externalProductId);
+            
+            // Standardize restored product fields
+            const restoredBlank = {
+              ...data.draft.blankData,
+              name: data.draft.blankData.catalogProductName,
+              thumbnailUrl: data.draft.blankData.printfulThumbnail || data.draft.blankData.printfulImage
+            };
+            
+            setSelectedBlank(restoredBlank);
+            setSelectedIPs(data.draft.selectedIPs || []);
+            if (data.draft.edmDesignData) setSavedDesign(data.draft.edmDesignData);
+            
+            setStep('design');
+            toast.success("Resumed your previous design draft");
+          }
+        } catch (e) {
+          console.error("Draft resume failed", e);
+        }
       }
     };
-    fetchCatalog();
+    resumeDraft();
   }, []);
 
-  // --- 2. FILTER LOGIC (Exclusive Demographic + Keyword Matching) ---
+  // --- 3. AUTO-SAVE DRAFT ---
+  const saveDraft = useCallback(async (currentDesign = null) => {
+    if (!externalProductId || !selectedBlank) return;
+
+    try {
+      await fetch('/api/metawork/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          externalProductId,
+          catalogProductId: selectedBlank.catalogProductId,
+          productName: selectedBlank.name,
+          blankData: selectedBlank,
+          selectedIPs: selectedIPs,
+          edmDesignData: currentDesign || savedDesign,
+        }),
+      });
+      localStorage.setItem('metawork_current_draft_id', externalProductId);
+    } catch (e) {
+      console.error("Auto-save failed", e);
+    }
+  }, [externalProductId, selectedBlank, selectedIPs, savedDesign]);
+
+  // --- 4. FILTER LOGIC ---
   const filteredProducts = catalogProducts.filter(p => {
     const searchLower = searchQuery.toLowerCase();
     if (searchQuery) return p.name.toLowerCase().includes(searchLower);
@@ -97,7 +192,6 @@ function ProductCreatorInner() {
     const tags = (p.allCategories || []).map(t => t.toLowerCase());
     const main = (p.mainCategory || "").toLowerCase();
     
-    // Demographic Dealbreakers
     const isKids = tags.some(t => t.includes("kids") || t.includes("youth") || t.includes("baby") || t.includes("toddler"));
     const isMens = tags.some(t => t.includes("men") && !t.includes("women"));
     const isWomens = tags.some(t => t.includes("women"));
@@ -106,22 +200,17 @@ function ProductCreatorInner() {
       const isApparel = main.includes("shirt") || tags.some(t => t.includes("clothing") || t.includes("shirts"));
       return isApparel && !isKids && (isMens || !isWomens); 
     }
-
     if (selectedCategory === "Women's Clothing") {
       const isApparel = main.includes("shirt") || tags.some(t => t.includes("clothing") || t.includes("shirts"));
       return isApparel && !isKids && (isWomens || !isMens);
     }
+    if (selectedCategory === "Kids' & Youth Clothing") return isKids;
 
-    if (selectedCategory === "Kids' & Youth Clothing") {
-      return isKids;
-    }
-
-    // Keyword Match for Non-Apparel
     const targetKeywords = (CATEGORY_ID_MAP[selectedCategory] || []).map(k => k.toLowerCase());
     return targetKeywords.some(kw => main.includes(kw) || tags.some(t => t.includes(kw)));
   });
 
-  // --- 3. EDM INITIALIZATION ---
+  // --- 5. EDM INITIALIZATION ---
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     setEdmError(null);
@@ -152,14 +241,16 @@ function ProductCreatorInner() {
         externalProductId: extId, 
         initProduct: { productId: catId },
         onTemplateSaved: (payload) => {
-          setSavedDesign({ template_id: payload.templateId, variant_ids: payload.variantIds, placements: payload.placements });
+          const design = { template_id: payload.templateId, variant_ids: payload.variantIds, placements: payload.placements };
+          setSavedDesign(design);
+          saveDraft(design);
           setStep('metadata');
         },
         onReady: () => { setEdmReady(true); setEdmLoading(false); },
         onError: (err) => { setEdmError(err?.message); setEdmLoading(false); }
       });
     } catch (e) { setEdmError(e.message); setEdmLoading(false); }
-  }, [accountAddress]);
+  }, [accountAddress, saveDraft]);
 
   useEffect(() => {
     if (step === 'design' && externalProductId && selectedBlank) {
@@ -167,26 +258,6 @@ function ProductCreatorInner() {
       return () => clearTimeout(t);
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
-  
-useEffect(() => {
-  const fetchFullSpecs = async () => {
-    if (!inspectingProduct || inspectingProduct.variants) return;
-
-    try {
-      const id = inspectingProduct.catalogProductId || inspectingProduct.id;
-      // UPDATE THIS LINE TO MATCH THE NEW HANDLER
-      const res = await fetch(`/api/metawork/products/${id}`); 
-      const data = await res.json();
-      
-      if (data.success && data.product) {
-        setInspectingProduct(data.product); 
-      }
-    } catch (e) {
-      console.error("Failed to fetch full specs:", e);
-    }
-  };
-  fetchFullSpecs();
-}, [inspectingProduct]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -260,8 +331,10 @@ useEffect(() => {
                           product={p} 
                           onInspect={() => setInspectingProduct(p)}
                           onSelect={(prod) => { 
+                            const newId = uuidv4();
                             setSelectedBlank(prod); 
-                            setExternalProductId(uuidv4()); 
+                            setExternalProductId(newId); 
+                            localStorage.setItem('metawork_current_draft_id', newId);
                             setStep('design'); 
                           }} 
                         />
@@ -299,63 +372,125 @@ useEffect(() => {
         )}
       </div>
 
-      {/* FULL SPECS MODAL */}
-      {inspectingProduct && (
-<Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
-  <SheetContent 
-    side="right" 
-    className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl"
-  >
-    <SheetTitle className="text-xl font-bold mb-4 border-b border-slate-800 pb-2 text-white">
-      {inspectingProduct?.name || "Product Specifications"}
-    </SheetTitle>
-    <div className="sr-only">Detailed specifications and pricing for {inspectingProduct?.name}</div>
-    
-    {inspectingProduct && (
-      <div className="space-y-6">
+{inspectingProduct && (
+  <Sheet open={!!inspectingProduct} onOpenChange={(open) => { 
+    if(!open) {
+      setInspectingProduct(null);
+      setSelectedColor(null); // Reset color on close
+    } 
+  }}>
+    <SheetContent 
+      side="right" 
+      className="w-[400px] sm:w-[540px] overflow-y-auto z-[9999] bg-slate-950 text-slate-50 border-slate-800 shadow-2xl"
+    >
+      <SheetTitle className="text-xl font-bold mb-2 border-b border-slate-800 pb-2 text-white">
+        {inspectingProduct.name}
+      </SheetTitle>
+
+      {/* 1. TECHNIQUE & SHIPPING BADGES - Fixed to show correctly */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
+          <Paintbrush className="w-3 h-3 mr-1" /> {inspectingProduct.preferredTechnique || 'Standard'}
+        </Badge>
+        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+          Ships to: {inspectingProduct.shipsTo || 'Global'}
+        </Badge>
+        <Badge variant="outline" className="bg-slate-800 text-slate-400 border-slate-700">
+          Produced in: {inspectingProduct.producedIn || 'International'}
+        </Badge>
+      </div>
+
+      <div className="space-y-8">
         <div className="relative aspect-square w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
-           <img 
+          <img 
             src={inspectingProduct.thumbnailUrl} 
             alt={inspectingProduct.name} 
             className="object-contain w-full h-full" 
           />
         </div>
+
+{/* 2. COLOR CIRCLES - Robust Hex Matching */}
+<div className="space-y-3">
+  <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400 mb-3">
+    Available Colors: <span className="text-indigo-400 ml-2">
+      {selectedColor || inspectingProduct.availableColors?.[0]}
+    </span>
+  </h3>
+  <div className="flex flex-wrap gap-3">
+  {inspectingProduct.availableColors?.map((colorName) => {
+    // Look for the color match in variants to get the colorCode
+    const variant = inspectingProduct.variants?.find(v => 
+      v.color?.toLowerCase() === colorName.toLowerCase()
+    );
+
+    // ADD THIS LOG
+  console.log('Circle debug:', { 
+    colorName, 
+    foundVariantColor: variant?.color, 
+    foundVariantCode: variant?.colorCode 
+  });
+    
+    // Check for colorName match OR default to the first color in the list
+    const isActive = (selectedColor || inspectingProduct.availableColors[0]) === colorName;
+
+    return (
+      <button 
+        key={colorName} 
+        onClick={() => setSelectedColor(colorName)}
+        className={`group relative flex flex-col items-center transition-all ${isActive ? 'scale-110' : 'opacity-70 hover:opacity-100'}`}
+      >
+        <div 
+          className={`w-10 h-10 rounded-full border-2 shadow-inner transition-all ${isActive ? 'border-indigo-500' : 'border-white/10'}`}
+          style={{ 
+            // VITAL: Match the log's property name 'colorCode'
+            backgroundColor: variant?.colorCode || '#333' 
+          }}
+        />
+        {isActive && <div className="absolute -bottom-2 w-1.5 h-1.5 bg-indigo-500 rounded-full" />}
         
-        {/* SIZES & PRICING TABLE */}
+        <span className="absolute -top-8 bg-slate-800 text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+          {colorName}
+        </span>
+      </button>
+    );
+  })}
+</div>
+</div>
+
+        {/* 3. SIZES & PRICING TABLE - Filtered by Color to remove dupes */}
         <div className="space-y-3">
-          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Available Sizes & Pricing</h3>
+          <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">
+            {selectedColor ? `Pricing for ${selectedColor}` : 'Sizes & Pricing'}
+          </h3>
           <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm text-left">
               <thead className="bg-slate-800/50">
                 <tr>
-                  <th className="text-left p-3 font-semibold text-slate-300">Size</th>
-                  <th className="text-right p-3 font-semibold text-slate-300">Your Cost</th>
+                  <th className="p-3 font-semibold text-slate-300">Size</th>
+                  <th className="p-3 text-right font-semibold text-slate-300">Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
-  {/* If we have variants, map them. If we are waiting for the useEffect, show a loader. */}
-  {(inspectingProduct.variants || inspectingProduct.sync_variants) ? (
-    (inspectingProduct.variants || inspectingProduct.sync_variants).map((v) => (
-      <tr key={v.id || v.external_id} className="hover:bg-slate-800/30 transition-colors">
-        <td className="p-3 font-medium text-slate-200">{v.size || v.name}</td>
+<tbody className="divide-y divide-slate-800">
+  {(inspectingProduct.variants || [])
+    .filter(v => {
+      // Must match circles: specific selection OR the first color in the list
+      const displayColor = selectedColor || inspectingProduct.availableColors?.[0];
+      return v.color?.trim().toLowerCase() === displayColor?.trim().toLowerCase();
+    })
+    .map((v) => (
+      <tr key={v.variantId} className="hover:bg-slate-800/30">
+        <td className="p-3 text-slate-200 font-medium">{v.size}</td>
         <td className="p-3 text-right text-emerald-400 font-mono font-bold">
-          ${v.price || v.retail_price}
+          ${v.price.toFixed(2)}
         </td>
       </tr>
-    ))
-  ) : (
-    <tr>
-      <td colSpan="2" className="p-8 text-center text-slate-500 italic">
-        <Loader2 className="animate-spin h-4 w-4 inline mr-2" />
-        Fetching live pricing...
-      </td>
-    </tr>
-  )}
+    ))}
 </tbody>
             </table>
           </div>
         </div>
 
+        {/* 4. DESCRIPTION - Preserving your preferred formatting */}
         <div className="space-y-3">
           <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
           <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/30 p-4 rounded-md border border-slate-800">
@@ -365,7 +500,7 @@ useEffect(() => {
 
         <Button 
           size="lg"
-          className="w-full font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" 
+          className="w-full font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg" 
           onClick={() => {
             setSelectedBlank(inspectingProduct);
             setExternalProductId(uuidv4());
@@ -373,13 +508,12 @@ useEffect(() => {
             setInspectingProduct(null);
           }}
         >
-          Use this Blank
+          Design This Product
         </Button>
       </div>
-    )}
-  </SheetContent>
-</Sheet>
-      )}
+    </SheetContent>
+  </Sheet>
+)}
     </div>
   );
 }
