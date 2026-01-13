@@ -12,7 +12,7 @@ export async function GET() {
   try {
     await client.connect();
     const db = client.db('metawork_db');
-    const collection = db.collection('blank_product');
+    const collection = db.collection('blank_products');
 
     const rawProducts = await collection.find({ isActive: true }).toArray();
 
@@ -49,17 +49,43 @@ export async function GET() {
       const finalOriginStr = (rawOrigin && rawOrigin.trim() !== "") ? rawOrigin : "Multiple Locations";
       const flags = getCountryCodes(finalOriginStr);
 
-      // Debugging logs
-      if (p.catalogProductId === 679) {
-        console.log(`ID 679 - Healed Origin: "${finalOriginStr}"`);
-        console.log(`ID 679 - Healed Flags:`, flags);
-      }
+const processedVariants = variants.map(v => {
+  if (p.catalogProductId === 679 && v.variantId === 17008) {
+    console.log("--- 🕵️ DEBUGGING VARIANT 17008 ---");
+    console.log("Raw Variant keys:", Object.keys(v));
+    
+    // Check for sneaky hidden characters or similar names
+    Object.keys(v).forEach(key => {
+      console.log(`Key: "${key}" | Value:`, v[key]);
+    });
+  }
 
-      const img = p.printfulImage || p.printfulThumbnail || variants[0]?.image || '';
-      const colors = p.availableColors?.length ? p.availableColors : [...new Set(variants.map(v => v.color).filter(Boolean))];
+  // Attempt to find the color code by looking for any string starting with '#'
+  const foundHex = Object.values(v).find(val => 
+    typeof val === 'string' && val.startsWith('#')
+  );
 
+  return {
+    variantId: v.variantId,
+    sku: v.sku || '',
+    name: v.name || '',
+    size: v.size || '',
+    color: v.color || '',
+    // Use the found hex as a fail-safe
+    colorCode: v.colorCode || v['colorCode'] || foundHex || null,
+    price: v.price || 0,
+    inStock: v.inStock ?? true,
+    files: v.files || []
+  };
+});
+
+      // 2. Use the NEW processedVariants for img and colors
+      const img = p.printfulImage || p.printfulThumbnail || processedVariants[0]?.files?.[0]?.preview_url || '';
+      const colors = p.availableColors?.length ? p.availableColors : [...new Set(processedVariants.map(v => v.color).filter(Boolean))];
+      
       return {
         ...p,
+        variants: processedVariants, // CRITICAL: This overwrites the old variants with the ones containing colorCode
         printfulImage: img,
         thumbnailUrl: p.thumbnailUrl || img,
         description: description,

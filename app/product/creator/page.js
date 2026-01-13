@@ -64,35 +64,48 @@ useEffect(() => {
       
       const rawItems = data.products || [];
 
+      // --- LOG 1: RAW DATA CHECK ---
+      if (rawItems.length > 0 && rawItems[0].variants?.length > 0) {
+        console.log("1. RAW VARIANT FROM API:", rawItems[0].variants[0]);
+        // Check if the key is actually 'colorCode' or something else like 'color_code'
+        console.log("1a. KEYS PRESENT IN RAW VARIANT:", Object.keys(rawItems[0].variants[0]));
+      }
+
       const mappedProducts = rawItems.map((p) => {
-        const variants = p.variants || [];
+  // 1. Process variants first to ensure they all have colorCode and colorKey
+  const processedVariants = (p.variants || []).map(v => ({
+    ...v,
+    // Explicitly grab the code from the DB 
+    colorCode: v.colorCode || v.color_code || v.color_code2 || null,
+    colorKey: v.color?.trim().toLowerCase() || ''
+  }));
 
-        // HEALING LOGIC: If availableColors is empty, extract unique colors from variants
-        const colorList = p.availableColors?.length > 0 
-          ? p.availableColors 
-          : [...new Set(variants.map(v => v.color))].filter(Boolean);
+  // 2. Derive the color list from the PROCESSED variants
+  // This ensures that every color in this list definitely has a matching variant with a code
+  const colorList = p.availableColors?.length > 0 
+    ? p.availableColors 
+    : [...new Set(processedVariants.map(v => v.color))].filter(Boolean);
 
-        // HEALING LOGIC: Extract unique sizes
-        const sizeList = p.availableSizes?.length > 0 
-          ? p.availableSizes 
-          : [...new Set(variants.map(v => v.size))];
+  const sizeList = p.availableSizes?.length > 0 
+    ? p.availableSizes 
+    : [...new Set(processedVariants.map(v => v.size))];
 
-        return {
-          ...p,
-          name: p.catalogProductName || p.name || "Unknown Product",
-          // Try multiple possible keys for the image
-          thumbnailUrl: p.printfulImage || p.printfulThumbnail || p.thumbnailUrl || (variants[0]?.files?.[0]?.preview_url),
-          description: p.description || "No description available.",
-          availableColors: colorList,
-          availableSizes: sizeList,
-          // Ensure variants have the colorKey for your filters
-          variants: variants.map(v => ({
-            ...v,
-            colorKey: v.color?.trim().toLowerCase() || ''
-          })),
-          preferredTechnique: p.preferredTechnique || p.printTechniques?.[0]?.display_name || 'Standard',
-        };
-      });
+  return {
+    ...p,
+    name: p.catalogProductName || p.name || "Unknown Product",
+    thumbnailUrl: p.printfulImage || p.printfulThumbnail || p.thumbnailUrl || (processedVariants[0]?.files?.[0]?.preview_url),
+    description: p.description || "No description available.",
+    availableColors: colorList,
+    availableSizes: sizeList,
+    variants: processedVariants, // Use the processed ones here
+    preferredTechnique: p.preferredTechnique || p.printTechniques?.[0]?.display_name || 'Standard',
+  };
+});
+
+// --- LOG 2: MAPPED DATA CHECK ---
+      if (mappedProducts.length > 0) {
+        console.log("2. MAPPED VARIANT IN STATE:", mappedProducts[0].variants[0]);
+      }
 
       setCatalogProducts(mappedProducts);
     } catch (e) { 
@@ -118,6 +131,10 @@ useEffect(() => {
   });
 
   useEffect(() => {
+    if (inspectingProduct) {
+    console.log("Available Colors List:", inspectingProduct.availableColors);
+    console.log("Sample Variant:", inspectingProduct.variants[0]);
+  }
     if (inspectingProduct && !selectedColor) {
       setSelectedColor(inspectingProduct.availableColors?.[0] || null);
     }
