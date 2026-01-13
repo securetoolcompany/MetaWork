@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense, useMemo } from 'react';
 import { useWallet } from '@/lib/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Loader2, ArrowLeft, Search, LayoutGrid
+  Loader2, ArrowLeft, Search, Database, ChevronRight, Info, Globe, Truck, Fingerprint
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
@@ -16,25 +16,30 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import { sortSizes, cn } from "@/lib/utils";
 
 const CATEGORY_ID_MAP = {
-  "Men's Clothing": ["t-shirt", "shirt", "hoodie", "sweatshirt", "pants", "shorts", "men", "apparel"],
-  "Women's Clothing": ["t-shirt", "dress", "skirt", "swimwear", "leggings", "shirt", "women", "apparel"],
-  "Kids' & Youth Clothing": ["kids", "youth", "baby", "toddler"],
-  "Hats": ["hat", "cap", "beanie", "visor", "snapback"],
-  "Wall Art": ["poster", "canvas", "print", "flag", "art"],
-  "Home Decor": ["pillow", "blanket", "towel", "home", "decor"],
-  "Drinkware": ["mug", "bottle", "tumbler", "cup", "drink"],
-  "Stationery": ["notebook", "sticker", "card", "paper"],
-  "Kitchen": ["apron", "coaster", "kitchen"],
-  "Bags": ["bag", "backpack", "tote", "pouch"],
-  "Tech Accessories": ["phone", "case", "mouse", "tech"],
-  "Footwear": ["shoe", "flop", "slipper", "boot"],
-  "Small Accessories": ["patch", "pin", "accessory", "keychain"]
+  "Activewear": ["leggings", "sports bra", "athletic", "joggers", "active"],
+  "Fightwear": ["rash guard", "bjj", "mma", "boxing", "fighter", "martial"],
+  "Formalwear": ["dress", "blazer", "formal", "suit"],
+  "Headwear": ["hat", "beanie", "cap", "snapback", "headband", "visor"],
+  "Patches": ["patch", "patches", "embroidered"],
+  "Phone Cases": ["iphone", "samsung", "case", "airpods", "magsafe"],
+  "Purses & Tote Bags": ["bag", "tote", "purse", "handbag"],
+  "Schoolwear": ["school uniform", "varsity", "college"],
+  "Streetwear": ["hoodie", "sweatshirt", "tee", "t-shirt", "tank", "men", "women", "unisex", "longsleeve", "sweater"],
+  "Swimwear": ["swimsuit", "swim", "bikini", "trunks", "boardshort"],
+  "Bedroom": ["pillow", "blanket", "duvet", "sheet", "slipper"],
+  "Kitchen": ["apron", "mug", "coaster", "towel"],
+  "Magnets & Stickers": ["magnet", "sticker"],
+  "Pets": ["pet", "dog", "cat"],
+  "Posters & Wall Art": ["poster", "canvas", "framed", "flag", "wall art"],
+  "Tech": ["mouse pad", "laptop sleeve", "ipad"],
+  "Backpacks": ["backpack", "bag"],
+  "Study": ["notebook", "stationery"]
 };
 
 const TOP_LEVEL_GROUPS = {
-  "Apparel": ["Men's Clothing", "Women's Clothing", "Kids' & Youth Clothing", "Hats"],
-  "Home & Living": ["Wall Art", "Home Decor", "Drinkware", "Stationery", "Kitchen"],
-  "Accessories": ["Bags", "Tech Accessories", "Footwear", "Small Accessories"]
+  "Accessories & Apparel": ["Activewear", "Fightwear", "Formalwear", "Headwear", "Patches", "Phone Cases", "Purses & Tote Bags", "Schoolwear", "Streetwear", "Swimwear"],
+  "Home & Office": ["Bedroom", "Kitchen", "Magnets & Stickers", "Pets", "Posters & Wall Art", "Tech"],
+  "School & University": ["Backpacks", "Study"]
 };
 
 function ProductCreatorInner() {
@@ -45,126 +50,93 @@ function ProductCreatorInner() {
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState("Men's Clothing");
+  const [selectedCategory, setSelectedCategory] = useState("All Products");
   
   const [selectedColor, setSelectedColor] = useState(null);
   const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
-  const [edmReady, setEdmReady] = useState(false);
-
-// --- 1. FETCH CATALOG FROM DATABASE ---
-useEffect(() => {
-  const fetchCatalog = async () => {
-    try {
-      const res = await fetch('/api/blank-products'); 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
-      
-      const rawItems = data.products || [];
-
-      // --- LOG 1: RAW DATA CHECK ---
-      if (rawItems.length > 0 && rawItems[0].variants?.length > 0) {
-        console.log("1. RAW VARIANT FROM API:", rawItems[0].variants[0]);
-        // Check if the key is actually 'colorCode' or something else like 'color_code'
-        console.log("1a. KEYS PRESENT IN RAW VARIANT:", Object.keys(rawItems[0].variants[0]));
-      }
-
-      const mappedProducts = rawItems.map((p) => {
-  // 1. Process variants first to ensure they all have colorCode and colorKey
-  const processedVariants = (p.variants || []).map(v => ({
-    ...v,
-    // Explicitly grab the code from the DB 
-    colorCode: v.colorCode || v.color_code || v.color_code2 || null,
-    colorKey: v.color?.trim().toLowerCase() || ''
-  }));
-
-  // 2. Derive the color list from the PROCESSED variants
-  // This ensures that every color in this list definitely has a matching variant with a code
-  const colorList = p.availableColors?.length > 0 
-    ? p.availableColors 
-    : [...new Set(processedVariants.map(v => v.color))].filter(Boolean);
-
-  const sizeList = p.availableSizes?.length > 0 
-    ? p.availableSizes 
-    : [...new Set(processedVariants.map(v => v.size))];
-
-  return {
-    ...p,
-    name: p.catalogProductName || p.name || "Unknown Product",
-    thumbnailUrl: p.printfulImage || p.printfulThumbnail || p.thumbnailUrl || (processedVariants[0]?.files?.[0]?.preview_url),
-    description: p.description || "No description available.",
-    availableColors: colorList,
-    availableSizes: sizeList,
-    variants: processedVariants, // Use the processed ones here
-    preferredTechnique: p.preferredTechnique || p.printTechniques?.[0]?.display_name || 'Standard',
-  };
-});
-
-// --- LOG 2: MAPPED DATA CHECK ---
-      if (mappedProducts.length > 0) {
-        console.log("2. MAPPED VARIANT IN STATE:", mappedProducts[0].variants[0]);
-      }
-
-      setCatalogProducts(mappedProducts);
-    } catch (e) { 
-      console.error("Fetch error:", e);
-      toast.error(e.message); 
-    } finally { 
-      setLoadingCatalog(false); 
-    }
-  };
-  fetchCatalog();
-}, []);
-
-  // --- 2. FILTER LOGIC ---
-  const filteredProducts = catalogProducts.filter(p => {
-    const nameLower = (p.name || "").toLowerCase();
-    const searchLower = searchQuery.toLowerCase();
-    if (searchLower) return nameLower.includes(searchLower);
-
-    const tags = (p.printfulCategories || []).map(t => t.toLowerCase());
-    const targetKeywords = (CATEGORY_ID_MAP[selectedCategory] || []).map(k => k.toLowerCase());
-    
-    return targetKeywords.some(kw => nameLower.includes(kw) || tags.includes(kw));
-  });
 
   useEffect(() => {
-    if (inspectingProduct) {
-    console.log("Available Colors List:", inspectingProduct.availableColors);
-    console.log("Sample Variant:", inspectingProduct.variants[0]);
-  }
-    if (inspectingProduct && !selectedColor) {
-      setSelectedColor(inspectingProduct.availableColors?.[0] || null);
-    }
-  }, [inspectingProduct]);
+    const fetchCatalog = async () => {
+      try {
+        const res = await fetch('/api/blank-products'); 
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+        
+        const rawItems = data.products || [];
 
-  // --- 3. EDM INITIALIZATION ---
+        const mappedProducts = rawItems.map((p) => {
+          const processedVariants = (p.variants || []).map(v => ({
+            ...v,
+            colorCode: v.colorCode || v.color_code || v.color_code2 || null,
+            colorKey: v.color?.trim().toLowerCase() || ''
+          }));
+          return {
+            ...p,
+            name: p.catalogProductName || p.name || "Unknown Product",
+            thumbnailUrl: p.printfulImage || p.printfulThumbnail || p.thumbnailUrl || (processedVariants[0]?.files?.[0]?.preview_url),
+            description: p.description || "No description available.",
+            availableColors: p.availableColors?.length > 0 ? p.availableColors : [...new Set(processedVariants.map(v => v.color))].filter(Boolean),
+            availableSizes: p.availableSizes?.length > 0 ? p.availableSizes : [...new Set(processedVariants.map(v => v.size))],
+            variants: processedVariants,
+            preferredTechnique: p.preferredTechnique || p.printTechniques?.[0]?.display_name || 'Standard',
+          };
+        });
+        setCatalogProducts(mappedProducts);
+      } catch (e) { toast.error(e.message); } finally { setLoadingCatalog(false); }
+    };
+    fetchCatalog();
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    let list = [...catalogProducts];
+    if (selectedCategory === "All Products" && !searchQuery) {
+        list.sort((a, b) => (a.printfulCategories?.[0] || "").localeCompare(b.printfulCategories?.[0] || ""));
+    }
+    if (searchQuery) {
+        list = list.filter(p => (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()));
+    }
+    if (selectedCategory !== "All Products") {
+        let targetKeywords = [];
+        if (TOP_LEVEL_GROUPS[selectedCategory]) {
+            TOP_LEVEL_GROUPS[selectedCategory].forEach(sub => {
+                targetKeywords = [...targetKeywords, ...(CATEGORY_ID_MAP[sub] || [])];
+            });
+        } else {
+            targetKeywords = CATEGORY_ID_MAP[selectedCategory] || [];
+        }
+        list = list.filter(p => {
+            const nameLower = (p.name || "").toLowerCase();
+            const tags = (p.printfulCategories || []).map(t => t.toLowerCase());
+            return targetKeywords.some(kw => tags.includes(kw.toLowerCase()) || new RegExp(`\\b${kw.toLowerCase()}\\b`, 'i').test(nameLower));
+        });
+    }
+    return list;
+  }, [catalogProducts, selectedCategory, searchQuery]);
+
   const initializeEDM = useCallback(async (extId, catId) => {
     setEdmLoading(true);
     try {
-      const nonceRes = await fetch('/api/printful/edm-nonce', {
+      const res = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ externalProductId: extId, externalCustomerId: accountAddress }),
       });
-      const nonceJson = await nonceRes.json();
-      if (!nonceRes.ok) throw new Error('Handshake failed');
-
-      const poll = async (resolve) => {
+      const json = await res.json();
+      const poll = (resolve) => {
         const sdk = (window).PFDesignMaker;
         if (sdk) resolve({ sdk });
         else setTimeout(() => poll(resolve), 200);
       };
-
       const { sdk } = await new Promise(poll);
       pfDesignMakerRef.current = new sdk({
         elemId: 'printful-designer-container',
-        nonce: String(nonceJson.nonce),
+        nonce: String(json.nonce),
         externalProductId: extId, 
         initProduct: { productId: catId },
-        onReady: () => { setEdmReady(true); setEdmLoading(false); },
+        onReady: () => { setEdmLoading(false); },
       });
     } catch (e) { setEdmLoading(false); }
   }, [accountAddress]);
@@ -176,193 +148,231 @@ useEffect(() => {
   }, [step, externalProductId, selectedBlank, initializeEDM]);
 
   return (
-    <div className="h-screen flex flex-col bg-background overflow-hidden">
-      <header className="h-14 border-b flex items-center justify-between px-4 bg-card z-30">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => setStep('catalog')}><ArrowLeft className="mr-2 h-4 w-4" /> Exit</Button>
-          <h1 className="text-sm font-semibold">{step === 'catalog' ? 'Metawork Catalog' : selectedBlank?.name}</h1>
+    <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">
+      {/* --- TOP HEADER --- */}
+      <header className="h-16 border-b flex items-center justify-between px-6 bg-card z-50 shadow-sm relative">
+        <div className="flex items-center gap-6">
+          <Button variant="outline" size="sm" onClick={() => setStep('catalog')} className="gap-2 border-zinc-800 hover:bg-zinc-800">
+            <ArrowLeft className="h-4 w-4" /> Exit
+          </Button>
+          <div className="h-8 w-px bg-zinc-800 hidden md:block" />
+          <h1 className="text-sm font-bold uppercase tracking-tight">Metawork</h1>
         </div>
+        <div className="hidden lg:flex items-center gap-8 text-white">
+            <div className={cn("flex items-center gap-2 text-xs font-semibold", step === 'catalog' ? "opacity-100" : "opacity-40")}>
+                <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]">1</span>
+                <span>Select Base</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground opacity-30" />
+            <div className={cn("flex items-center gap-2 text-xs font-semibold", step === 'design' ? "opacity-100" : "opacity-40")}>
+                <span className="w-6 h-6 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center text-[10px]">2</span>
+                <span>Design Studio</span>
+            </div>
+        </div>
+        <Badge className="bg-indigo-900/10 text-indigo-400 border-none uppercase text-[10px]">Sync Active</Badge>
       </header>
 
-      <div className="flex-1 flex overflow-hidden">
-        {step === 'catalog' && (
-          <>
-            <aside className="w-64 border-r bg-card hidden md:flex flex-col">
-              <div className="p-4 border-b font-bold flex items-center gap-2"><LayoutGrid className="h-4 w-4" /> Categories</div>
-              <div className="flex-1 overflow-y-auto p-3 space-y-6">
-                {Object.entries(TOP_LEVEL_GROUPS).map(([group, subCats]) => (
-                  <div key={group} className="space-y-1">
-                    <h3 className="px-3 text-[10px] font-bold uppercase text-muted-foreground tracking-wider mb-2">{group}</h3>
-                    {subCats.map(sub => (
-                      <button key={sub} onClick={() => setSelectedCategory(sub)} className={`w-full text-left px-3 py-2 text-sm rounded-md transition-all ${selectedCategory === sub ? 'bg-primary text-primary-foreground font-medium' : 'hover:bg-muted text-muted-foreground'}`}>{sub}</button>
-                    ))}
-                  </div>
+      {/* --- REFINED SUB-NAV --- */}
+      {step === 'catalog' && (
+        <nav className="bg-background border-b px-6 py-4 flex flex-col md:flex-row items-center gap-4 md:gap-10 z-40 overflow-visible no-scrollbar scrollbar-hide">
+          <div className="flex items-center gap-4 overflow-visible no-scrollbar scrollbar-hide">
+            <Button 
+                variant={selectedCategory === "All Products" ? "default" : "outline"} 
+                size="sm" 
+                onClick={() => { setSelectedCategory("All Products"); setSearchQuery(''); }}
+                className={cn("font-bold h-10 px-6 rounded-full border-zinc-800 transition-all", selectedCategory === "All Products" ? "bg-indigo-600 text-white border-none shadow-[0_0_15px_rgba(79,70,229,0.2)]" : "text-zinc-300 hover:bg-zinc-800")}
+            >
+              <Database className="mr-2 h-4 w-4" /> All Blanks
+            </Button>
+
+            <div className="flex items-center overflow-visible gap-1 no-scrollbar scrollbar-hide">
+                {Object.keys(TOP_LEVEL_GROUPS).map((group) => (
+                    <div key={group} className="relative group overflow-visible">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setSelectedCategory(group)}
+                            className={cn("text-xs font-bold h-10 px-4 rounded-full transition-colors", selectedCategory === group ? "bg-indigo-900/40 text-indigo-400" : "text-zinc-300 hover:bg-zinc-800")}
+                        >
+                            {group}
+                        </Button>
+                        <div className="absolute top-full left-0 mt-0 pt-2 hidden group-hover:block z-[100] min-w-[220px]">
+                            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-2 no-scrollbar scrollbar-hide">
+                                {TOP_LEVEL_GROUPS[group].map(sub => (
+                                    <button 
+                                        key={sub} 
+                                        onClick={() => setSelectedCategory(sub)}
+                                        className={cn("w-full text-left px-4 py-2.5 text-xs rounded-xl flex items-center justify-between transition-colors", selectedCategory === sub ? "bg-indigo-900/40 text-indigo-400 font-bold" : "text-zinc-400 hover:bg-zinc-800 hover:text-white")}
+                                    >
+                                        {sub}
+                                        {selectedCategory === sub && <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]" />}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                 ))}
-              </div>
-            </aside>
+            </div>
+          </div>
 
-            <main className="flex-1 overflow-y-auto flex flex-col">
-              <div className="sticky top-0 bg-background/95 backdrop-blur z-20 border-b p-4">
-                <div className="max-w-xl relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Search all products..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+          <div className="flex-1 w-full relative max-w-lg ml-auto">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Input placeholder="Search catalog intelligence..." className="pl-11 h-10 bg-zinc-900 border-zinc-800 rounded-full text-zinc-300 focus-visible:ring-indigo-500" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+          </div>
+        </nav>
+      )}
+
+      {/* --- MAIN GRID --- */}
+      <div className="flex-1 overflow-hidden">
+        {step === 'catalog' && (
+          <main className="h-full overflow-y-auto bg-black no-scrollbar scrollbar-hide scroll-smooth">
+            <div className="max-w-[1920px] mx-auto p-12 pt-8 text-white">
+              {loadingCatalog ? (
+                <div className="flex flex-col items-center justify-center p-40 gap-4"><Loader2 className="animate-spin h-10 w-10 text-indigo-500" /></div>
+              ) : (
+                <div className="space-y-12">
+                    <div className="flex items-baseline gap-4">
+                        <h2 className="text-4xl font-black tracking-tighter uppercase">{selectedCategory}</h2>
+                        <span className="text-zinc-600 font-bold text-sm">{filteredProducts.length} curated bases</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-x-6 gap-y-10">
+                        {filteredProducts.map(p => (<BlankProductCard key={p._id} product={p} onInspect={setInspectingProduct} onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} />))}
+                    </div>
                 </div>
-              </div>
-              <div className="p-8">
-                {loadingCatalog ? <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10" /></div> : (
-                  <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-                    {filteredProducts.map(p => (
-                      <BlankProductCard 
-                        key={p._id} 
-                        product={p} 
-                        onInspect={(p) => { 
-  console.log("🔍 Inspecting Product Raw:", p);
-  console.log("🎨 Available Colors:", p.availableColors);
-  console.log("📏 Variants Found:", p.variants?.length);
-  setInspectingProduct(p); 
-  setSelectedColor(null); 
-}} 
-                        onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} 
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </main>
-          </>
-        )}
-
-        {step === 'design' && (
-          <main className="flex-1 relative bg-white">
-            <div id="printful-designer-container" className="w-full h-full" />
-            {edmLoading && <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80"><Loader2 className="animate-spin" /></div>}
+              )}
+            </div>
           </main>
         )}
       </div>
 
+      {/* --- REFINED INSPECTOR --- */}
       {inspectingProduct && (
-        <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) setInspectingProduct(null); }}>
-          <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto bg-slate-950 text-white border-slate-800 shadow-2xl">
-            <SheetTitle className="text-xl font-bold mb-2 border-b border-slate-800 pb-2 text-white">
-              {inspectingProduct.name}
-            </SheetTitle>
-
-            <div className="flex flex-wrap gap-2 mb-6">
-              <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400">{inspectingProduct.preferredTechnique}</Badge>
-              <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400">Ships to: {inspectingProduct.shipsTo || 'Global'}</Badge>
-            <Badge variant="outline" className="bg-amber-500/10 text-amber-400 flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-  <span className="font-semibold mr-1">Origin:</span>
-  <div className="flex flex-wrap items-center gap-x-2">
-    {inspectingProduct.producedIn.split(/and|,|&/g).map((name, index) => {
-      const cleanName = name.trim();
-      const flagCode = inspectingProduct.originFlags?.[index];
-
-      return (
-        <div key={index} className="flex items-center gap-1.5">
-          <span>{cleanName}</span>
-          {flagCode && (
-            <img 
-              src={`https://flagcdn.com/w20/${flagCode.toLowerCase()}.png`}
-              alt={flagCode}
-              className="w-4 h-auto rounded-sm border border-white/10"
-            />
-          )}
-          {/* Add a comma if it's not the last item */}
-          {index < inspectingProduct.producedIn.split(/and|,|&/g).length - 1 && (
-            <span className="text-amber-400/50 -ml-1">,</span>
-          )}
-        </div>
-      );
-    })}
-  </div>
-</Badge>
+        <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) { setInspectingProduct(null); setSelectedColor(null); }}}>
+          <SheetContent side="right" className="w-full sm:max-w-[620px] overflow-y-auto bg-zinc-950 p-0 border-zinc-800 shadow-2xl text-white no-scrollbar scrollbar-hide">
+            <div className="p-8 border-b border-zinc-800 sticky top-0 bg-zinc-950/90 backdrop-blur-xl z-10 flex flex-col gap-2">
+                <SheetTitle className="text-2xl font-black tracking-tighter uppercase text-white leading-none">{inspectingProduct.name}</SheetTitle>
+                <div className="flex gap-2">
+                  <Badge className="bg-indigo-900/30 text-indigo-400 border-none px-2 py-0">{inspectingProduct.preferredTechnique}</Badge>
+                  <Badge className="bg-zinc-800 text-zinc-400 border-none px-2 py-0">ID: {inspectingProduct.catalogProductId}</Badge>
+                </div>
             </div>
-
-            <div className="space-y-8 mt-4">
-              <div className="relative aspect-square w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
-                {/* Fixed Image Rendering using correct mapping */}
+            
+            <div className="p-10 space-y-12">
+              <div className="aspect-square w-full bg-zinc-900 rounded-[40px] overflow-hidden border border-zinc-800 shadow-inner">
                 <img src={inspectingProduct.thumbnailUrl} alt={inspectingProduct.name} className="object-contain w-full h-full" />
               </div>
 
-              <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400 mb-3">
-                  Available Colors: <span className="text-indigo-400 ml-2">{selectedColor || inspectingProduct.availableColors?.[0]}</span>
-                </h3>
-                <div className="flex flex-wrap gap-3">
-{inspectingProduct.availableColors?.map((c) => {
-  // 1. Find the variant by matching the color string
-  const variant = inspectingProduct.variants?.find(v => 
-    (v.colorKey === c.trim().toLowerCase()) || 
-    (v.color === c)
-  );
-
-  const isActive = (selectedColor || inspectingProduct.availableColors[0]) === c;
-  
-  // 2. Priority: Hex Code > The color name itself (CSS valid) > Fallback Grey
-  const bgColor = variant?.colorCode || c || '#333';
-
-  return (
-    <button 
-      key={c} 
-      onClick={() => setSelectedColor(c)}
-      className={`w-10 h-10 rounded-full border-2 transition-all ${
-        isActive ? 'border-indigo-500 scale-110' : 'border-white/10 opacity-70'
-      }`}
-      style={{ backgroundColor: bgColor }}
-      title={c} // Shows the color name on hover
-    />
-  );
-})}
-                </div>
+              <div className="grid grid-cols-2 gap-6">
+                  <div className="p-4 rounded-2xl bg-zinc-900/50 border border-zinc-800 flex items-start gap-3">
+                      <Globe className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Produced In</p>
+                        <div className="flex flex-wrap items-center gap-x-2 mt-1">
+                          {inspectingProduct.producedIn.split(/and|,|&/g).map((name, index) => {
+                            const cleanName = name.trim();
+                            const flagCode = inspectingProduct.originFlags?.[index];
+                            return (
+                              <div key={index} className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold">{cleanName}</span>
+                                {flagCode && (
+                                  <img 
+                                    src={`https://flagcdn.com/w20/${flagCode.toLowerCase()}.png`}
+                                    className="w-4 h-auto rounded-sm border border-white/10 shadow-sm"
+                                    alt={flagCode}
+                                  />
+                                )}
+                                {index < inspectingProduct.producedIn.split(/and|,|&/g).length - 1 && (<span className="text-zinc-600 text-xs">,</span>)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-zinc-900/50 border border-zinc-800 flex items-start gap-3">
+                      <Truck className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Shipping</p>
+                        <p className="text-sm font-bold">Global Priority</p>
+                      </div>
+                  </div>
               </div>
 
-              <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase text-slate-400">Pricing & Sizes</h3>
-                <div className="border border-slate-800 rounded-md overflow-hidden bg-slate-900/50">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-800/50 text-slate-300">
-                      <tr><th className="p-3">Size</th><th className="p-3 text-right">Cost</th></tr>
+              <div className="space-y-6">
+                <h3 className="font-black text-xs uppercase tracking-widest text-zinc-400 flex items-center justify-between">
+                  <div className="flex items-center gap-2"><Fingerprint className="h-4 w-4" /> Available Variants</div>
+                  <span className="text-indigo-400 font-bold uppercase tracking-tight">{selectedColor || inspectingProduct.availableColors?.[0]}</span>
+                </h3>
+                <div className="flex flex-wrap gap-4">
+                  {inspectingProduct.availableColors?.map((c) => {
+                    const variant = inspectingProduct.variants?.find(v => v.colorKey === c.trim().toLowerCase() || v.color === c);
+                    const isActive = (selectedColor || inspectingProduct.availableColors[0]) === c;
+                    return (
+                      <button key={c} onClick={() => setSelectedColor(c)} className={cn("w-14 h-14 rounded-full border-2 p-1.5 transition-all", isActive ? 'border-indigo-600 scale-110 shadow-[0_0_15px_rgba(79,70,229,0.4)]' : 'border-transparent hover:scale-105')}>
+                        <div className="w-full h-full rounded-full border border-white/5" style={{ backgroundColor: variant?.colorCode || c || '#333' }} />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-zinc-800/50 text-zinc-500 font-black uppercase">
+                      <tr><th className="p-3 text-left">Size</th><th className="p-3 text-right">Production Cost</th></tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800">
-  {(() => {
-    const normalizedSelected = (selectedColor || inspectingProduct.availableColors?.[0] || '').trim().toLowerCase();
-    
-    // 1. Filter variants by color
-    const colorVariants = inspectingProduct.variants?.filter(v => 
-      v.color.toLowerCase() === normalizedSelected
-    ) || [];
-
-    // 2. Sort the filtered variants by size using your helper
-    const sortedVariants = colorVariants.sort((a, b) => {
-      const sizes = sortSizes([a.size, b.size]);
-      return sizes[0] === a.size ? -1 : 1;
-    });
-
-    return sortedVariants.map((v) => (
-      <tr key={v.variantId}>
-        <td className="p-3 text-slate-200">{v.size}</td>
-        <td className="p-3 text-right text-emerald-400 font-bold">
-          ${v.price?.toFixed(2)}
-        </td>
-      </tr>
-    ));
-  })()}
-</tbody>
+                    <tbody className="divide-y divide-zinc-800">
+                      {sortSizes(inspectingProduct.variants?.filter(v => v.color.toLowerCase() === (selectedColor || inspectingProduct.availableColors?.[0] || '').toLowerCase()).map(v => v.size))
+                        .map((sizeName) => {
+                          const v = inspectingProduct.variants.find(variant => 
+                            variant.size === sizeName && 
+                            variant.color.toLowerCase() === (selectedColor || inspectingProduct.availableColors?.[0] || '').toLowerCase()
+                          );
+                          return (
+                            <tr key={v?.variantId} className="hover:bg-zinc-800/30">
+                              <td className="p-3 font-bold">{v?.size}</td>
+                              <td className="p-3 text-right font-black text-emerald-400">${v?.price?.toFixed(2)}</td>
+                            </tr>
+                          );
+                        })
+                      }
+                    </tbody>
                   </table>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase tracking-widest text-slate-400">Description</h3>
-                {/* Whitespace-pre-line preserves bullet points from MongoDB string */}
-                <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/30 p-4 rounded-md border border-slate-800">
-                  {inspectingProduct.description || "No description available."}
-                </div>
-              </div>
+              {/* INTELLIGENCE: Cleaned bullet logic with header detection */}
+<div className="space-y-4">
+    <h3 className="font-black text-xs uppercase tracking-widest text-zinc-400 flex items-center gap-2">Intelligence</h3>
+    <div className="text-sm font-medium text-zinc-400 leading-relaxed bg-zinc-900/50 p-8 rounded-[32px] border border-zinc-800 whitespace-pre-line italic">
+        {(() => {
+            const lines = inspectingProduct.description?.split('\n').filter(line => line.trim() !== '') || [];
+            return lines.map((line, i) => {
+                const trimmedLine = line.trim();
+                const cleanText = trimmedLine.replace(/^•\s?•?\s?/, '');
 
-              <Button size="lg" className="w-full font-bold bg-indigo-600 hover:bg-indigo-500" onClick={() => { setSelectedBlank(inspectingProduct); setExternalProductId(uuidv4()); setStep('design'); setInspectingProduct(null); }}>
-                Design This Product
-              </Button>
+                // 1. Identify headers: first line OR lines ending in a colon (like "Disclaimers:")
+                const isHeader = i === 0 || cleanText.endsWith(':');
+
+                if (isHeader) {
+                    return (
+                        <p key={i} className={cn("font-bold text-zinc-200 not-italic", i === 0 ? "mb-4" : "mt-6 mb-2")}>
+                            {cleanText}
+                        </p>
+                    );
+                }
+
+                // 2. Standard list items: Clean double bullets and apply single indigo bullet
+                return (
+                    <div key={i} className="mb-2 last:mb-0 flex gap-2 ml-1">
+                        <span className="text-indigo-500 shrink-0">•</span>
+                        <span>{cleanText}</span>
+                    </div>
+                );
+            });
+        })()}
+    </div>
+</div>
+
+              <div className="pt-4"><Button size="xl" className="w-full h-20 text-xl font-black bg-indigo-600 hover:bg-indigo-500 rounded-3xl uppercase tracking-tighter" onClick={() => { setSelectedBlank(inspectingProduct); setExternalProductId(uuidv4()); setStep('design'); setInspectingProduct(null); }}>Design Studio</Button></div>
             </div>
           </SheetContent>
         </Sheet>
@@ -373,7 +383,7 @@ useEffect(() => {
 
 export default function ProductCreatorPage() {
   return (
-    <Suspense fallback={<div className="h-screen flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="h-screen flex items-center justify-center bg-black text-white">Loading...</div>}>
       <ProductCreatorInner />
     </Suspense>
   );
