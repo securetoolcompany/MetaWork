@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
 import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
+import { sortSizes, cn } from "@/lib/utils";
 
 const CATEGORY_ID_MAP = {
   "Men's Clothing": ["t-shirt", "shirt", "hoodie", "sweatshirt", "pants", "shorts", "men", "apparel"],
@@ -306,16 +307,30 @@ useEffect(() => {
                       <tr><th className="p-3">Size</th><th className="p-3 text-right">Cost</th></tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800">
-                      {(() => {
-                        const normalizedSelected = (selectedColor || inspectingProduct.availableColors?.[0] || '').trim().toLowerCase();
-                        return inspectingProduct.variants?.filter(v => v.color.toLowerCase() === normalizedSelected).map((v) => (
-                          <tr key={v.variantId}>
-                            <td className="p-3 text-slate-200">{v.size}</td>
-                            <td className="p-3 text-right text-emerald-400 font-bold">${v.price?.toFixed(2)}</td>
-                          </tr>
-                        ));
-                      })()}
-                    </tbody>
+  {(() => {
+    const normalizedSelected = (selectedColor || inspectingProduct.availableColors?.[0] || '').trim().toLowerCase();
+    
+    // 1. Filter variants by color
+    const colorVariants = inspectingProduct.variants?.filter(v => 
+      v.color.toLowerCase() === normalizedSelected
+    ) || [];
+
+    // 2. Sort the filtered variants by size using your helper
+    const sortedVariants = colorVariants.sort((a, b) => {
+      const sizes = sortSizes([a.size, b.size]);
+      return sizes[0] === a.size ? -1 : 1;
+    });
+
+    return sortedVariants.map((v) => (
+      <tr key={v.variantId}>
+        <td className="p-3 text-slate-200">{v.size}</td>
+        <td className="p-3 text-right text-emerald-400 font-bold">
+          ${v.price?.toFixed(2)}
+        </td>
+      </tr>
+    ));
+  })()}
+</tbody>
                   </table>
                 </div>
               </div>
