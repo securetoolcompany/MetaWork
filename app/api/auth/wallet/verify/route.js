@@ -82,7 +82,7 @@ export async function POST(request) {
     // Delete the used nonce
     await db.collection('auth_nonces').deleteOne({ walletAddress });
     
-    // Create or update user
+    // Create or update user (will generate username if new user)
     const user = await createOrUpdateUser({
       walletAddress,
       authMethod: 'wallet',
@@ -91,7 +91,8 @@ export async function POST(request) {
     
     // Generate JWT token
     const token = generateToken({
-      userId: user.id,
+      userId: user._id,
+      username: user.username, // NEW: Include username
       walletAddress: user.walletAddress,
       email: user.email
     });
@@ -101,11 +102,12 @@ export async function POST(request) {
       success: true,
       token,
       user: {
-        id: user.id,
+        id: user._id,
+        username: user.username, // NEW: Include username in response
         walletAddress: user.walletAddress,
         email: user.email,
-        name: user.name,
-        image: user.image,
+        name: user.profile?.displayName,
+        image: user.profile?.avatar,
         membershipTier: user.membershipTier
       }
     });

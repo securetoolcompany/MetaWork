@@ -61,6 +61,7 @@ export async function GET(request) {
     const token = generateToken({
       userId: user.id,
       email: user.email,
+      username: user.username,
       walletAddress: user.walletAddress
     });
     
