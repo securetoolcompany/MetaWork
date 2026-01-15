@@ -10,7 +10,10 @@ export async function GET() {
 
     const products = await db
       .collection('products')
-      .find({})
+      .find({ 
+    userId: decoded.userId,  // ← MUST filter by userId
+    status: { $ne: "deleted" }
+  })
       .sort({ createdAt: -1 })
       .toArray();
 
