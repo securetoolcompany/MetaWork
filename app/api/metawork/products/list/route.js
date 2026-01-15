@@ -1,19 +1,36 @@
 // app/api/metawork/products/list/route.js
 import { connectToDatabase } from '@/lib/mongodb';
 import { NextResponse } from 'next/server';
+import { verifyToken } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
   try {
+    // 1. Authenticate the user
+    const authHeader = request.headers.get('Authorization');
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
+    
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    
+    const decoded = verifyToken(token);
+    
+    if (!decoded || !decoded.userId) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+    
+    // 2. Connect to database
     const { db } = await connectToDatabase();
-
+    
+    // 3. Fetch ONLY the authenticated user's products
     const products = await db
       .collection('products')
       .find({ 
-    userId: decoded.userId,  // ← MUST filter by userId
-    status: { $ne: "deleted" }
-  })
+        userId: decoded.userId,  // ← FILTER BY AUTHENTICATED USER
+        status: { $ne: 'deleted' }
+      })
       .sort({ createdAt: -1 })
       .toArray();
 
