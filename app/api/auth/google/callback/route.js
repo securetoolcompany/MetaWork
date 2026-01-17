@@ -9,11 +9,10 @@ export async function GET(request) {
     const error = searchParams.get('error');
     
     if (error) {
-      return NextResponse.redirect(new URL('/login?error=access_denied', request.url));
-    }
+return NextResponse.redirect(new URL('/login?error=access_denied', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
     
     if (!code) {
-      return NextResponse.redirect(new URL('/login?error=no_code', request.url));
+return NextResponse.redirect(new URL('/login?error=no_code', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
     }
     
     // Exchange code for tokens
@@ -31,8 +30,7 @@ export async function GET(request) {
     
     if (!tokenResponse.ok) {
       console.error('Token exchange failed:', await tokenResponse.text());
-      return NextResponse.redirect(new URL('/login?error=token_exchange_failed', request.url));
-    }
+return NextResponse.redirect(new URL('/login?error=token_exchange_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
     
     const tokens = await tokenResponse.json();
     
@@ -42,8 +40,7 @@ export async function GET(request) {
     });
     
     if (!userInfoResponse.ok) {
-      return NextResponse.redirect(new URL('/login?error=user_info_failed', request.url));
-    }
+return NextResponse.redirect(new URL('/login?error=user_info_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
     
     const googleUser = await userInfoResponse.json();
     
@@ -65,9 +62,8 @@ export async function GET(request) {
       walletAddress: user.walletAddress
     });
     
-    // Redirect to app with token (using cookie or query param)
-    const response = NextResponse.redirect(new URL('/?auth=success', request.url));
-    
+    const response = NextResponse.redirect(new URL('/?auth=success', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+
     // Set HttpOnly cookie with the token
     response.cookies.set('auth_token', token, {
       httpOnly: true,
