@@ -5,17 +5,10 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
   Edit,
   Save,
   X,
-  Eye,
+  ArrowLeft,
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,18 +20,14 @@ export default function ProfilePageWYSIWYG() {
   const router = useRouter();
   const username = params.username || 'preview';
   
-  const [isOwner, setIsOwner] = useState(true); // For demo, assume user is owner
+  const [isOwner, setIsOwner] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [showThemePicker, setShowThemePicker] = useState(false);
-  const [previewMode, setPreviewMode] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   
-  // Profile data state
   const [profileData, setProfileData] = useState(null);
   const [draftData, setDraftData] = useState(null);
   
   useEffect(() => {
-    // Load profile data from localStorage
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('profileSettings');
       if (saved) {
@@ -46,7 +35,6 @@ export default function ProfilePageWYSIWYG() {
         setProfileData(data);
         setDraftData(data);
       } else {
-        // Initialize with default data (no theme picker needed)
         const defaultData = {
           accentColor: '#3b82f6',
           displayName: 'My Creator Name',
@@ -78,7 +66,6 @@ export default function ProfilePageWYSIWYG() {
         };
         setProfileData(defaultData);
         setDraftData(defaultData);
-        // Auto-enter edit mode for first-time users
         setIsEditMode(true);
       }
     }
@@ -86,7 +73,7 @@ export default function ProfilePageWYSIWYG() {
 
   const handleEnterEditMode = () => {
     setIsEditMode(true);
-    setDraftData({ ...profileData }); // Create draft copy
+    setDraftData({ ...profileData });
   };
 
   const handleSaveChanges = () => {
@@ -111,8 +98,14 @@ export default function ProfilePageWYSIWYG() {
     }
   };
 
-  const handleThemeSelect = (themeId, color) => {
-    // Not used anymore - single template system
+  const handleBackToDashboard = () => {
+    if (hasUnsavedChanges) {
+      if (confirm('You have unsaved changes. Discard them and return to dashboard?')) {
+        router.push('/');
+      }
+    } else {
+      router.push('/');
+    }
   };
 
   const updateDraft = (updates) => {
@@ -133,11 +126,20 @@ export default function ProfilePageWYSIWYG() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Sticky Edit Header */}
+      {/* Sticky Header */}
       {isOwner && (
         <div className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="flex items-center justify-between px-6 py-3">
             <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBackToDashboard}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Dashboard
+              </Button>
+              
               {isEditMode ? (
                 <>
                   <Badge variant="secondary" className="gap-1">
@@ -149,21 +151,13 @@ export default function ProfilePageWYSIWYG() {
                   )}
                 </>
               ) : (
-                <Badge variant="outline">Public View</Badge>
+                <Badge variant="outline">Published</Badge>
               )}
             </div>
 
             <div className="flex items-center gap-2">
               {isEditMode ? (
                 <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPreviewMode(!previewMode)}
-                  >
-                    <Eye className="w-4 h-4 mr-2" />
-                    {previewMode ? 'Exit Preview' : 'Preview as Visitor'}
-                  </Button>
                   <Button variant="outline" size="sm" onClick={handleCancel}>
                     <X className="w-4 h-4 mr-2" />
                     Cancel
@@ -185,7 +179,7 @@ export default function ProfilePageWYSIWYG() {
       )}
 
       {/* Profile Content */}
-      {isEditMode && !previewMode ? (
+      {isEditMode ? (
         <ProfileEditMode 
           data={draftData} 
           onUpdate={updateDraft}

@@ -94,6 +94,7 @@ function LoginInner() {
       }
       
       await login(data.token, data.user);
+      
       toast.success('Account created successfully!');
       router.push('/');
     } catch (err) {
