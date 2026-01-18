@@ -1,117 +1,147 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { creatorProfiles } from '@/lib/mock-data';
-import { Button } from '@/components/ui/button';
-import CreatorCard from '@/components/showroom/CreatorCard';
-import FeaturedCreators from '@/components/showroom/FeaturedCreators';
-import { Filter, Star } from 'lucide-react';
-import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
-import React from 'react';
-
-const artCategories = [
-  { id: 'all', name: 'All Styles' },
-  { id: 'anime', name: 'Anime & Manga' },
-  { id: 'photography', name: 'Photography' },
-  { id: 'digital', name: 'Digital Art' },
-  { id: 'abstract', name: 'Abstract' },
-  { id: 'illustration', name: 'Illustration' },
-];
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import Image from 'next/image';
+import { Loader2, Store, TrendingUp, Star } from 'lucide-react';
 
 export default function ShopByAisle({ searchQuery }) {
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [sortBy, setSortBy] = useState('trending');
+  const [aisles, setAisles] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredCreators = useMemo(() => {
-    let creators = [...creatorProfiles];
-
-    if (searchQuery) {
-      creators = creators.filter(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.bio.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+  useEffect(() => {
+    async function fetchAisles() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/showroom/aisles?q=${searchQuery}`);
+        const data = await res.json();
+        setAisles(data.aisles || []);
+      } catch (error) {
+        console.error('Failed to fetch aisles:', error);
+        setAisles([]);
+      } finally {
+        setLoading(false);
+      }
     }
+    fetchAisles();
+  }, [searchQuery]);
 
-    if (sortBy === 'trending') {
-      creators.sort((a, b) => {
-        if (a.stats.trending && !b.stats.trending) return -1;
-        if (!a.stats.trending && b.stats.trending) return 1;
-        return b.stats.totalSales - a.stats.totalSales;
-      });
-    } else if (sortBy === 'newest') {
-      creators.reverse();
-    } else if (sortBy === 'popular') {
-      creators.sort((a, b) => b.stats.totalSales - a.stats.totalSales);
-    }
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-    return creators;
-  }, [searchQuery, selectedCategory, sortBy]);
-
-  const featuredCreators = creatorProfiles.filter(c => c.stats.featured);
+  if (aisles.length === 0) {
+    return (
+      <Card className="p-12 text-center">
+        <Store className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+        <h3 className="text-xl font-semibold mb-2">No aisles found</h3>
+        <p className="text-muted-foreground">Try adjusting your search</p>
+      </Card>
+    );
+  }
 
   return (
-    <div className="flex gap-6">
-      <div className="hidden lg:block w-64 flex-shrink-0">
-        <div className="sticky top-20">
-          <AisleAdPlacement type="sidebar" accentColor="#3b82f6" />
-        </div>
-      </div>
-
-      <div className="flex-1">
-        {featuredCreators.length > 0 && (
-          <div className="mb-12">
-            <div className="flex items-center gap-2 mb-6">
-              <Star className="w-6 h-6 text-yellow-500" />
-              <h2 className="text-3xl font-bold">Featured Creators</h2>
-            </div>
-            <FeaturedCreators creators={featuredCreators} />
-          </div>
-        )}
-
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <Filter className="w-5 h-5" />
-            <h3 className="text-lg font-semibold">Art Styles</h3>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {artCategories.map((cat) => (
-              <Button
-                key={cat.id}
-                variant={selectedCategory === cat.id ? 'default' : 'outline'}
-                onClick={() => setSelectedCategory(cat.id)}
-              >
-                {cat.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold">All Creators ({filteredCreators.length})</h3>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="px-4 py-2 rounded-md border bg-background"
-          >
-            <option value="trending">Trending</option>
-            <option value="newest">Newest</option>
-            <option value="popular">Most Popular</option>
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCreators.map((creator, index) => (
-            <React.Fragment key={creator.slug}>
-              <CreatorCard creator={creator} />
-              {(index + 1) % 9 === 0 && index < filteredCreators.length - 1 && (
-                <div className="col-span-1 md:col-span-2 lg:col-span-3">
-                  <AisleAdPlacement type="in-grid" accentColor="#3b82f6" />
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {aisles.map((aisle) => (
+          <AisleCard key={aisle.id} aisle={aisle} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function AisleCard({ aisle }) {
+  const { user, totalProducts, metrics, settings } = aisle;
+  
+  if (!user) return null;
+
+  return (
+    <Link href={`/aisle/${aisle.slug}`}>
+      <Card className="group overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-2xl hover:scale-[1.02]">
+        {/* Header Image */}
+        <div className="relative h-32 overflow-hidden bg-gradient-to-r from-primary/20 to-primary/5">
+          {aisle.headerImage && (
+            <Image
+              src={aisle.headerImage}
+              alt={aisle.title}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          )}
+          
+          {/* Trending Badge */}
+          {metrics?.views > 1000 && (
+            <Badge className="absolute top-3 right-3 bg-green-500 text-white">
+              <TrendingUp className="w-3 h-3 mr-1" />
+              Trending
+            </Badge>
+          )}
+        </div>
+
+        {/* Creator Avatar & Info */}
+        <div className="relative px-4">
+          <div className="relative -mt-8 mb-4">
+            <div className="w-16 h-16 rounded-full border-4 border-background overflow-hidden bg-card shadow-lg">
+              <Image
+                src={user.avatar || '/placeholder-avatar.png'}
+                alt={user.name}
+                width={64}
+                height={64}
+                className="object-cover"
+              />
+            </div>
+          </div>
+
+          <CardContent className="p-4 pt-0">
+            {/* Creator Name */}
+            <h3 className="font-bold text-lg mb-1 line-clamp-1 group-hover:text-primary transition-colors">
+              {user.name}
+            </h3>
+            
+            {/* Tagline */}
+            {user.tagline && (
+              <p className="text-xs text-muted-foreground mb-2">{user.tagline}</p>
+            )}
+
+            {/* Description */}
+            <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+              {aisle.description}
+            </p>
+
+            {/* Stats */}
+            <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1">
+                  <Store className="w-4 h-4 text-primary" />
+                  <span className="font-semibold">{totalProducts}</span>
+                  <span className="text-muted-foreground">products</span>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                <span>4.8</span>
+              </div>
+            </div>
+
+            {/* Theme Badge */}
+            {settings?.theme && (
+              <div className="mt-3 pt-3 border-t">
+                <Badge variant="outline" className="text-xs">
+                  {settings.theme} theme
+                </Badge>
+              </div>
+            )}
+          </CardContent>
+        </div>
+      </Card>
+    </Link>
   );
 }
