@@ -22,14 +22,18 @@ export default function Dashboard() {
   const searchParams = useSearchParams();
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-useEffect(() => {
-  const shouldRefresh = searchParams.get('refresh');
-  if (shouldRefresh === '1') {
-    // Clean URL and reload to pick up auth
-    window.location.replace('/');
-  }
-}, [searchParams]);
-
+  useEffect(() => {
+    const shouldRefresh = searchParams.get('refresh');
+    if (shouldRefresh === '1') {
+      // Remove the refresh param and force a hard reload
+      const url = new URL(window.location.href);
+      url.searchParams.delete('refresh');
+      window.history.replaceState({}, '', url.pathname);
+      
+      // Force a hard reload to pick up new auth state
+      window.location.reload();
+    }
+  }, [searchParams]);
 
   const metrics = [
     {
