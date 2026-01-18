@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
+import { useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   Table,
   TableBody,
@@ -25,13 +25,9 @@ export default function Dashboard() {
   useEffect(() => {
     const shouldRefresh = searchParams.get('refresh');
     if (shouldRefresh === '1') {
-      // Remove the refresh param and force a hard reload
-      const url = new URL(window.location.href);
-      url.searchParams.delete('refresh');
-      window.history.replaceState({}, '', url.pathname);
-      
-      // Force a hard reload to pick up new auth state
-      window.location.reload();
+      // Simply reload the entire page - this will cause AuthContext to re-mount
+      // and check session fresh, picking up the new auth cookie
+      window.location.href = '/';
     }
   }, [searchParams]);
 
