@@ -68,7 +68,7 @@ export async function GET(request) {
     
     console.log('User created/updated:', { id: user.id, email: user.email });
     
-    // Generate JWT token
+    // Generate JWT token (user.id will now be defined thanks to auth.js fix)
     const token = generateToken({
       userId: user.id,
       email: user.email,
@@ -78,7 +78,7 @@ export async function GET(request) {
     
     console.log('JWT token generated, length:', token.length);
     
-    // Redirect directly to home
+    // Redirect to home
     const response = NextResponse.redirect(
       new URL('/', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000')
     );
@@ -92,13 +92,7 @@ export async function GET(request) {
       maxAge: 30 * 24 * 60 * 60 // 30 days
     });
     
-    console.log('Cookie set with options:', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60
-    });
+    console.log('Cookie set successfully');
     console.log('=== GOOGLE CALLBACK END - REDIRECTING TO / ===');
     
     return response;
