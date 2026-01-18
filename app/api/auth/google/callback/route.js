@@ -9,10 +9,11 @@ export async function GET(request) {
     const error = searchParams.get('error');
     
     if (error) {
-return NextResponse.redirect(new URL('/login?error=access_denied', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
+      return NextResponse.redirect(new URL('/login?error=access_denied', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+    }
     
     if (!code) {
-return NextResponse.redirect(new URL('/login?error=no_code', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+      return NextResponse.redirect(new URL('/login?error=no_code', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
     }
     
     // Exchange code for tokens
@@ -30,7 +31,8 @@ return NextResponse.redirect(new URL('/login?error=no_code', process.env.NEXT_PU
     
     if (!tokenResponse.ok) {
       console.error('Token exchange failed:', await tokenResponse.text());
-return NextResponse.redirect(new URL('/login?error=token_exchange_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
+      return NextResponse.redirect(new URL('/login?error=token_exchange_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+    }
     
     const tokens = await tokenResponse.json();
     
@@ -40,7 +42,8 @@ return NextResponse.redirect(new URL('/login?error=token_exchange_failed', proce
     });
     
     if (!userInfoResponse.ok) {
-return NextResponse.redirect(new URL('/login?error=user_info_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));    }
+      return NextResponse.redirect(new URL('/login?error=user_info_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+    }
     
     const googleUser = await userInfoResponse.json();
     
@@ -62,7 +65,10 @@ return NextResponse.redirect(new URL('/login?error=user_info_failed', process.en
       walletAddress: user.walletAddress
     });
     
-    const response = NextResponse.redirect(new URL('/?auth=success', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
+    // Redirect to home with refresh flag to trigger session reload
+    const response = NextResponse.redirect(
+      new URL('/?refresh=1', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000')
+    );
 
     // Set HttpOnly cookie with the token
     response.cookies.set('auth_token', token, {
