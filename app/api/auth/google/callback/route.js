@@ -4,18 +4,22 @@ import { generateToken, createOrUpdateUser } from '@/lib/auth';
 // Google OAuth callback handler
 export async function GET(request) {
   try {
+    console.log('=== GOOGLE CALLBACK START ===');
     const { searchParams } = new URL(request.url);
     const code = searchParams.get('code');
     const error = searchParams.get('error');
     
     if (error) {
+      console.log('OAuth error:', error);
       return NextResponse.redirect(new URL('/login?error=access_denied', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
     }
     
     if (!code) {
+      console.log('No code provided');
       return NextResponse.redirect(new URL('/login?error=no_code', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
     }
     
+    console.log('Exchanging code for tokens...');
     // Exchange code for tokens
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -35,19 +39,24 @@ export async function GET(request) {
     }
     
     const tokens = await tokenResponse.json();
+    console.log('Token exchange successful');
     
     // Get user info from Google
+    console.log('Fetching user info from Google...');
     const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
       headers: { Authorization: `Bearer ${tokens.access_token}` }
     });
     
     if (!userInfoResponse.ok) {
+      console.error('User info fetch failed');
       return NextResponse.redirect(new URL('/login?error=user_info_failed', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
     }
     
     const googleUser = await userInfoResponse.json();
+    console.log('Google user info:', { email: googleUser.email, name: googleUser.name });
     
     // Create or update user in database
+    console.log('Creating/updating user in database...');
     const user = await createOrUpdateUser({
       email: googleUser.email,
       name: googleUser.name,
@@ -57,6 +66,8 @@ export async function GET(request) {
       lastLoginAt: new Date()
     });
     
+    console.log('User created/updated:', { id: user.id, email: user.email });
+    
     // Generate JWT token
     const token = generateToken({
       userId: user.id,
@@ -65,22 +76,34 @@ export async function GET(request) {
       walletAddress: user.walletAddress
     });
     
-    // Redirect to home with refresh flag to trigger session reload
+    console.log('JWT token generated, length:', token.length);
+    
+    // Redirect directly to home
     const response = NextResponse.redirect(
-      new URL('/?refresh=1', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000')
+      new URL('/', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000')
     );
-
+    
     // Set HttpOnly cookie with the token
     response.cookies.set('auth_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       maxAge: 30 * 24 * 60 * 60 // 30 days
     });
+    
+    console.log('Cookie set with options:', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60
+    });
+    console.log('=== GOOGLE CALLBACK END - REDIRECTING TO / ===');
     
     return response;
   } catch (error) {
     console.error('Google OAuth callback error:', error);
-    return NextResponse.redirect(new URL('/login?error=server_error', request.url));
+    return NextResponse.redirect(new URL('/login?error=server_error', process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'));
   }
 }

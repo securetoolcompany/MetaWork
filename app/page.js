@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useSearchParams } from 'next/navigation';
-import { useRouter } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -21,15 +21,6 @@ export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [showOnboarding, setShowOnboarding] = useState(false);
-
-  useEffect(() => {
-    const shouldRefresh = searchParams.get('refresh');
-    if (shouldRefresh === '1') {
-      // Simply reload the entire page - this will cause AuthContext to re-mount
-      // and check session fresh, picking up the new auth cookie
-      window.location.href = '/';
-    }
-  }, [searchParams]);
 
   const metrics = [
     {
