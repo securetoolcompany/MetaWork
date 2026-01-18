@@ -24,7 +24,7 @@ export function BlankProductCard({ product, onSelect, onInspect }) {
             }
           }}
         >
-          Full Specs
+          Product Information
         </Button>
 
         <Button 
@@ -32,7 +32,7 @@ export function BlankProductCard({ product, onSelect, onInspect }) {
           className="w-full"
           onClick={() => onSelect(product)}
         >
-          Select
+          Design This Product
         </Button>
       </div>
     </div>

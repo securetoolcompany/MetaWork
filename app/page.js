@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -13,27 +14,13 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { ArrowUpRight, Upload, Palette } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { salesData } from '@/lib/mock-data';
 import OnboardingDialog from '@/components/onboarding/OnboardingDialog';
 
 export default function Dashboard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showOnboarding, setShowOnboarding] = useState(false);
-
-  useEffect(() => {
-    // Check if user has seen onboarding
-    if (typeof window !== 'undefined') {
-      const hasSeenOnboarding = localStorage.getItem('onboarding_completed');
-      const skipStatus = localStorage.getItem('onboarding_skipped');
-      
-      // Don't show if permanently skipped or if they've completed any tutorial
-      if (skipStatus !== 'permanent' && !hasSeenOnboarding) {
-        // Show onboarding after a brief delay
-        setTimeout(() => setShowOnboarding(true), 1000);
-      }
-    }
-  }, []);
 
   const metrics = [
     {

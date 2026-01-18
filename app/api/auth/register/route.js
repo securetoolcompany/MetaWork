@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { generateToken } from '@/lib/auth';
+import { generateSlugFromEmail } from '@/lib/utils/generateSlug';
 import bcrypt from 'bcryptjs';
 
 // Register new user with email/password
@@ -47,13 +48,22 @@ export async function POST(request) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
     
-    // Create user
+    // Generate unique username slug
+    const username = await generateSlugFromEmail(email, db);
+    
+    // Create user with new schema
     const newUser = {
-      id: `user_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+      _id: `user_${Date.now()}_${Math.random().toString(36).substring(7)}`,
       email: email.toLowerCase(),
       password: hashedPassword,
-      name: name || email.split('@')[0],
+      username, // NEW: Unique slug for Aisle URL
       authMethod: 'email',
+      profile: {
+        displayName: name || email.split('@')[0],
+        bio: '',
+        avatar: '',
+        socialLinks: {}
+      },
       membershipTier: 'free',
       createdAt: new Date(),
       updatedAt: new Date()
@@ -63,8 +73,9 @@ export async function POST(request) {
     
     // Generate token
     const token = generateToken({
-      userId: newUser.id,
-      email: newUser.email
+      userId: newUser._id,
+      email: newUser.email,
+      username: newUser.username // Include username in token
     });
     
     // Set cookie
@@ -72,9 +83,10 @@ export async function POST(request) {
       success: true,
       token,
       user: {
-        id: newUser.id,
+        id: newUser._id,
         email: newUser.email,
-        name: newUser.name,
+        username: newUser.username, // NEW: Return username
+        name: newUser.profile.displayName,
         membershipTier: newUser.membershipTier
       }
     });
@@ -95,3 +107,4 @@ export async function POST(request) {
     );
   }
 }
+  
