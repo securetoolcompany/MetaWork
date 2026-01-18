@@ -30,23 +30,35 @@ export async function GET(request) {
     console.log('Token decoded successfully:', { userId: decoded.userId, email: decoded.email });
     
     const { db } = await connectToDatabase();
-    const user = await db.collection('users').findOne({ id: decoded.userId });
+    const user = await db.collection('users').findOne({ _id: decoded.userId });
     
     if (!user) {
       console.log('User not found in database for userId:', decoded.userId);
       return NextResponse.json({ user: null });
     }
     
-    console.log('User found in database:', { id: user.id, email: user.email });
+    console.log('User found in database:', { _id: user._id, email: user.email });
+    
+    // If user doesn't have 'id' field, add it now
+    if (!user.id) {
+      console.log('User missing id field, adding it...');
+      await db.collection('users').updateOne(
+        { _id: user._id },
+        { $set: { id: user._id } }
+      );
+      user.id = user._id;
+    }
+    
     console.log('=== SESSION CHECK END - USER AUTHENTICATED ===');
     
     return NextResponse.json({
       user: {
-        id: user.id,
+        id: user.id || user._id,
         walletAddress: user.walletAddress,
         email: user.email,
-        name: user.name,
-        image: user.image,
+        name: user.profile?.displayName || user.name,
+        image: user.profile?.avatar || user.image,
+        username: user.username,
         membershipTier: user.membershipTier
       }
     });
