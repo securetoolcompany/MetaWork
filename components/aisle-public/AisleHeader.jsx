@@ -22,13 +22,17 @@ export default function AisleHeader({ creator, settings }) {
       <div className="relative">
         {/* Banner Image */}
         <div className="h-64 md:h-80 relative overflow-hidden">
-          <Image
-            src={creator.bannerUrl}
-            alt={`${creator.name} banner`}
-            fill
-            className="object-cover"
-            priority
-          />
+          {(creator.banner || creator.bannerUrl) ? (
+            <Image
+              src={creator.banner || creator.bannerUrl || '/placeholder-banner.png'}
+              alt={`${creator.name} banner`}
+              fill
+              className="object-cover"
+              priority
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-r from-primary/20 to-purple-600/20" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         </div>
 
@@ -37,12 +41,18 @@ export default function AisleHeader({ creator, settings }) {
           <div className="max-w-7xl mx-auto flex items-end gap-6">
             {/* Avatar */}
             <div className="relative w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-background overflow-hidden flex-shrink-0">
-              <Image
-                src={creator.avatarUrl}
-                alt={creator.name}
-                fill
-                className="object-cover"
-              />
+              {(creator.avatar || creator.avatarUrl) ? (
+                <Image
+                  src={creator.avatar || creator.avatarUrl || '/placeholder-avatar.png'}
+                  alt={creator.name}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center text-white font-bold text-2xl">
+                  {creator.name?.charAt(0) || '?'}
+                </div>
+              )}
             </div>
 
             {/* Creator Info */}
@@ -53,13 +63,15 @@ export default function AisleHeader({ creator, settings }) {
               {/* Social Links & Profile Link */}
               <div className="flex gap-3 items-center flex-wrap">
                 <Button variant="outline" size="sm" asChild className="bg-white/10 border-white/20 text-white hover:bg-white/20">
-                  <Link href={`/profile/${creator.slug}`}>
+                  <Link href={`/profile/${creator.username || creator.slug}`}>
                     <User className="w-4 h-4 mr-2" />
                     View Profile
                   </Link>
                 </Button>
-                {Object.entries(creator.socials || {}).map(([platform, url]) => {
+                {Object.entries(creator.socialLinks || creator.socials || {}).map(([platform, url]) => {
+                  if (!url) return null;
                   const Icon = socialIcons[platform];
+                  if (!Icon) return null;
                   return (
                     <a
                       key={platform}
@@ -67,7 +79,6 @@ export default function AisleHeader({ creator, settings }) {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-white hover:text-primary transition-colors"
-                      style={{ '--tw-text-opacity': 0.9 }}
                     >
                       <Icon className="w-5 h-5" />
                     </a>
@@ -89,12 +100,18 @@ export default function AisleHeader({ creator, settings }) {
           <div className="flex items-center gap-4">
             {/* Avatar */}
             <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0">
-              <Image
-                src={creator.avatarUrl}
-                alt={creator.name}
-                fill
-                className="object-cover"
-              />
+              {(creator.avatar || creator.avatarUrl) ? (
+                <Image
+                  src={creator.avatar || creator.avatarUrl || '/placeholder-avatar.png'}
+                  alt={creator.name}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center text-white font-bold">
+                  {creator.name?.charAt(0) || '?'}
+                </div>
+              )}
             </div>
 
             {/* Creator Info */}
@@ -105,8 +122,10 @@ export default function AisleHeader({ creator, settings }) {
 
             {/* Social Links */}
             <div className="flex gap-2">
-              {Object.entries(creator.socials || {}).map(([platform, url]) => {
+              {Object.entries(creator.socialLinks || creator.socials || {}).map(([platform, url]) => {
+                if (!url) return null;
                 const Icon = socialIcons[platform];
+                if (!Icon) return null;
                 return (
                   <Button
                     key={platform}
@@ -127,29 +146,37 @@ export default function AisleHeader({ creator, settings }) {
     );
   }
 
-  // Minimal Header
+  // Minimal Header (default)
   return (
     <div className="border-b border-border">
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="relative w-12 h-12 rounded-full overflow-hidden">
-              <Image
-                src={creator.avatarUrl}
-                alt={creator.name}
-                fill
-                className="object-cover"
-              />
+              {(creator.avatar || creator.avatarUrl) ? (
+                <Image
+                  src={creator.avatar || creator.avatarUrl || '/placeholder-avatar.png'}
+                  alt={creator.name}
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center text-white font-bold">
+                  {creator.name?.charAt(0) || '?'}
+                </div>
+              )}
             </div>
             <div>
               <h1 className="text-xl font-bold">{creator.name}</h1>
-              <p className="text-xs text-muted-foreground">{creator.category}</p>
+              <p className="text-xs text-muted-foreground">{creator.tagline || 'Creator'}</p>
             </div>
           </div>
 
           <div className="flex gap-2">
-            {Object.entries(creator.socials || {}).map(([platform, url]) => {
+            {Object.entries(creator.socialLinks || creator.socials || {}).map(([platform, url]) => {
+              if (!url) return null;
               const Icon = socialIcons[platform];
+              if (!Icon) return null;
               return (
                 <a
                   key={platform}
