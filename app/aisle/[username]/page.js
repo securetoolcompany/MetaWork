@@ -15,7 +15,6 @@ import React from 'react';
 
 export default function PublicAislePage() {
   const params = useParams();
-  // "username" here might be an actual username OR a wallet ID
   const username = params.username;
   
   const [creator, setCreator] = useState(null);
@@ -26,24 +25,50 @@ export default function PublicAislePage() {
   useEffect(() => {
     const fetchData = async () => {
         try {
-            // Fetch from REAL API
             const res = await fetch(`/api/aisle/${username}`);
             if (!res.ok) throw new Error('Failed to load aisle');
             const data = await res.json();
             
             if (data.success) {
-                setCreator(data.creator);
+                // FIX: Merge creator with proper defaults for full features
+                const mergedCreator = {
+                    ...data.creator,
+                    banner: data.creator.banner || data.creator.bannerUrl || data.creator.headerImage,
+                    avatar: data.creator.avatar || data.creator.avatarUrl || data.creator.profilePicture,
+                    aisleSettings: {
+                        theme: 'dark-professional',
+                        accentColor: '#3b82f6',
+                        headerStyle: 'full-banner',
+                        tipJarEnabled: true,
+                        showSalesCounter: true,
+                        defaultSort: 'newest',
+                        productsPerRow: 4,
+                        cardStyle: 'modern',
+                        allowReviews: true,
+                        adSettings: { header: false, sidebar: true, footer: false },
+                        ...data.creator.aisleSettings
+                    },
+                    collections: data.creator.collections || []
+                };
                 
-                // Filter for live/public products
-                const liveProducts = (data.products || []).filter(p => p.status === 'live' && p.isPublic !== false);
+                setCreator(mergedCreator);
+                
+                // FIX: Filter products AND ensure name field exists
+                const liveProducts = (data.products || [])
+                    .filter(p => (p.status === 'live' || p.status === 'active') && p.isPublic !== false)
+                    .map(p => ({
+                        ...p,
+                        name: p.name || p.title || p.productName || 'Untitled Product'
+                    }));
+                
                 setProducts(liveProducts);
                 
-                // Initial sort
-                const defaultSort = data.creator.aisleSettings?.defaultSort || 'newest';
+                const defaultSort = mergedCreator.aisleSettings?.defaultSort || 'newest';
                 setSortedProducts(sortProducts(liveProducts, defaultSort));
             }
         } catch (error) {
             console.error(error);
+            toast.error('Failed to load aisle');
         } finally {
             setLoading(false);
         }
@@ -113,30 +138,49 @@ export default function PublicAislePage() {
         </Button>
       </div>
 
+      {/* Header with full banner */}
       <AisleHeader creator={creator} settings={settings} />
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="flex gap-6">
-          {/* Sidebar */}
+          {/* Sidebar with Tip Jar */}
           {adSettings.sidebar && (
-            <div className="hidden lg:block w-64 flex-shrink-0 sticky top-4">
-              <AisleAdPlacement type="sidebar" accentColor={settings.accentColor} />
+            <div className="hidden lg:block w-64 flex-shrink-0 space-y-6">
+              <div className="sticky top-4 space-y-6">
+                <AisleAdPlacement type="sidebar" accentColor={settings.accentColor} />
+                
+                {settings.tipJarEnabled && (
+                  <AisleTipJar 
+                    creator={creator} 
+                    accentColor={settings.accentColor}
+                  />
+                )}
+              </div>
             </div>
           )}
 
           <div className="flex-1">
              {/* Render Collections */}
              {collections.length > 0 ? (
-                collections.map((collection) => (
-                  <AisleCollectionGrid
-                    key={collection.id}
-                    collection={collection}
-                    products={products.filter(p => collection.productIds?.includes(p.id))}
-                    settings={settings}
-                    accentColor={settings.accentColor}
-                  />
-                ))
+                collections.map((collection) => {
+                  const collectionProducts = products.filter(p => 
+                    collection.productIds?.includes(p.id) || 
+                    collection.productIds?.includes(p._id?.toString())
+                  );
+                  
+                  if (collectionProducts.length === 0) return null;
+
+                  return (
+                    <AisleCollectionGrid
+                      key={collection.id || collection._id}
+                      collection={collection}
+                      products={collectionProducts}
+                      settings={settings}
+                      accentColor={settings.accentColor}
+                    />
+                  );
+                })
              ) : (
                 /* Fallback: Render All Products */
                 <div>
@@ -151,7 +195,7 @@ export default function PublicAislePage() {
                       <div className={`grid gap-6`} style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}>
                         {sortedProducts.map((product) => (
                           <AisleProductCard 
-                             key={product.id} 
+                             key={product.id || product._id} 
                              product={product} 
                              cardStyle={settings.cardStyle}
                              accentColor={settings.accentColor}
@@ -163,9 +207,20 @@ export default function PublicAislePage() {
                   )}
                 </div>
              )}
+
+             {/* Inline Tip Jar when sidebar disabled */}
+             {settings.tipJarEnabled && !adSettings.sidebar && (
+               <div className="mt-12">
+                 <AisleTipJar 
+                   creator={creator} 
+                   accentColor={settings.accentColor}
+                 />
+               </div>
+             )}
           </div>
         </div>
       </div>
+      
       <AisleFooter />
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ import { ArrowUpRight, Upload, Palette } from 'lucide-react';
 import { salesData } from '@/lib/mock-data';
 import OnboardingDialog from '@/components/onboarding/OnboardingDialog';
 
-export default function Dashboard() {
+function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -145,5 +146,13 @@ export default function Dashboard() {
       {/* Onboarding Dialog */}
       <OnboardingDialog open={showOnboarding} onOpenChange={setShowOnboarding} />
     </div>
+  );
+}
+
+export default function Dashboard() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <DashboardContent />
+    </Suspense>
   );
 }

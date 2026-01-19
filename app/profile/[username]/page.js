@@ -26,63 +26,90 @@ export default function ProfilePageWYSIWYG() {
   
   const [profileData, setProfileData] = useState(null);
   const [draftData, setDraftData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('profileSettings');
-      if (saved) {
-        const data = JSON.parse(saved);
-        setProfileData(data);
-        setDraftData(data);
-      } else {
-        const defaultData = {
-          accentColor: '#3b82f6',
-          displayName: 'My Creator Name',
-          tagline: 'Your tagline here',
-          bio: '',
-          bioMode: 'image',
-          bioImage: null,
-          bioVideo: null,
-          mission: '',
-          storySections: [],
-          country: 'US',
-          location: '',
-          email: '',
-          phone: '',
-          website: '',
-          socials: {
-            twitter: '',
-            instagram: '',
-            youtube: '',
-            tiktok: '',
-            linkedin: ''
-          },
-          heroMedia: { type: 'image', url: '' },
-          tipJar: {
-            enabled: true,
-            title: 'Support My Work',
-            description: 'Buy me a coffee!'
-          }
-        };
-        setProfileData(defaultData);
-        setDraftData(defaultData);
-        setIsEditMode(true);
+  // Fetch profile data from API
+useEffect(() => {
+  const fetchProfileData = async () => {
+    try {
+      const response = await fetch(`/api/profile/${username}`);
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch profile');
       }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        // Use the profile data directly - API already returns correct format
+        setProfileData(data.profile);
+        setDraftData(data.profile);
+        setIsLoading(false);
+      } else {
+        throw new Error(data.error || 'Failed to load profile');
+      }
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      toast.error('Failed to load profile');
+      
+      // Fallback to default data
+      const defaultData = {
+        accentColor: '#3b82f6',
+        displayName: username,
+        tagline: 'Your tagline here',
+        bio: '',
+        bioMode: 'text',
+        bioImage: null,
+        bioVideo: null,
+        mission: '',
+        storySections: [],
+        country: 'US',
+        location: '',
+        email: '',
+        phone: '',
+        website: '',
+        socials: {
+          twitter: '',
+          instagram: '',
+          youtube: '',
+          tiktok: '',
+          linkedin: ''
+        },
+        heroMedia: { type: 'image', url: '' },
+        tipJar: {
+          enabled: true,
+          title: 'Support My Work',
+          description: 'Buy me a coffee!'
+        }
+      };
+      setProfileData(defaultData);
+      setDraftData(defaultData);
+      setIsEditMode(true);
+      setIsLoading(false);
     }
-  }, []);
+  };
+
+  if (username && username !== 'preview') {
+    fetchProfileData();
+  }
+}, [username]);
 
   const handleEnterEditMode = () => {
     setIsEditMode(true);
     setDraftData({ ...profileData });
   };
 
-  const handleSaveChanges = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('profileSettings', JSON.stringify(draftData));
+  const handleSaveChanges = async () => {
+    try {
+      // TODO: Implement API call to save profile changes
+      // For now, just update local state
       setProfileData(draftData);
       setIsEditMode(false);
       setHasUnsavedChanges(false);
       toast.success('Profile published successfully!');
+    } catch (error) {
+      console.error('Error saving profile:', error);
+      toast.error('Failed to save profile');
     }
   };
 
@@ -113,7 +140,7 @@ export default function ProfilePageWYSIWYG() {
     setHasUnsavedChanges(true);
   };
 
-  if (!profileData) {
+  if (isLoading || !profileData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">

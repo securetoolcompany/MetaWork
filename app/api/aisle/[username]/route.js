@@ -4,61 +4,87 @@ import { connectToDatabase } from '@/lib/mongodb';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request, { params }) {
-  // FIX: Await params (Next.js 15+ requirement)
   const { username } = await params;
   
   try {
+    console.log('🔍 Aisle API: Looking for username:', username);
+    
     const { db } = await connectToDatabase();
     
-    // 1. Fetch Creator Profile
-    // Search by username OR by user ID (wallet address)
+    // 1. Fetch Creator Profile by username
     const creator = await db.collection('users').findOne(
-      { 
-        $or: [
-          { username: username },
-          { _id: username }, // Updated: use _id instead of id
-          { userId: username } // Just in case
-        ]
-      },
-      { projection: { password: 0, email: 0 } }
+      { username: username },
+      { projection: { password: 0 } }
     );
     
+    console.log('👤 Found creator:', creator ? creator.username : 'NOT FOUND');
+    
     if (!creator) {
-      return NextResponse.json({ error: 'Creator not found' }, { status: 404 });
+      console.log('❌ Creator not found for username:', username);
+      return NextResponse.json({ 
+        success: false,
+        error: 'Creator not found' 
+      }, { status: 404 });
     }
     
-    // 2. Fetch Creator's Products
+    // 2. Fetch Creator's Products using the user's id field
     const products = await db.collection('products')
       .find({ 
-        $or: [
-          { userId: creator._id }, // Updated: use _id
-          { ownerId: creator._id }
-        ],
-        status: { $ne: 'deleted' }
+        userId: creator.id,
+        status: { $in: ['active', 'live'] }
       })
-      .limit(50)
       .toArray();
+    
+    console.log('📦 Found products:', products.length);
     
     return NextResponse.json({
       success: true,
       creator: {
-        ...creator,
-        // Ensure default settings if missing
+        id: creator.id,
+        name: creator.name,
+        username: creator.username,
+        email: creator.email,
+        bio: creator.bio,
+        avatar: creator.avatar,
+        banner: creator.banner,
         aisleSettings: creator.aisleSettings || {
           theme: 'dark-professional',
           accentColor: '#3b82f6',
-          adSettings: {}
+          productsPerRow: 4,
+          cardStyle: 'modern',
+          adSettings: { sidebar: true },
+          defaultSort: 'newest',
+          allowReviews: true,
+          showSalesCounter: false
         },
-        collections: creator.collections || []
+        collections: creator.collections || [],
+        verified: creator.membershipTier === 'pro',
+        stats: {
+          followers: 0
+        },
+        tagline: creator.bio ? creator.bio.substring(0, 100) : ''
       },
       products: products.map(p => ({
-        ...p,
-        id: p._id.toString(),
-        imageUrl: p.imageUrl || p.thumbnailUrl || '/placeholder.png'
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        price: p.price,
+        imageUrl: p.imageUrl || p.thumbnailUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+        thumbnailUrl: p.thumbnailUrl || p.imageUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+        status: p.status,
+        isPublic: p.isPublic,
+        salesCount: p.salesCount || 0,
+        catalogProductName: p.catalogProductName,
+        baseProduct: p.baseProduct,
+        createdAt: p.createdAt
       }))
     });
   } catch (error) {
-    console.error('Aisle API Error:', error);
-    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
+    console.error('❌ Aisle API Error:', error);
+    return NextResponse.json({ 
+      success: false,
+      error: 'Server Error', 
+      details: error.message 
+    }, { status: 500 });
   }
 }
