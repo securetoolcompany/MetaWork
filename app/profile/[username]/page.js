@@ -26,18 +26,68 @@ export default function ProfilePageWYSIWYG() {
   
   const [profileData, setProfileData] = useState(null);
   const [draftData, setDraftData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   
+  // Fetch profile data from API
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('profileSettings');
-      if (saved) {
-        const data = JSON.parse(saved);
-        setProfileData(data);
-        setDraftData(data);
-      } else {
+    const fetchProfileData = async () => {
+      try {
+        const response = await fetch(`/api/aisle/${username}`);
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch profile');
+        }
+        
+        const data = await response.json();
+        
+        // Map the API response to profile format
+        const mappedData = {
+          accentColor: data.accentColor || '#3b82f6',
+          displayName: data.displayName || data.username || 'Creator Name',
+          tagline: data.tagline || '',
+          bio: data.bio || '',
+          bioMode: 'text',
+          bioImage: data.profileImage || null,
+          bioVideo: null,
+          mission: data.mission || '',
+          storySections: [],
+          country: data.country || 'US',
+          location: data.location || '',
+          email: data.email || '',
+          phone: '',
+          website: data.website || '',
+          socials: {
+            twitter: data.socials?.twitter || '',
+            instagram: data.socials?.instagram || '',
+            youtube: data.socials?.youtube || '',
+            tiktok: data.socials?.tiktok || '',
+            linkedin: data.socials?.linkedin || ''
+          },
+          heroMedia: { 
+            type: 'image', 
+            url: data.bannerImage || '' 
+          },
+          tipJar: {
+            enabled: data.tipSettings?.enabled || false,
+            title: data.tipSettings?.title || 'Support My Work',
+            description: data.tipSettings?.description || 'Buy me a coffee!',
+            presets: data.tipSettings?.presets || []
+          },
+          // Store original data for reference
+          _originalData: data
+        };
+        
+        setProfileData(mappedData);
+        setDraftData(mappedData);
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error fetching profile:', error);
+        toast.error('Failed to load profile');
+        
+        // Fallback to default data
         const defaultData = {
           accentColor: '#3b82f6',
-          displayName: 'My Creator Name',
+          displayName: username,
           tagline: 'Your tagline here',
           bio: '',
           bioMode: 'image',
@@ -67,22 +117,30 @@ export default function ProfilePageWYSIWYG() {
         setProfileData(defaultData);
         setDraftData(defaultData);
         setIsEditMode(true);
+        setIsLoading(false);
       }
-    }
-  }, []);
+    };
 
+    if (username && username !== 'preview') {
+      fetchProfileData();
+    }
+  }, [username]);
   const handleEnterEditMode = () => {
     setIsEditMode(true);
     setDraftData({ ...profileData });
   };
 
-  const handleSaveChanges = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('profileSettings', JSON.stringify(draftData));
+  const handleSaveChanges = async () => {
+    try {
+      // TODO: Implement API call to save profile changes
+      // For now, just update local state
       setProfileData(draftData);
       setIsEditMode(false);
       setHasUnsavedChanges(false);
       toast.success('Profile published successfully!');
+    } catch (error) {
+      console.error('Error saving profile:', error);
+      toast.error('Failed to save profile');
     }
   };
 
@@ -113,7 +171,7 @@ export default function ProfilePageWYSIWYG() {
     setHasUnsavedChanges(true);
   };
 
-  if (!profileData) {
+  if (isLoading || !profileData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">

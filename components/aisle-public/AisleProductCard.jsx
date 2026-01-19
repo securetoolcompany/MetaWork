@@ -42,7 +42,7 @@ export default function AisleProductCard({
           <div className="relative aspect-square overflow-hidden rounded-lg mb-3">
             <Image
               src={product.imageUrl}
-              alt={product.name}
+              alt={product.name || 'Product image'}
               fill
               className="object-cover group-hover:scale-105 transition-transform duration-300"
             />
@@ -86,8 +86,7 @@ export default function AisleProductCard({
           <div className="relative aspect-square overflow-hidden">
             <Image
               src={product.imageUrl}
-              alt={product.name}
-              fill
+              alt={product.name || 'Product image'}              fill
               className="object-cover group-hover:scale-105 transition-transform duration-300"
             />
             
@@ -172,7 +171,7 @@ export default function AisleProductCard({
         <div className="relative aspect-square overflow-hidden">
           <Image
             src={product.imageUrl}
-            alt={product.name}
+            alt={product.name || 'Product image'}
             fill
             className="object-cover group-hover:scale-105 transition-transform duration-300"
           />
@@ -256,7 +255,7 @@ function ProductModal({
           <div className="relative aspect-square rounded-lg overflow-hidden">
             <Image
               src={product.imageUrl}
-              alt={product.name}
+              alt={product.name || 'Product image'}
               fill
               className="object-cover"
             />
