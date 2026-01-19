@@ -29,102 +29,71 @@ export default function ProfilePageWYSIWYG() {
   const [isLoading, setIsLoading] = useState(true);
   
   // Fetch profile data from API
-  useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        const response = await fetch(`/api/aisle/${username}`);
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch profile');
-        }
-        
-        const data = await response.json();
-        
-        // Map the API response to profile format
-        const mappedData = {
-          accentColor: data.accentColor || '#3b82f6',
-          displayName: data.displayName || data.username || 'Creator Name',
-          tagline: data.tagline || '',
-          bio: data.bio || '',
-          bioMode: 'text',
-          bioImage: data.profileImage || null,
-          bioVideo: null,
-          mission: data.mission || '',
-          storySections: [],
-          country: data.country || 'US',
-          location: data.location || '',
-          email: data.email || '',
-          phone: '',
-          website: data.website || '',
-          socials: {
-            twitter: data.socials?.twitter || '',
-            instagram: data.socials?.instagram || '',
-            youtube: data.socials?.youtube || '',
-            tiktok: data.socials?.tiktok || '',
-            linkedin: data.socials?.linkedin || ''
-          },
-          heroMedia: { 
-            type: 'image', 
-            url: data.bannerImage || '' 
-          },
-          tipJar: {
-            enabled: data.tipSettings?.enabled || false,
-            title: data.tipSettings?.title || 'Support My Work',
-            description: data.tipSettings?.description || 'Buy me a coffee!',
-            presets: data.tipSettings?.presets || []
-          },
-          // Store original data for reference
-          _originalData: data
-        };
-        
-        setProfileData(mappedData);
-        setDraftData(mappedData);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error fetching profile:', error);
-        toast.error('Failed to load profile');
-        
-        // Fallback to default data
-        const defaultData = {
-          accentColor: '#3b82f6',
-          displayName: username,
-          tagline: 'Your tagline here',
-          bio: '',
-          bioMode: 'image',
-          bioImage: null,
-          bioVideo: null,
-          mission: '',
-          storySections: [],
-          country: 'US',
-          location: '',
-          email: '',
-          phone: '',
-          website: '',
-          socials: {
-            twitter: '',
-            instagram: '',
-            youtube: '',
-            tiktok: '',
-            linkedin: ''
-          },
-          heroMedia: { type: 'image', url: '' },
-          tipJar: {
-            enabled: true,
-            title: 'Support My Work',
-            description: 'Buy me a coffee!'
-          }
-        };
-        setProfileData(defaultData);
-        setDraftData(defaultData);
-        setIsEditMode(true);
-        setIsLoading(false);
+useEffect(() => {
+  const fetchProfileData = async () => {
+    try {
+      const response = await fetch(`/api/profile/${username}`);
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch profile');
       }
-    };
-
-    if (username && username !== 'preview') {
-      fetchProfileData();
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        // Use the profile data directly - API already returns correct format
+        setProfileData(data.profile);
+        setDraftData(data.profile);
+        setIsLoading(false);
+      } else {
+        throw new Error(data.error || 'Failed to load profile');
+      }
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      toast.error('Failed to load profile');
+      
+      // Fallback to default data
+      const defaultData = {
+        accentColor: '#3b82f6',
+        displayName: username,
+        tagline: 'Your tagline here',
+        bio: '',
+        bioMode: 'text',
+        bioImage: null,
+        bioVideo: null,
+        mission: '',
+        storySections: [],
+        country: 'US',
+        location: '',
+        email: '',
+        phone: '',
+        website: '',
+        socials: {
+          twitter: '',
+          instagram: '',
+          youtube: '',
+          tiktok: '',
+          linkedin: ''
+        },
+        heroMedia: { type: 'image', url: '' },
+        tipJar: {
+          enabled: true,
+          title: 'Support My Work',
+          description: 'Buy me a coffee!'
+        }
+      };
+      setProfileData(defaultData);
+      setDraftData(defaultData);
+      setIsEditMode(true);
+      setIsLoading(false);
     }
-  }, [username]);
+  };
+
+  if (username && username !== 'preview') {
+    fetchProfileData();
+  }
+}, [username]);
+
   const handleEnterEditMode = () => {
     setIsEditMode(true);
     setDraftData({ ...profileData });
