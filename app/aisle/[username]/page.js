@@ -35,7 +35,7 @@ export default function PublicAislePage() {
                 setCreator(data.creator);
                 
                 // Filter for live/public products
-                const liveProducts = (data.products || []).filter(p => p.status === 'live' && p.isPublic !== false);
+                const liveProducts = (data.products || []).filter(p => (p.status === 'live' || p.status === 'active') && p.isPublic !== false);
                 setProducts(liveProducts);
                 
                 // Initial sort
