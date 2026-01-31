@@ -1,17 +1,39 @@
 'use client';
 
-import { creatorProfiles } from '@/lib/mock-data';
+import { useState, useEffect } from 'react';
 import { Search, Users, Package, DollarSign } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 
 export default function ShowroomHero({ searchQuery, setSearchQuery }) {
-  const platformStats = {
-    totalCreators: creatorProfiles.length,
-    totalProducts: creatorProfiles.reduce((sum, c) => sum + c.stats.totalProducts, 0),
-    totalSales: creatorProfiles.reduce((sum, c) => sum + c.stats.totalSales, 0),
-  };
+  const [stats, setStats] = useState({
+    totalCreators: 0,
+    totalProducts: 0,
+    totalSales: 0
+  });
+
+  // Fetch stats from API
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        const response = await fetch('/api/showroom');
+        const data = await response.json();
+        
+        if (data.success) {
+          setStats({
+            totalCreators: data.creators?.length || 0,
+            totalProducts: data.products?.length || 0,
+            totalSales: data.products?.reduce((sum, p) => sum + (p.salesCount || 0), 0) || 0
+          });
+        }
+      } catch (err) {
+        console.error('Error fetching showroom stats:', err);
+      }
+    }
+    
+    fetchStats();
+  }, []);
 
   return (
     <div className="relative overflow-hidden bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-pink-500/10 border-b border-border">
@@ -41,17 +63,17 @@ export default function ShowroomHero({ searchQuery, setSearchQuery }) {
           <div className="grid grid-cols-3 gap-3 max-w-2xl mx-auto">
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Users className="w-5 h-5 mx-auto mb-1 text-blue-500" />
-              <div className="text-xl font-bold">{platformStats.totalCreators}</div>
+              <div className="text-xl font-bold">{stats.totalCreators}</div>
               <div className="text-xs text-muted-foreground">Creators</div>
             </Card>
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Package className="w-5 h-5 mx-auto mb-1 text-purple-500" />
-              <div className="text-xl font-bold">{platformStats.totalProducts}</div>
+              <div className="text-xl font-bold">{stats.totalProducts}</div>
               <div className="text-xs text-muted-foreground">Products</div>
             </Card>
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <DollarSign className="w-5 h-5 mx-auto mb-1 text-green-500" />
-              <div className="text-xl font-bold">{platformStats.totalSales}</div>
+              <div className="text-xl font-bold">{stats.totalSales}</div>
               <div className="text-xs text-muted-foreground">Sales</div>
             </Card>
           </div>
