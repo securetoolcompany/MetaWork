@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { creatorProfiles } from '@/lib/mock-data';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import CreatorCard from '@/components/showroom/CreatorCard';
 import FeaturedCreators from '@/components/showroom/FeaturedCreators';
-import { Filter, Star } from 'lucide-react';
+import { Filter, Star, Loader2 } from 'lucide-react';
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 import React from 'react';
 
@@ -21,33 +21,96 @@ const artCategories = [
 export default function ShopByAisle({ searchQuery }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('trending');
+  const [creators, setCreators] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch creators from API
+  useEffect(() => {
+    async function fetchCreators() {
+      try {
+        setLoading(true);
+        const response = await fetch('/api/showroom');
+        const data = await response.json();
+        
+        if (data.success) {
+          // Map API response to expected format for CreatorCard
+          const mappedCreators = data.creators.map(c => ({
+            id: c.id,
+            slug: c.username || c.id,
+            name: c.name || c.username || 'Creator',
+            username: c.username,
+            avatar: c.avatar || '/default-avatar.png',
+            bio: c.bio || '',
+            membershipTier: c.membershipTier,
+            stats: {
+              totalSales: 0,
+              trending: false,
+              featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
+            }
+          }));
+          setCreators(mappedCreators);
+        } else {
+          setError(data.error || 'Failed to load creators');
+        }
+      } catch (err) {
+        console.error('Error fetching creators:', err);
+        setError('Failed to load creators');
+      } finally {
+        setLoading(false);
+      }
+    }
+    
+    fetchCreators();
+  }, []);
 
   const filteredCreators = useMemo(() => {
-    let creators = [...creatorProfiles];
+    let filtered = [...creators];
 
     if (searchQuery) {
-      creators = creators.filter(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.bio.toLowerCase().includes(searchQuery.toLowerCase())
+      filtered = filtered.filter(c =>
+        (c.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+        (c.bio?.toLowerCase() || '').includes(searchQuery.toLowerCase())
       );
     }
 
     if (sortBy === 'trending') {
-      creators.sort((a, b) => {
-        if (a.stats.trending && !b.stats.trending) return -1;
-        if (!a.stats.trending && b.stats.trending) return 1;
-        return b.stats.totalSales - a.stats.totalSales;
+      filtered.sort((a, b) => {
+        if (a.stats?.trending && !b.stats?.trending) return -1;
+        if (!a.stats?.trending && b.stats?.trending) return 1;
+        return (b.stats?.totalSales || 0) - (a.stats?.totalSales || 0);
       });
     } else if (sortBy === 'newest') {
-      creators.reverse();
+      filtered.reverse();
     } else if (sortBy === 'popular') {
-      creators.sort((a, b) => b.stats.totalSales - a.stats.totalSales);
+      filtered.sort((a, b) => (b.stats?.totalSales || 0) - (a.stats?.totalSales || 0));
     }
 
-    return creators;
-  }, [searchQuery, selectedCategory, sortBy]);
+    return filtered;
+  }, [creators, searchQuery, selectedCategory, sortBy]);
 
-  const featuredCreators = creatorProfiles.filter(c => c.stats.featured);
+  const featuredCreators = useMemo(() => 
+    creators.filter(c => c.stats?.featured),
+    [creators]
+  );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <span className="ml-2 text-muted-foreground">Loading creators...</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="p-12 text-center">
+        <h3 className="text-xl font-semibold mb-2 text-red-500">Error</h3>
+        <p className="text-muted-foreground">{error}</p>
+      </Card>
+    );
+  }
 
   return (
     <div className="flex gap-6">
@@ -99,18 +162,25 @@ export default function ShopByAisle({ searchQuery }) {
           </select>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCreators.map((creator, index) => (
-            <React.Fragment key={creator.slug}>
-              <CreatorCard creator={creator} />
-              {(index + 1) % 9 === 0 && index < filteredCreators.length - 1 && (
-                <div className="col-span-1 md:col-span-2 lg:col-span-3">
-                  <AisleAdPlacement type="in-grid" accentColor="#3b82f6" />
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+        {filteredCreators.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredCreators.map((creator, index) => (
+              <React.Fragment key={creator.slug || creator.id}>
+                <CreatorCard creator={creator} />
+                {(index + 1) % 9 === 0 && index < filteredCreators.length - 1 && (
+                  <div className="col-span-1 md:col-span-2 lg:col-span-3">
+                    <AisleAdPlacement type="in-grid" accentColor="#3b82f6" />
+                  </div>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        ) : (
+          <Card className="p-12 text-center">
+            <h3 className="text-xl font-semibold mb-2">No creators available</h3>
+            <p className="text-muted-foreground">Check back later for new creators</p>
+          </Card>
+        )}
       </div>
     </div>
   );
