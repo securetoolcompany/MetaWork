@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -11,77 +11,42 @@ import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 
 const productCategories = [
   { id: 'all', name: 'All Products' },
-  { id: 'apparel', name: 'Apparel', types: ["Men's T-Shirt", "Women's T-Shirt", "Unisex Hoodie"] },
+  { id: 'apparel', name: 'Apparel', types: ["Men's T-Shirt", "Women's T-Shirt", "Unisex Hoodie", "Unisex Heavy Cotton Tee | Gildan 5000", "Unisex Performance Crew Neck T-Shirt | A4 N3142"] },
   { id: 'accessories', name: 'Accessories', types: ['Tote Bag'] },
   { id: 'home', name: 'Home & Living', types: ['11oz Mug'] },
   { id: 'stickers', name: 'Stickers', types: ['Sticker Sheet'] },
 ];
 
-export default function ShopByProduct({ searchQuery }) {
+export default function ShopByProduct({ searchQuery, products: passedProducts, loading: passedLoading }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('trending');
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // Fetch products from API
-  useEffect(() => {
-    async function fetchProducts() {
-      try {
-        setLoading(true);
-        const response = await fetch('/api/showroom');
-        const data = await response.json();
-        
-        if (data.success) {
-          // Map API response to expected format
-          const mappedProducts = data.products.map(p => ({
-            id: p.id,
-            name: p.title || p.name || 'Product',
-            imageUrl: p.imageUrl || '/placeholder.png',
-            price: p.price || 0,
-            baseProduct: p.baseProduct || p.catalogProductName || 'Product',
-            salesCount: p.salesCount || 0,
-            status: 'live',
-            isPublic: true,
-            userId: p.userId
-          }));
-          setProducts(mappedProducts);
-        } else {
-          setError(data.error || 'Failed to load products');
-        }
-      } catch (err) {
-        console.error('Error fetching products:', err);
-        setError('Failed to load products');
-      } finally {
-        setLoading(false);
-      }
-    }
-    
-    fetchProducts();
-  }, []);
+  // Use passed products or empty array
+  const products = passedProducts || [];
+  const loading = passedLoading ?? false;
 
   const filteredProducts = useMemo(() => {
     let filtered = [...products];
-
-    if (searchQuery) {
-      filtered = filtered.filter(p => 
-        (p.name?.toLowerCase() || '').includes(searchQuery.toLowerCase())
-      );
-    }
 
     // Category filter
     if (selectedCategory !== 'all') {
       const category = productCategories.find(c => c.id === selectedCategory);
       if (category && category.types) {
-        filtered = filtered.filter(p => category.types.includes(p.baseProduct));
+        filtered = filtered.filter(p => {
+          const baseProduct = p.baseProduct || p.catalogProductName || '';
+          return category.types.some(type => 
+            baseProduct.toLowerCase().includes(type.toLowerCase()) ||
+            type.toLowerCase().includes(baseProduct.toLowerCase())
+          );
+        });
       }
     }
 
     // Sort
     if (sortBy === 'trending') {
-      filtered.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
+      filtered.sort((a, b) => (b.sales || b.salesCount || 0) - (a.sales || a.salesCount || 0));
     } else if (sortBy === 'newest') {
-      filtered.reverse();
+      filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     } else if (sortBy === 'price-low') {
       filtered.sort((a, b) => (a.price || 0) - (b.price || 0));
     } else if (sortBy === 'price-high') {
@@ -89,11 +54,11 @@ export default function ShopByProduct({ searchQuery }) {
     }
 
     return filtered;
-  }, [products, searchQuery, selectedCategory, sortBy]);
+  }, [products, selectedCategory, sortBy]);
 
   const featuredProducts = useMemo(() => products.slice(0, 4), [products]);
   const trendingProducts = useMemo(() => 
-    [...products].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0)).slice(0, 6),
+    [...products].sort((a, b) => (b.sales || b.salesCount || 0) - (a.sales || a.salesCount || 0)).slice(0, 6),
     [products]
   );
   const dealsProducts = useMemo(() => 
@@ -107,15 +72,6 @@ export default function ShopByProduct({ searchQuery }) {
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
         <span className="ml-2 text-muted-foreground">Loading products...</span>
       </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="p-12 text-center">
-        <h3 className="text-xl font-semibold mb-2 text-red-500">Error</h3>
-        <p className="text-muted-foreground">{error}</p>
-      </Card>
     );
   }
 
@@ -204,7 +160,7 @@ export default function ShopByProduct({ searchQuery }) {
                 onClick={() => setSelectedCategory(cat.id)}
               >
                 {cat.name}
-                {selectedCategory === cat.id && cat.types && (
+                {selectedCategory === cat.id && (
                   <Badge className="ml-2" variant="secondary">
                     {filteredProducts.length}
                   </Badge>
@@ -249,7 +205,7 @@ export default function ShopByProduct({ searchQuery }) {
         {filteredProducts.length === 0 && (
           <Card className="p-12 text-center">
             <h3 className="text-xl font-semibold mb-2">No products found</h3>
-            <p className="text-muted-foreground">Try adjusting your filters</p>
+            <p className="text-muted-foreground">Try adjusting your filters or search term</p>
           </Card>
         )}
       </div>
@@ -258,25 +214,34 @@ export default function ShopByProduct({ searchQuery }) {
 }
 
 function ProductCard({ product, featured, isDeal, discount }) {
+  const [imgError, setImgError] = useState(false);
+  
   const originalPrice = isDeal ? (product.price || 0) / (1 - (discount || 0) / 100) : (product.price || 0) * 1.3;
+  const productName = product.title || product.name || 'Product';
+  const productPrice = product.price || 0;
+  
+  // Get best available image
+  const imageUrl = product.imageUrl || product.thumbnailUrl || (product.mockupImages && product.mockupImages[0]) || null;
+  const salesCount = product.sales || product.salesCount || 0;
+  
+  // Hide card if no valid image
+  if (!imageUrl || imgError) {
+    return null;
+  }
   
   return (
     <Link href={`/showroom/product/${product.id}`}>
       <Card className="group overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
         <div className="relative aspect-square overflow-hidden bg-muted">
-          {product.imageUrl ? (
-            <Image
-              src={product.imageUrl}
-              alt={product.name || 'Product'}
-              fill
-              className="object-cover group-hover:scale-105 transition-transform duration-300"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-              No Image
-            </div>
-          )}
-          {(product.salesCount || 0) > 20 && (
+          <Image
+            src={imageUrl}
+            alt={productName}
+            fill
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={() => setImgError(true)}
+            unoptimized
+          />
+          {salesCount > 20 && (
             <Badge className="absolute top-2 right-2 bg-red-500 text-white">
               🔥 Hot
             </Badge>
@@ -296,12 +261,12 @@ function ProductCard({ product, featured, isDeal, discount }) {
 
         <div className="p-3">
           <h3 className="font-semibold mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-            {product.name || 'Product'}
+            {productName}
           </h3>
-          <p className="text-xs text-muted-foreground mb-2">{product.baseProduct || 'Product'}</p>
+          <p className="text-xs text-muted-foreground mb-2">{product.baseProduct || product.catalogProductName || 'Product'}</p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold text-primary">${(product.price || 0).toFixed(2)}</span>
+              <span className="text-lg font-bold text-primary">${productPrice.toFixed(2)}</span>
               {isDeal && (
                 <span className="text-sm text-muted-foreground line-through">
                   ${originalPrice.toFixed(2)}
