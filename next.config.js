@@ -2,6 +2,19 @@ const nextConfig = {
   output: 'standalone',
   images: {
     unoptimized: true,
+    remotePatterns: [
+      // ... existing patterns
+      {
+        protocol: 'https',
+        hostname: 'files.cdn.printful.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.printful.com',
+        pathname: '/**',
+      },
+    ],
   },
   experimental: {
     // Remove if not using Server Components
