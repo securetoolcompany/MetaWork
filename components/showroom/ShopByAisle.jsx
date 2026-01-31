@@ -40,12 +40,15 @@ export default function ShopByAisle({ searchQuery }) {
             slug: c.username || c.id,
             name: c.name || c.username || 'Creator',
             username: c.username,
-            avatar: c.avatar || '/default-avatar.png',
+            avatarUrl: c.avatar || '/default-avatar.png',
+            bannerUrl: c.banner || 'https://placehold.co/800x200/1a1a2e/e94560?text=Creator',
             bio: c.bio || '',
+            category: c.category || 'Creator',
             membershipTier: c.membershipTier,
             stats: {
-              totalSales: 0,
-              trending: false,
+              totalProducts: c.totalProducts || 0,
+              totalSales: c.totalSales || 0,
+              trending: c.trending || false,
               featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
             }
           }));
