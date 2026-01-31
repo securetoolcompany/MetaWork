@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { userProducts, creatorProfiles } from '@/lib/mock-data';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -10,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, ShoppingCart, Star, TrendingUp, Heart, Share2, Check } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, Star, TrendingUp, Heart, Share2, Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 import ShowroomNav from '@/components/showroom/ShowroomNav';
@@ -25,6 +24,7 @@ const productColors = [
   { name: 'Green', hex: '#16a34a' },
 ];
 
+// Reviews will come from API in future, keeping mock for now
 const mockReviews = [
   { id: 1, author: 'Sarah M.', rating: 5, date: '2024-01-15', comment: 'Amazing quality! The design is even better in person. Highly recommend!', verified: true },
   { id: 2, author: 'Mike R.', rating: 5, date: '2024-01-12', comment: 'Perfect fit and the print quality is outstanding. Will definitely buy more!', verified: true },
@@ -35,38 +35,50 @@ const mockReviews = [
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const productId = parseInt(params.id);
+  const productId = params.id;
   const { addToCart } = useCart();
+  
+  const [product, setProduct] = useState(null);
+  const [creator, setCreator] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   
   const [selectedSize, setSelectedSize] = useState('M');
   const [selectedColor, setSelectedColor] = useState(productColors[0]);
   const [quantity, setQuantity] = useState(1);
   const [isFavorited, setIsFavorited] = useState(false);
 
-  const product = userProducts.find(p => p.id === productId);
-  const creator = creatorProfiles[0]; // In real app, would fetch by product's creator ID
-
-  const relatedProducts = useMemo(() => {
-    return userProducts
-      .filter(p => p.id !== productId && p.status === 'live' && p.isPublic)
-      .slice(0, 4);
+  // Fetch product from API
+  useEffect(() => {
+    async function fetchProduct() {
+      try {
+        setLoading(true);
+        const response = await fetch(`/api/products/${productId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+          setProduct(data.product);
+          setCreator(data.creator);
+          setRelatedProducts(data.relatedProducts || []);
+        } else {
+          setError(data.error || 'Product not found');
+        }
+      } catch (err) {
+        console.error('Error fetching product:', err);
+        setError('Failed to load product');
+      } finally {
+        setLoading(false);
+      }
+    }
+    
+    if (productId) {
+      fetchProduct();
+    }
   }, [productId]);
 
-  if (!product) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-4xl font-bold mb-4">Product Not Found</h1>
-          <p className="text-muted-foreground mb-6">This product doesn't exist or has been removed.</p>
-          <Link href="/showroom">
-            <Button>Back to Showroom</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const handleAddToCart = () => {
+    if (!product) return;
     addToCart(product, {
       size: selectedSize,
       color: selectedColor,
@@ -78,8 +90,8 @@ export default function ProductDetailPage() {
     const url = window.location.href;
     if (navigator.share) {
       navigator.share({
-        title: product.name,
-        text: `Check out ${product.name} on MetaWork Showroom!`,
+        title: product?.title || product?.name || 'Product',
+        text: `Check out this product on MetaWork Showroom!`,
         url: url
       });
     } else {
@@ -89,6 +101,46 @@ export default function ProductDetailPage() {
   };
 
   const averageRating = mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length;
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ShowroomNav />
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <span className="ml-2 text-muted-foreground">Loading product...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Error or not found state
+  if (error || !product) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ShowroomNav />
+        <div className="flex items-center justify-center py-24">
+          <div className="text-center">
+            <h1 className="text-4xl font-bold mb-4">Product Not Found</h1>
+            <p className="text-muted-foreground mb-6">{error || "This product doesn't exist or has been removed."}</p>
+            <Link href="/showroom">
+              <Button>Back to Showroom</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Get product display values
+  const productName = product.title || product.name || 'Product';
+  const productPrice = product.price || 0;
+  const productImage = product.imageUrl || '/placeholder.png';
+  const productDescription = product.description || 'This unique design combines style and comfort. Perfect for everyday wear or special occasions.';
+  const productBaseType = product.baseProduct || product.catalogProductName || 'Product';
+  const salesCount = product.salesCount || 0;
+  const creatorSlug = creator?.username || creator?.id || 'unknown';
 
   return (
     <div className="min-h-screen bg-background">
@@ -101,7 +153,7 @@ export default function ProductDetailPage() {
           <span>/</span>
           <Link href="/showroom" className="hover:text-foreground">Products</Link>
           <span>/</span>
-          <span className="text-foreground">{product.name}</span>
+          <span className="text-foreground">{productName}</span>
         </div>
 
         <div className="flex gap-8">
@@ -111,24 +163,32 @@ export default function ProductDetailPage() {
               {/* Product Image */}
               <div className="space-y-4">
                 <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
-                  <Image
-                    src={product.imageUrl}
-                    alt={product.name}
-                    fill
-                    className="object-cover"
-                    priority
-                  />
-                  {product.salesCount > 20 && (
+                  {productImage ? (
+                    <Image
+                      src={productImage}
+                      alt={productName}
+                      fill
+                      className="object-cover"
+                      priority
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                      No Image
+                    </div>
+                  )}
+                  {salesCount > 20 && (
                     <Badge className="absolute top-4 right-4 bg-red-500 text-white">
                       🔥 Trending
                     </Badge>
                   )}
                 </div>
-                {/* Thumbnail Gallery - Mock */}
+                {/* Thumbnail Gallery */}
                 <div className="grid grid-cols-4 gap-2">
                   {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="relative aspect-square rounded-md overflow-hidden border-2 border-primary cursor-pointer">
-                      <Image src={product.imageUrl} alt={`View ${i}`} fill className="object-cover" />
+                    <div key={i} className="relative aspect-square rounded-md overflow-hidden border-2 border-primary cursor-pointer bg-muted">
+                      {productImage && (
+                        <Image src={productImage} alt={`View ${i}`} fill className="object-cover" />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -137,8 +197,8 @@ export default function ProductDetailPage() {
               {/* Product Info */}
               <div className="space-y-6">
                 <div>
-                  <h1 className="text-3xl font-bold mb-2">{product.name}</h1>
-                  <p className="text-muted-foreground">{product.baseProduct}</p>
+                  <h1 className="text-3xl font-bold mb-2">{productName}</h1>
+                  <p className="text-muted-foreground">{productBaseType}</p>
                 </div>
 
                 {/* Rating */}
@@ -158,13 +218,13 @@ export default function ProductDetailPage() {
                   <span className="font-semibold">{averageRating.toFixed(1)}</span>
                   <span className="text-muted-foreground">({mockReviews.length} reviews)</span>
                   <span className="text-muted-foreground">•</span>
-                  <span className="text-muted-foreground">{product.salesCount} sold</span>
+                  <span className="text-muted-foreground">{salesCount} sold</span>
                 </div>
 
                 {/* Price */}
                 <div className="flex items-baseline gap-3">
-                  <span className="text-4xl font-bold text-primary">${product.price.toFixed(2)}</span>
-                  <span className="text-xl text-muted-foreground line-through">${(product.price * 1.3).toFixed(2)}</span>
+                  <span className="text-4xl font-bold text-primary">${productPrice.toFixed(2)}</span>
+                  <span className="text-xl text-muted-foreground line-through">${(productPrice * 1.3).toFixed(2)}</span>
                   <Badge variant="secondary">Save 30%</Badge>
                 </div>
 
@@ -240,7 +300,7 @@ export default function ProductDetailPage() {
                     onClick={handleAddToCart}
                   >
                     <ShoppingCart className="w-5 h-5 mr-2" />
-                    Add to Cart - ${(product.price * quantity).toFixed(2)}
+                    Add to Cart - ${(productPrice * quantity).toFixed(2)}
                   </Button>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -267,12 +327,14 @@ export default function ProductDetailPage() {
                       Back to Showroom
                     </Button>
                   </Link>
-                  <Link href={`/aisle/${creator.slug}`}>
-                    <Button variant="outline" className="w-full gap-2">
-                      Visit Creator's Aisle
-                      <TrendingUp className="w-4 h-4" />
-                    </Button>
-                  </Link>
+                  {creator && (
+                    <Link href={`/aisle/${creatorSlug}`}>
+                      <Button variant="outline" className="w-full gap-2">
+                        Visit Creator's Aisle
+                        <TrendingUp className="w-4 h-4" />
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>
@@ -288,9 +350,7 @@ export default function ProductDetailPage() {
               <TabsContent value="details" className="space-y-4 mt-6">
                 <Card className="p-6">
                   <h3 className="text-lg font-semibold mb-4">Product Description</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {product.description || 'This unique design combines style and comfort. Perfect for everyday wear or special occasions. Made with high-quality materials for lasting durability.'}
-                  </p>
+                  <p className="text-muted-foreground mb-4">{productDescription}</p>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <h4 className="font-semibold mb-2">Features</h4>
@@ -394,57 +454,79 @@ export default function ProductDetailPage() {
             </Tabs>
 
             {/* Related Products */}
-            <div>
-              <h3 className="text-2xl font-bold mb-6">You May Also Like</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {relatedProducts.map((relatedProduct) => (
-                  <Link key={relatedProduct.id} href={`/showroom/product/${relatedProduct.id}`}>
-                    <Card className="group overflow-hidden cursor-pointer transition-all hover:shadow-lg">
-                      <div className="relative aspect-square overflow-hidden">
-                        <Image
-                          src={relatedProduct.imageUrl}
-                          alt={relatedProduct.name}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </div>
-                      <div className="p-3">
-                        <h4 className="font-semibold text-sm mb-1 line-clamp-1">{relatedProduct.name}</h4>
-                        <p className="text-lg font-bold text-primary">${relatedProduct.price.toFixed(2)}</p>
-                      </div>
-                    </Card>
-                  </Link>
-                ))}
+            {relatedProducts.length > 0 && (
+              <div>
+                <h3 className="text-2xl font-bold mb-6">You May Also Like</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {relatedProducts.map((relatedProduct) => (
+                    <Link key={relatedProduct.id} href={`/showroom/product/${relatedProduct.id}`}>
+                      <Card className="group overflow-hidden cursor-pointer transition-all hover:shadow-lg">
+                        <div className="relative aspect-square overflow-hidden bg-muted">
+                          {relatedProduct.imageUrl ? (
+                            <Image
+                              src={relatedProduct.imageUrl}
+                              alt={relatedProduct.name || relatedProduct.title || 'Product'}
+                              fill
+                              className="object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                              No Image
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <h4 className="font-semibold text-sm mb-1 line-clamp-1">
+                            {relatedProduct.name || relatedProduct.title || 'Product'}
+                          </h4>
+                          <p className="text-lg font-bold text-primary">
+                            ${(relatedProduct.price || 0).toFixed(2)}
+                          </p>
+                        </div>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Sidebar Ads */}
+          {/* Sidebar */}
           <div className="hidden lg:block w-64 flex-shrink-0">
             <div className="sticky top-20 space-y-6">
               <AisleAdPlacement type="sidebar" accentColor="#3b82f6" />
               
               {/* Creator Info Card */}
-              <Card className="p-4">
-                <h4 className="font-semibold mb-3">About the Creator</h4>
-                <Link href={`/aisle/${creator.slug}`}>
-                  <div className="flex items-center gap-3 mb-3 cursor-pointer hover:opacity-80">
-                    <div className="relative w-12 h-12 rounded-full overflow-hidden">
-                      <Image src={creator.avatarUrl} alt={creator.name} fill className="object-cover" />
+              {creator && (
+                <Card className="p-4">
+                  <h4 className="font-semibold mb-3">About the Creator</h4>
+                  <Link href={`/aisle/${creatorSlug}`}>
+                    <div className="flex items-center gap-3 mb-3 cursor-pointer hover:opacity-80">
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-muted">
+                        {creator.avatar ? (
+                          <Image src={creator.avatar} alt={creator.name || 'Creator'} fill className="object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">
+                            {(creator.name || 'C')[0]}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-semibold">{creator.name || creator.username || 'Creator'}</p>
+                        <p className="text-xs text-muted-foreground">@{creator.username || 'creator'}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-semibold">{creator.name}</p>
-                      <p className="text-xs text-muted-foreground">{creator.category}</p>
-                    </div>
-                  </div>
-                </Link>
-                <p className="text-sm text-muted-foreground mb-3">{creator.bio}</p>
-                <Link href={`/aisle/${creator.slug}`}>
-                  <Button variant="outline" size="sm" className="w-full">
-                    Visit Aisle
-                  </Button>
-                </Link>
-              </Card>
+                  </Link>
+                  {creator.bio && (
+                    <p className="text-sm text-muted-foreground mb-3">{creator.bio}</p>
+                  )}
+                  <Link href={`/aisle/${creatorSlug}`}>
+                    <Button variant="outline" size="sm" className="w-full">
+                      Visit Aisle
+                    </Button>
+                  </Link>
+                </Card>
+              )}
             </div>
           </div>
         </div>

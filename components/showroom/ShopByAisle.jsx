@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import CreatorCard from '@/components/showroom/CreatorCard';
@@ -18,61 +18,16 @@ const artCategories = [
   { id: 'illustration', name: 'Illustration' },
 ];
 
-export default function ShopByAisle({ searchQuery }) {
+export default function ShopByAisle({ searchQuery, creators: passedCreators, loading: passedLoading }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('trending');
-  const [creators, setCreators] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // Fetch creators from API
-  useEffect(() => {
-    async function fetchCreators() {
-      try {
-        setLoading(true);
-        const response = await fetch('/api/showroom');
-        const data = await response.json();
-        
-        if (data.success) {
-          // Map API response to expected format for CreatorCard
-          const mappedCreators = data.creators.map(c => ({
-            id: c.id,
-            slug: c.username || c.id,
-            name: c.name || c.username || 'Creator',
-            username: c.username,
-            avatar: c.avatar || '/default-avatar.png',
-            bio: c.bio || '',
-            membershipTier: c.membershipTier,
-            stats: {
-              totalSales: 0,
-              trending: false,
-              featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
-            }
-          }));
-          setCreators(mappedCreators);
-        } else {
-          setError(data.error || 'Failed to load creators');
-        }
-      } catch (err) {
-        console.error('Error fetching creators:', err);
-        setError('Failed to load creators');
-      } finally {
-        setLoading(false);
-      }
-    }
-    
-    fetchCreators();
-  }, []);
+  // Use passed creators or empty array
+  const creators = passedCreators || [];
+  const loading = passedLoading ?? false;
 
   const filteredCreators = useMemo(() => {
     let filtered = [...creators];
-
-    if (searchQuery) {
-      filtered = filtered.filter(c =>
-        (c.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
-        (c.bio?.toLowerCase() || '').includes(searchQuery.toLowerCase())
-      );
-    }
 
     if (sortBy === 'trending') {
       filtered.sort((a, b) => {
@@ -81,16 +36,16 @@ export default function ShopByAisle({ searchQuery }) {
         return (b.stats?.totalSales || 0) - (a.stats?.totalSales || 0);
       });
     } else if (sortBy === 'newest') {
-      filtered.reverse();
+      filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     } else if (sortBy === 'popular') {
       filtered.sort((a, b) => (b.stats?.totalSales || 0) - (a.stats?.totalSales || 0));
     }
 
     return filtered;
-  }, [creators, searchQuery, selectedCategory, sortBy]);
+  }, [creators, selectedCategory, sortBy]);
 
   const featuredCreators = useMemo(() => 
-    creators.filter(c => c.stats?.featured),
+    creators.filter(c => c.stats?.featured || c.membershipTier === 'premium' || c.membershipTier === 'pro'),
     [creators]
   );
 
@@ -100,15 +55,6 @@ export default function ShopByAisle({ searchQuery }) {
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
         <span className="ml-2 text-muted-foreground">Loading creators...</span>
       </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="p-12 text-center">
-        <h3 className="text-xl font-semibold mb-2 text-red-500">Error</h3>
-        <p className="text-muted-foreground">{error}</p>
-      </Card>
     );
   }
 
@@ -165,7 +111,7 @@ export default function ShopByAisle({ searchQuery }) {
         {filteredCreators.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCreators.map((creator, index) => (
-              <React.Fragment key={creator.slug || creator.id}>
+              <React.Fragment key={creator.id || creator.username || index}>
                 <CreatorCard creator={creator} />
                 {(index + 1) % 9 === 0 && index < filteredCreators.length - 1 && (
                   <div className="col-span-1 md:col-span-2 lg:col-span-3">
