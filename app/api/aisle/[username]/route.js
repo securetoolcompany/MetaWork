@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 
+
 export const dynamic = 'force-dynamic';
+
 
 export async function GET(request, { params }) {
   const { username } = await params;
@@ -36,6 +38,17 @@ export async function GET(request, { params }) {
       .toArray();
     
     console.log('📦 Found products:', products.length);
+    
+    // 3. Fetch Creator's IP Assets using username
+    const ipAssets = await db.collection('ip_assets')
+      .find({ 
+        ownerUsername: username,
+        status: { $in: ['unminted', 'active'] }
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+    
+    console.log('🎨 Found IP assets:', ipAssets.length);
     
     return NextResponse.json({
       success: true,
@@ -77,6 +90,18 @@ export async function GET(request, { params }) {
         catalogProductName: p.catalogProductName,
         baseProduct: p.baseProduct,
         createdAt: p.createdAt
+      })),
+      ipAssets: ipAssets.map(asset => ({
+        _id: asset._id.toString(),
+        title: asset.title,
+        description: asset.description || '',
+        imageUrl: asset.imageUrl,
+        cloudinaryPublicId: asset.cloudinaryPublicId,
+        collection: asset.collection || 'default',
+        tags: asset.tags || [],
+        categories: asset.categories || [],
+        status: asset.status,
+        createdAt: asset.createdAt
       }))
     });
   } catch (error) {

@@ -1,15 +1,26 @@
 import { getDatabase } from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const ownerUsername = searchParams.get('owner');
+  const collection = searchParams.get('collection');
   
   try {
     const db = await getDatabase();
     
-    const query = ownerUsername 
-      ? { ownerUsername } 
-      : {};
+    const query = {};
+    
+    if (ownerUsername) {
+      query.ownerUsername = ownerUsername;
+    }
+    
+    if (collection && collection !== 'all') {
+      query.collection = collection;
+    }
+    
+    // Only show active/unminted assets (not already tokenized)
+    query.status = { $in: ['unminted', 'active'] };
     
     const ipAssets = await db.collection('ip_assets')
       .find(query)
@@ -18,7 +29,10 @@ export async function GET(request) {
     
     return Response.json({ 
       success: true, 
-      ipAssets 
+      ipAssets: ipAssets.map(asset => ({
+        ...asset,
+        _id: asset._id.toString()
+      }))
     });
   } catch (error) {
     console.error('Error fetching IP assets:', error);
