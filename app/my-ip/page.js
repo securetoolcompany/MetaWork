@@ -21,16 +21,22 @@ const bigintReplacer = (_key, value) =>
   typeof value === 'bigint' ? value.toString() : value;
 
 const IP_CATEGORIES = [
-  { value: 'logo', label: 'Logo' },
-  { value: 'mascot', label: 'Mascot' },
-  { value: 'pattern', label: 'Pattern' },
-  { value: 'illustration', label: 'Illustration' },
-  { value: 'character', label: 'Character' },
-  { value: 'typography', label: 'Typography' },
+  { value: 'anime-cartoons', label: 'Anime & Cartoons' },
+  { value: 'combat-sports', label: 'Combat Sports' },
+  { value: 'clubs-organizations', label: 'Clubs & Organizations' },
   { value: 'photography', label: 'Photography' },
-  { value: 'artwork', label: 'Artwork' },
-  { value: 'other', label: 'Other' }
+  { value: 'nature', label: 'Nature' },
+  { value: 'wildlife', label: 'Wildlife' },
+  { value: 'water', label: 'Water' },
+  { value: 'people', label: 'People' },
+  { value: 'landscapes', label: 'Landscapes' },
+  { value: 'urban', label: 'Urban' },
+  { value: 'mountains-hills', label: 'Mountains & Hills' },
+  { value: 'animals', label: 'Animals' },
+  { value: 'plants', label: 'Plants' },
+  { value: 'drawings-paintings', label: 'Drawings & Paintings' },
 ];
+
 
 function MyIPPage() {
   const router = useRouter();
