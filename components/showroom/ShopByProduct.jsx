@@ -220,27 +220,32 @@ function ProductCard({ product, featured, isDeal, discount }) {
   const productName = product.title || product.name || 'Product';
   const productPrice = product.price || 0;
   
-  // Get best available image
-  const imageUrl = product.imageUrl || product.thumbnailUrl || (product.mockupImages && product.mockupImages[0]) || null;
+  // Get best available image (already normalized by API)
+  const imageUrl = product.imageUrl;
   const salesCount = product.sales || product.salesCount || 0;
-  
-  // Hide card if no valid image
-  if (!imageUrl || imgError) {
-    return null;
-  }
   
   return (
     <Link href={`/showroom/product/${product.id}`}>
       <Card className="group overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
         <div className="relative aspect-square overflow-hidden bg-muted">
-          <Image
-            src={imageUrl}
-            alt={productName}
-            fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
-            onError={() => setImgError(true)}
-            unoptimized
-          />
+          {imageUrl && !imgError ? (
+            <Image
+              src={imageUrl}
+              alt={productName}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              onError={() => {
+                console.warn(`Image failed for ${product.id}:`, imageUrl);
+                setImgError(true);
+              }}
+              unoptimized
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
+              <span className="text-4xl mb-2">📦</span>
+              <span className="text-xs text-muted-foreground">Image Loading...</span>
+            </div>
+          )}
           {salesCount > 20 && (
             <Badge className="absolute top-2 right-2 bg-red-500 text-white">
               🔥 Hot
