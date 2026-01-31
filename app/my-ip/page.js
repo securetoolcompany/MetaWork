@@ -590,40 +590,53 @@ function MyIPPage() {
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {ipAssets.map((ip) => (
-              <Card
-                key={ip.id}
-                className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted"
-              >
-                <div className="aspect-square relative bg-muted overflow-hidden">
-                  <img
-                    src={ip.imageUrl}
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                    alt={ip.name}
-                  />
-                  <div className="absolute top-2 right-2 flex gap-1">
-                    {getStatusBadge(ip)}
-                  </div>
-                </div>
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <h3
-                        className="font-bold truncate"
-                        title={ip.name}
-                      >
-                        {ip.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground capitalize flex items-center gap-1">
-                        {ip.category}
-                      </p>
-                    </div>
-                  </div>
+              <Card 
+  key={ip.id} 
+  className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted cursor-pointer"
+  onClick={() => router.push(`/vault/${ip.id}`)}
+>
+  <div className="aspect-square relative bg-muted overflow-hidden">
+    <img 
+      src={ip.imageUrl} 
+      className="w-full h-full object-cover transition-transform group-hover:scale-105" 
+      alt={ip.name} 
+    />
+    <div className="absolute top-2 right-2 flex gap-1">
+      {getStatusBadge(ip)}
+    </div>
+  </div>
+  <CardContent className="p-4">
+    <div className="flex justify-between items-start mb-2">
+      <div>
+        <h3 className="font-bold truncate" title={ip.name}>
+          {ip.name}
+        </h3>
+        <p className="text-sm text-muted-foreground capitalize flex items-center gap-1">
+          {ip.category}
+        </p>
+      </div>
+    </div>
+    <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded font-mono truncate">
+      ID: {ip.revenueTokenAssetId || 'Pending...'}
+    </div>
+    
+    {/* Add action buttons */}
+    <div className="mt-3 flex gap-2">
+      <Button 
+        size="sm" 
+        variant="outline" 
+        className="flex-1"
+        onClick={(e) => {
+          e.stopPropagation();
+          router.push(`/vault/${ip.id}`);
+        }}
+      >
+        View Details
+      </Button>
+    </div>
+  </CardContent>
+</Card>
 
-                  <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded font-mono truncate">
-                    ID: {ip.revenueTokenAssetId || 'Pending...'}
-                  </div>
-                </CardContent>
-              </Card>
             ))}
           </div>
         )}
