@@ -3,7 +3,7 @@ import { connectToDatabase } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
-// Helper: Normalize MongoDB _id to id for frontend compatibility
+// Helper: Normalize MongoDB _id to id
 function normalizeId(doc) {
   if (!doc) return doc;
   if (!doc.id && doc._id) {
@@ -15,6 +15,26 @@ function normalizeId(doc) {
   return doc;
 }
 
+// Helper: Map product images from various fields
+function mapProductImages(product) {
+  // Priority: thumbnailUrl > mockupImages[0] > imageUrl > images[0]
+  const imageUrl = 
+    product.thumbnailUrl || 
+    (product.mockupImages && product.mockupImages[0]) || 
+    product.imageUrl || 
+    (product.images && product.images[0]) ||
+    null;
+  
+  const allImages = product.mockupImages || product.images || [];
+  
+  return {
+    ...product,
+    imageUrl,  // Normalized primary image
+    images: allImages,  // All available images
+    hasValidImage: Boolean(imageUrl && typeof imageUrl === 'string' && imageUrl.match(/^https?:\/\//))
+  };
+}
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -22,118 +42,99 @@ export async function GET(request) {
     
     const { db } = await connectToDatabase();
     
-    // Base product filter with IMAGE VALIDATION
-    // Only return products with valid image URLs
+    // Base product filter - NO IMAGE FILTER YET (filter in-memory after mapping)
     let productFilter = { 
       status: { $in: ['active', 'live'] },
       isPublic: true
     };
     
-    // Image validation filter - check multiple possible image fields
-    const imageValidation = {
-      $or: [
-        { 
-          imageUrl: { 
-            $exists: true, 
-            $ne: null, 
-            $ne: ''
-          } 
-        },
-        { 
-          thumbnailUrl: { 
-            $exists: true, 
-            $ne: null, 
-            $ne: ''
-          } 
-        },
-        { 
-          'mockupImages.0': { 
-            $exists: true
-          } 
-        }
-      ]
-    };
-    
-    // Add SEARCH if provided (preserves image filters)
+    // Add search if provided
     if (search && search.trim()) {
       const searchRegex = new RegExp(search.trim(), 'i');
-      
-      productFilter = {
-        status: { $in: ['active', 'live'] },
-        isPublic: true,
-        $and: [
-          imageValidation,
-          { $or: [
-            { name: searchRegex },
-            { title: searchRegex },
-            { description: searchRegex },
-            { tags: searchRegex },
-            { categories: searchRegex }
-          ]}
-        ]
-      };
-    } else {
-      // No search - just add image validation
-      productFilter = {
-        ...productFilter,
-        ...imageValidation
-      };
+      productFilter.$or = [
+        { name: searchRegex },
+        { title: searchRegex },
+        { description: searchRegex },
+        { tags: searchRegex },
+        { categories: searchRegex }
+      ];
     }
     
-    // Fetch products with image validation
-    const products = await db.collection('products')
+    // Fetch products (get more to account for filtering)
+    let products = await db.collection('products')
       .find(productFilter)
       .sort({ createdAt: -1 })
-      .limit(100)
+      .limit(200)
       .toArray();
     
-    // Filter out products without any usable image (extra safety)
-    const validProducts = products.filter(p => {
-      const hasImageUrl = p.imageUrl && p.imageUrl.trim() !== '';
-      const hasThumbnail = p.thumbnailUrl && p.thumbnailUrl.trim() !== '';
-      const hasMockups = p.mockupImages && p.mockupImages.length > 0 && p.mockupImages[0];
-      return hasImageUrl || hasThumbnail || hasMockups;
-    });
+    console.log(`📦 Found ${products.length} public products (before image filtering)`);
     
-    // Creator filter - also support search
-    let creatorFilter = { 
-      membershipTier: { $exists: true, $ne: null },
-      username: { $exists: true, $ne: null, $ne: '' }
-    };
-    
-    if (search && search.trim()) {
-      const searchRegex = new RegExp(search.trim(), 'i');
-      creatorFilter = {
-        ...creatorFilter,
-        $or: [
-          { username: searchRegex },
-          { name: searchRegex },
-          { displayName: searchRegex },
-          { bio: searchRegex }
-        ]
-      };
+    // Log sample product to see field names
+    if (products.length > 0) {
+      const sample = products[0];
+      console.log(`📋 Sample product fields:`, {
+        id: sample.id || sample._id,
+        hasImageUrl: !!sample.imageUrl,
+        hasThumbnailUrl: !!sample.thumbnailUrl,
+        hasMockupImages: !!(sample.mockupImages && sample.mockupImages.length),
+        mockupImagesCount: sample.mockupImages?.length || 0
+      });
     }
     
+    // Map images and filter for valid ones
+    const mappedProducts = products.map(mapProductImages);
+    const validProducts = mappedProducts.filter(p => p.hasValidImage).slice(0, 100);
+    
+    console.log(`✅ Returning ${validProducts.length} products with valid images`);
+    
+    // Fetch creators
     const creators = await db.collection('users')
-      .find(creatorFilter)
+      .find({ 
+        membershipTier: { $exists: true, $ne: null },
+        username: { $exists: true, $ne: null, $ne: '' }
+      })
       .limit(50)
       .toArray();
     
-    console.log(`📊 Showroom: ${validProducts.length} products, ${creators.length} creators (search: "${search || 'none'}")`);
+    console.log(`✅ Found ${creators.length} creators`);
+
+    // Normalize all IDs
+    const normalizedProducts = validProducts.map(p => normalizeId({
+      id: p.id,
+      title: p.title || p.name,
+      name: p.title || p.name,
+      description: p.description,
+      imageUrl: p.imageUrl,
+      images: p.images,
+      price: p.price,
+      userId: p.userId,
+      status: p.status,
+      isPublic: p.isPublic,
+      sales: p.sales || p.salesCount || 0,
+      salesCount: p.sales || p.salesCount || 0,
+      baseProduct: p.baseProduct || p.catalogProductName,
+      catalogProductName: p.catalogProductName,
+      categories: p.categories,
+      tags: p.tags,
+      createdAt: p.createdAt
+    }));
     
-    // Normalize and map products with best available image
-    const normalizedProducts = validProducts.map(p => {
-      const normalized = normalizeId(p);
-      // Ensure imageUrl is set to best available image
-      if (!normalized.imageUrl || normalized.imageUrl.trim() === '') {
-        normalized.imageUrl = normalized.thumbnailUrl || 
-                              (normalized.mockupImages && normalized.mockupImages[0]) || 
-                              null;
+    const normalizedCreators = creators.map(c => normalizeId({
+      id: c.id,
+      username: c.username,
+      name: c.name || c.displayName || c.username,
+      displayName: c.displayName || c.name || c.username,
+      avatar: c.avatar || c.avatarUrl,
+      banner: c.banner || c.bannerUrl,
+      bio: c.bio,
+      membershipTier: c.membershipTier,
+      stats: {
+        totalProducts: 0,
+        totalSales: 0,
+        trending: false,
+        featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
       }
-      return normalized;
-    });
-    
-    const normalizedCreators = creators.map(normalizeId);
+    }));
 
     return NextResponse.json({ 
       success: true,
@@ -147,10 +148,10 @@ export async function GET(request) {
     });
     
   } catch (error) {
-    console.error('❌ Showroom API Error:', error);
+    console.error('❌ SHOWROOM API ERROR:', error);
     return NextResponse.json({ 
       success: false, 
-      error: error.message 
+      error: error.message
     }, { status: 500 });
   }
 }
