@@ -1,124 +1,156 @@
 import { NextResponse } from 'next/server';
-import { getDatabase, normalizeId, normalizeIds } from '@/lib/mongodb';
+import { connectToDatabase } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
+// Helper: Normalize MongoDB _id to id for frontend compatibility
+function normalizeId(doc) {
+  if (!doc) return doc;
+  if (!doc.id && doc._id) {
+    doc.id = doc._id.toString();
+  }
+  if (doc._id) {
+    doc._id = doc._id.toString();
+  }
+  return doc;
+}
+
 export async function GET(request) {
   try {
-    const db = await getDatabase();
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get('search');
     
-    // DIAGNOSTIC LOGGING: Check total collection counts
-    const creatorCount = await db.collection('users').countDocuments();
-    const productCount = await db.collection('products').countDocuments();
-    const publicProductCount = await db.collection('products').countDocuments({ 
+    const { db } = await connectToDatabase();
+    
+    // Base product filter with IMAGE VALIDATION
+    // Only return products with valid image URLs
+    let productFilter = { 
+      status: { $in: ['active', 'live'] },
       isPublic: true
-    });
-    const activePublicProductCount = await db.collection('products').countDocuments({ 
-      isPublic: true,
-      status: { $in: ['active', 'live'] }
-    });
+    };
     
-    console.log('📊 SHOWROOM DATABASE STATS:', {
-      totalCreators: creatorCount,
-      totalProducts: productCount,
-      publicProducts: publicProductCount,
-      activePublicProducts: activePublicProductCount
-    });
-
-    // QUERY 1: Featured creators (users with membership tiers)
-    const creators = await db.collection('users')
-      .find({ 
-        membershipTier: { $exists: true, $ne: null },
-        username: { $exists: true }
-      })
-      .limit(50)
-      .toArray();
+    // Image validation filter - check multiple possible image fields
+    const imageValidation = {
+      $or: [
+        { 
+          imageUrl: { 
+            $exists: true, 
+            $ne: null, 
+            $ne: ''
+          } 
+        },
+        { 
+          thumbnailUrl: { 
+            $exists: true, 
+            $ne: null, 
+            $ne: ''
+          } 
+        },
+        { 
+          'mockupImages.0': { 
+            $exists: true
+          } 
+        }
+      ]
+    };
     
-    console.log(`✅ Found ${creators.length} featured creators with membership tiers`);
-
-    // QUERY 2: ALL public products (no creator filter - anyone can sell)
-    // Try multiple status conditions to catch all products
-    let products = await db.collection('products')
-      .find({ 
+    // Add SEARCH if provided (preserves image filters)
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      
+      productFilter = {
+        status: { $in: ['active', 'live'] },
         isPublic: true,
-        status: { $in: ['active', 'live'] }
-      })
+        $and: [
+          imageValidation,
+          { $or: [
+            { name: searchRegex },
+            { title: searchRegex },
+            { description: searchRegex },
+            { tags: searchRegex },
+            { categories: searchRegex }
+          ]}
+        ]
+      };
+    } else {
+      // No search - just add image validation
+      productFilter = {
+        ...productFilter,
+        ...imageValidation
+      };
+    }
+    
+    // Fetch products with image validation
+    const products = await db.collection('products')
+      .find(productFilter)
+      .sort({ createdAt: -1 })
       .limit(100)
       .toArray();
     
-    // If no products found with status filter, try without it
-    if (products.length === 0) {
-      console.log('⚠️ No products with status filter, trying isPublic only...');
-      products = await db.collection('products')
-        .find({ isPublic: true })
-        .limit(100)
-        .toArray();
+    // Filter out products without any usable image (extra safety)
+    const validProducts = products.filter(p => {
+      const hasImageUrl = p.imageUrl && p.imageUrl.trim() !== '';
+      const hasThumbnail = p.thumbnailUrl && p.thumbnailUrl.trim() !== '';
+      const hasMockups = p.mockupImages && p.mockupImages.length > 0 && p.mockupImages[0];
+      return hasImageUrl || hasThumbnail || hasMockups;
+    });
+    
+    // Creator filter - also support search
+    let creatorFilter = { 
+      membershipTier: { $exists: true, $ne: null },
+      username: { $exists: true, $ne: null, $ne: '' }
+    };
+    
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      creatorFilter = {
+        ...creatorFilter,
+        $or: [
+          { username: searchRegex },
+          { name: searchRegex },
+          { displayName: searchRegex },
+          { bio: searchRegex }
+        ]
+      };
     }
     
-    // If still no products, get all products for debugging
-    if (products.length === 0) {
-      console.log('⚠️ No public products found, checking sample product structure...');
-      const sampleProduct = await db.collection('products').findOne({});
-      if (sampleProduct) {
-        console.log('📋 Sample product structure:', {
-          hasId: !!sampleProduct.id,
-          has_Id: !!sampleProduct._id,
-          isPublic: sampleProduct.isPublic,
-          status: sampleProduct.status,
-          keys: Object.keys(sampleProduct).slice(0, 10)
-        });
-      } else {
-        console.log('❌ Products collection is empty');
+    const creators = await db.collection('users')
+      .find(creatorFilter)
+      .limit(50)
+      .toArray();
+    
+    console.log(`📊 Showroom: ${validProducts.length} products, ${creators.length} creators (search: "${search || 'none'}")`);
+    
+    // Normalize and map products with best available image
+    const normalizedProducts = validProducts.map(p => {
+      const normalized = normalizeId(p);
+      // Ensure imageUrl is set to best available image
+      if (!normalized.imageUrl || normalized.imageUrl.trim() === '') {
+        normalized.imageUrl = normalized.thumbnailUrl || 
+                              (normalized.mockupImages && normalized.mockupImages[0]) || 
+                              null;
       }
-    }
+      return normalized;
+    });
     
-    console.log(`✅ Found ${products.length} public products for showroom`);
-
-    // Normalize IDs before returning to frontend
-    const normalizedCreators = creators.map(c => normalizeId({
-      id: c.id,
-      username: c.username,
-      name: c.name,
-      avatar: c.avatar,
-      bio: c.bio,
-      membershipTier: c.membershipTier,
-      ...c
-    }));
-    
-    const normalizedProducts = products.map(p => normalizeId({
-      id: p.id,
-      title: p.title || p.name,
-      name: p.title || p.name,
-      imageUrl: p.imageUrl,
-      price: p.price,
-      userId: p.userId,
-      status: p.status,
-      isPublic: p.isPublic,
-      salesCount: p.salesCount || 0,
-      baseProduct: p.baseProduct || p.catalogProductName,
-      ...p
-    }));
+    const normalizedCreators = creators.map(normalizeId);
 
     return NextResponse.json({ 
       success: true,
       creators: normalizedCreators,
       products: normalizedProducts,
       stats: {
-        totalCreators: creatorCount,
-        totalProducts: productCount,
-        publicProducts: publicProductCount,
-        activePublicProducts: activePublicProductCount,
         displayingCreators: normalizedCreators.length,
-        displayingProducts: normalizedProducts.length
+        displayingProducts: normalizedProducts.length,
+        searchTerm: search || null
       }
     });
     
   } catch (error) {
-    console.error('❌ SHOWROOM API ERROR:', error);
+    console.error('❌ Showroom API Error:', error);
     return NextResponse.json({ 
       success: false, 
-      error: error.message,
-      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      error: error.message 
     }, { status: 500 });
   }
 }
