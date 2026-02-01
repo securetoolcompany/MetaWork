@@ -199,7 +199,7 @@ export default function ShopByAisle({
       { name: 'Illustration', slug: 'illustration', iconName: 'Pen', color: '#F59E0B' },
       { name: 'Character Design', slug: 'character-design', iconName: 'User', color: '#EC4899' }
     ]
-  };
+  }, [passedCategories]);
 
   // Search query (combine external and internal)
   const searchQuery = externalSearchQuery || internalSearch;
