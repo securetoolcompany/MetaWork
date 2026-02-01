@@ -1,125 +1,197 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { verifyToken } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * GET /api/ip/library
- * Get global IP library - only listed (minted) IP from all creators
- * Supports search, category filter, and pagination
- */
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const excludeOwner = searchParams.get('excludeOwner'); // Exclude own IP from global view
-    const includeOwn = searchParams.get('includeOwn') === 'true'; // Include user's own IP
-
-    // Optional auth to identify current user
-    let currentUserId = null;
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
-    
-    if (token) {
-      try {
-        const decoded = verifyToken(token);
-        currentUserId = decoded?.userId;
-      } catch (e) {
-        // Token invalid, continue without user context
-      }
-    }
+    const limit = Math.min(parseInt(searchParams.get('limit') || '100'), 200);
 
     const { db } = await connectToDatabase();
 
-    // Build query for listed IP only
-    // Support both old format (isMinted, status: 'listed') and new format (minted, status: 'minted')
+    // Build query for public IP assets
     const query = {
-  isPublic: true  // User's choice: make this available for licensing
-};
+      isPublic: true
+    };
 
-
-    // Exclude current user's IP from global view if requested
-    if (excludeOwner && currentUserId) {
-      query.ownerId = { $ne: currentUserId };
-    }
-
-    // Search by name or description
+    // Search filter
     if (search) {
+      const searchRegex = new RegExp(search, 'i');
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { name: searchRegex },
+        { title: searchRegex },
+        { description: searchRegex }
       ];
     }
 
-    // Filter by category
+    // Category filter (check both systemCategory AND category fields)
     if (category) {
-      query.category = category;
+      query.$or = query.$or || [];
+      const categoryOr = [
+        { systemCategory: category },
+        { category: category }
+      ];
+      
+      if (query.$or.length > 0) {
+        // Merge with existing $or from search
+        query.$and = [
+          { $or: query.$or },
+          { $or: categoryOr }
+        ];
+        delete query.$or;
+      } else {
+        query.$or = categoryOr;
+      }
     }
 
-    // Filter by tags
+    // Tags filter (check both userTags AND tags fields)
     if (tags.length > 0) {
-      query.tags = { $in: tags };
+      const tagsQuery = {
+        $or: [
+          { userTags: { $in: tags } },
+          { tags: { $in: tags } }
+        ]
+      };
+      
+      if (query.$and) {
+        query.$and.push(tagsQuery);
+      } else if (query.$or) {
+        query.$and = [{ $or: query.$or }, tagsQuery];
+        delete query.$or;
+      } else {
+        query.$and = [tagsQuery];
+      }
     }
 
-    // Get total count for pagination
-    const totalCount = await db.collection('ip_assets').countDocuments(query);
-
-    // Fetch IP assets with pagination
+    // Fetch IP assets
     const ipAssets = await db.collection('ip_assets')
       .find(query)
-      .sort({ usageCount: -1, createdAt: -1 }) // Popular first
-      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 })
       .limit(limit)
       .toArray();
 
-    // Get unique categories for filter UI
-    const categories = await db.collection('ip_assets').distinct('category', {
-      $or: [
-        { status: 'listed', isMinted: true },
-        { status: 'minted', minted: true },
-        { minted: true, isPublic: true }
-      ]
-    });
+    console.log(`📚 Found ${ipAssets.length} IP assets`);
+
+    // Normalize IDs and clean up
+const normalizedAssets = ipAssets.map(asset => {
+  const id = asset.id || asset._id?.toString();
+  const displayCategory = asset.systemCategory || asset.category;
+  const displayTags = asset.userTags || asset.tags || [];
+  
+  // Handle owner identification - migrated assets use ownerUsername
+  const ownerId = asset.ownerId || asset.userId || asset.ownerUsername;
+  const ownerName = asset.ownerName || asset.ownerUsername;
+  
+  return {
+    id,
+    _id: asset._id?.toString(),
+    name: asset.name || asset.title,
+    title: asset.title || asset.name,
+    description: asset.description,
+    imageUrl: asset.imageUrl || asset.thumbnailUrl,
+    thumbnailUrl: asset.thumbnailUrl || asset.imageUrl,
+    category: displayCategory,
+    systemCategory: displayCategory,
+    tags: displayTags,
+    userTags: displayTags,
+    ownerId: ownerId,  // Ensure this is always populated
+    userId: ownerId,   // Also set userId for compatibility
+    ownerName: ownerName,
+    ownerUsername: asset.ownerUsername,
+    licensingFee: asset.licensingFee || asset.licenseFeeUsd || 0,
+    status: asset.status,
+    isPublic: asset.isPublic,
+    minted: asset.minted || asset.isMinted,
+    nftAssetId: asset.nftAssetId,
+    createdAt: asset.createdAt
+  };
+});
+
+
+    // Get available categories - check BOTH systemCategory and category fields
+    const categoriesAgg = await db.collection('ip_assets').aggregate([
+      { $match: { isPublic: true } },
+      { $project: {
+        allCategories: {
+          $concatArrays: [
+            // If systemCategory exists and is not null/empty, wrap in array
+            { $cond: [
+              { $and: [
+                { $ifNull: ['$systemCategory', false] },
+                { $ne: ['$systemCategory', ''] }
+              ]},
+              ['$systemCategory'],
+              []
+            ]},
+            // If category exists and is not null/empty, wrap in array
+            { $cond: [
+              { $and: [
+                { $ifNull: ['$category', false] },
+                { $ne: ['$category', ''] }
+              ]},
+              ['$category'],
+              []
+            ]},
+            // If categories array exists and has items, use it
+            { $ifNull: ['$categories', []] }
+          ]
+        }
+      }},
+      { $unwind: { path: '$allCategories', preserveNullAndEmptyArrays: false } },
+      { $group: { _id: '$allCategories' } },
+      { $match: { _id: { $nin: [null, '', []] } } },
+      { $sort: { _id: 1 } }
+    ]).toArray();
+
+    const availableCategories = categoriesAgg.map(c => c._id).filter(Boolean);
+
+    console.log(`📁 Found ${availableCategories.length} unique categories:`, availableCategories);
 
     // Get popular tags
-    const popularTags = await db.collection('ip_assets').aggregate([
-      { $match: { 
-        $or: [
-          { status: 'listed', isMinted: true },
-          { status: 'minted', minted: true },
-          { minted: true, isPublic: true }
-        ]
+    const tagsAgg = await db.collection('ip_assets').aggregate([
+      { $match: { isPublic: true } },
+      { $project: {
+        allTags: {
+          $setUnion: [
+            { $ifNull: ['$userTags', []] },
+            { $ifNull: ['$tags', []] }
+          ]
+        }
       }},
-      { $unwind: '$tags' },
-      { $group: { _id: '$tags', count: { $sum: 1 } } },
+      { $unwind: { path: '$allTags', preserveNullAndEmptyArrays: false } },
+      { $group: { _id: '$allTags', count: { $sum: 1 } } },
+      { $match: { _id: { $nin: [null, ''] } } },
       { $sort: { count: -1 } },
       { $limit: 20 }
     ]).toArray();
 
+    const popularTags = tagsAgg.map(t => ({ tag: t._id, count: t.count }));
+
+    console.log(`🏷️ Found ${popularTags.length} popular tags`);
+
     return NextResponse.json({
       success: true,
-      ipAssets,
-      pagination: {
-        page,
-        limit,
-        totalCount,
-        totalPages: Math.ceil(totalCount / limit)
-      },
+      ipAssets: normalizedAssets,
       filters: {
-        categories: categories.filter(Boolean),
-        popularTags: popularTags.map(t => ({ tag: t._id, count: t.count }))
+        categories: availableCategories,
+        popularTags
+      },
+      stats: {
+        totalDisplayed: normalizedAssets.length,
+        searchTerm: search || null,
+        categoryFilter: category || null,
+        tagFilters: tags.length > 0 ? tags : null
       }
     });
 
   } catch (error) {
     console.error('IP Library API Error:', error);
     return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
+      { error: 'Failed to fetch IP assets', message: error.message },
       { status: 500 }
     );
   }
