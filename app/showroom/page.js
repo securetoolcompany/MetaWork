@@ -73,6 +73,7 @@ export default function ShowroomPage() {
   // Loading state
   const [loading, setLoading] = useState(true);
   const [ipLoading, setIpLoading] = useState(false);
+  const [creatorCategories, setCreatorCategories] = useState(null);
 
   // Fetch products and creators
   useEffect(() => {
@@ -85,6 +86,7 @@ export default function ShowroomPage() {
         if (data.success) {
           setProducts(data.products || []);
           setCreators(data.creators || []);
+          setCreatorCategories(data.creatorCategories || null);
         }
       } catch (error) {
         console.error('Error fetching showroom data:', error);
