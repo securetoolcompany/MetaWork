@@ -282,8 +282,9 @@
 
 ## test_plan:
   current_focus:
-    - "Pool Reinitialization API"
-    - "Claim Page - Pool Reinitialization UI"
+    - "Products List API with Category/Tag Filtering"
+    - "Showroom API with Category/Tag Filtering"
+    - "Product Update API with systemCategory/userTags"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -293,6 +294,124 @@
     - message: "Created /api/ip/reinitialize-pool endpoint and updated claim page UI. The root cause of tokenId=0 is that pools were deployed but the init/create_tokens group transaction failed or was never signed. The reinitialize flow allows users to fix this by signing transactions to init+create_tokens+set_stakeholders. Need Pera Wallet testing to verify. Existing minted IPs have poolAppId but 0 global state keys (empty pool)."
     - agent: "testing"
     - message: "Completed comprehensive testing of Printful EDM integration APIs. All 4 APIs tested successfully: 1) Catalog API works with all query parameters (all=true, category filter, search), 2) EDM Nonce API generates nonces for both anonymous and authenticated users, 3) Collections API properly requires authentication, 4) Create-from-EDM API properly requires authentication and validates tokens. All authentication flows working correctly. 12/12 tests passed (100% success rate)."
+    - agent: "main"
+    - message: "Implemented Category & Tags filtering feature. Created new /api/metawork/products/route.js with GET endpoint supporting systemCategory and userTags filtering. Updated /api/showroom/route.js to support category/tag filters and improved creator fetching to include all IP/product owners. Updated /api/metawork/products/[id]/route.js PUT method to handle systemCategory and userTags. All files pass linting. Need testing of: 1) GET /api/metawork/products with filters, 2) GET /api/showroom with filters, 3) PUT /api/metawork/products/[id] with category/tags."
+
+## backend:
+  - task: "Printful Catalog API"
+    implemented: true
+    working: true
+    file: "/app/app/api/printful/catalog/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created GET endpoint to fetch Printful product catalog. Supports search, category filtering. Returns product details with thumbnails."
+
+  - task: "Printful EDM Nonce API"
+    implemented: true
+    working: true
+    file: "/app/app/api/printful/edm-nonce/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created POST endpoint to generate EDM nonces. Supports both anonymous and authenticated users. Returns nonce for Printful Embedded Design Maker."
+
+  - task: "MetaWork Products Create-from-EDM API"
+    implemented: true
+    working: true
+    file: "/app/app/api/metawork/products/create-from-edm/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Created POST endpoint to save products from EDM designs. Requires auth. Supports create and update. Validates categories (max 3) and normalizes tags."
+        - working: true
+        - agent: "testing"
+        - comment: "Tested POST endpoint authentication. Correctly rejects unauthenticated requests with 401 status. Validates invalid tokens properly. Authentication check happens before field validation as expected. GET endpoint also requires auth and works correctly."
+
+  - task: "Products List API with Category/Tag Filtering"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/metawork/products/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "NEW: Created GET /api/metawork/products endpoint. Supports filtering by systemCategory, userTags, search, status, showroomListed. Returns products with pagination and available filters (categories, popularTags). Includes public-only mode for unauthenticated requests."
+
+  - task: "Showroom API with Category/Tag Filtering"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/showroom/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "UPDATED: Enhanced GET /api/showroom to support systemCategory and userTags filtering via query params. Also returns available categories and popular tags in response. Improved creator fetching to include ALL users who own products or IP assets, not just those with membershipTier."
+
+  - task: "Product Update API with systemCategory/userTags"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/metawork/products/[id]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "UPDATED: Enhanced PUT method to handle systemCategory and userTags fields. Tags and userTags are kept in sync when either is updated."
+
+  - task: "Collections CRUD API"
+    implemented: true
+    working: true
+    file: "/app/app/api/collections/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "Created full CRUD endpoints for collections. GET lists/gets, POST creates, PUT updates, DELETE removes. Syncs product<->collection relationships."
+
+  - task: "Mint V2 API - Sync-First Logic"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/ip/mint-v2/route.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "main"
+        - comment: "Added 'sync' step that checks on-chain state before initializing. If pool already has rev_token_id > 0, skips init and goes to NFT minting or completes."
+        - comment: "Already existed. Backfills token IDs from on-chain pool state."
+
+  - task: "Claimable Tokens API"
+    implemented: true
+    working: true
+    file: "/app/app/api/revenue-tokens/claimable/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+        - agent: "main"
+        - comment: "API works correctly. Returns 0 claimable tokens because tokenId=0 for minted IPs."
+        - working: "partial"
+        - agent: "main"
+        - comment: "Deploy pool works. Init/create_tokens step may be failing silently or user cancelled signing. BigInt fixes applied. Need end-to-end testing with Pera Wallet."
 
 ## known_issues:
   - issue: "2 minted IPs (tytuiyuiyuiyiyytr, rfcvbhgvbn) have revenueTokenAssetId=0"
