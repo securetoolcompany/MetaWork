@@ -261,7 +261,7 @@ export async function GET(request) {
       }},
       { $unwind: '$allCategories' },
       { $group: { _id: '$allCategories' } },
-      { $match: { _id: { $ne: null, $ne: '' } } }
+      { $match: { _id: { $nin: [null, ''] } } }
     ]).toArray();
     
     const availableCategories = categoriesAgg.map(c => c._id).filter(Boolean);
@@ -279,7 +279,7 @@ export async function GET(request) {
       }},
       { $unwind: '$allTags' },
       { $group: { _id: '$allTags', count: { $sum: 1 } } },
-      { $match: { _id: { $ne: null, $ne: '' } } },
+      { $match: { _id: { $nin: [null, ''] } } },
       { $sort: { count: -1 } },
       { $limit: 20 }
     ]).toArray();
