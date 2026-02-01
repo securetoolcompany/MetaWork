@@ -35,6 +35,7 @@ export async function GET(request) {
     const total = await db.collection('products').countDocuments(filter);
     
     return Response.json({
+      success: true,
       products,
       pagination: {
         page,

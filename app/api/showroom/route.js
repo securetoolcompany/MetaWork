@@ -78,6 +78,8 @@ function mapProductImages(product, logDetails = false) {
   };
 }
 
+// ... (keep all your helper functions: normalizeId, normalizeImageUrl, mapProductImages)
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -85,13 +87,11 @@ export async function GET(request) {
     
     const { db } = await connectToDatabase();
     
-    // Base product filter - NO IMAGE FILTER YET (filter in-memory after mapping)
     let productFilter = { 
       status: { $in: ['active', 'live'] },
       isPublic: true
     };
     
-    // Add search if provided
     if (search && search.trim()) {
       const searchRegex = new RegExp(search.trim(), 'i');
       productFilter.$or = [
@@ -103,54 +103,26 @@ export async function GET(request) {
       ];
     }
     
-    // Fetch ALL products (removed .limit(200))
     let products = await db.collection('products')
       .find(productFilter)
       .sort({ createdAt: -1 })
       .toArray();
     
-    console.log(`📦 Found ${products.length} public products (before image filtering)`);
-    
-    // Log first few products for debugging image sources
-    if (products.length > 0) {
-      console.log(`📋 Sample product image sources:`);
-      products.slice(0, 3).forEach((p, i) => {
-        const hasThumbnail = Boolean(p.thumbnailUrl);
-        const hasMockups = Boolean(p.mockupImages && p.mockupImages.length > 0);
-        const hasImageUrl = Boolean(p.imageUrl);
-        const hasImages = Boolean(p.images && p.images.length > 0);
-        console.log(`  ${i+1}. ${(p.title || p.name || 'Unnamed').substring(0, 30)}: thumbnail=${hasThumbnail}, mockups=${hasMockups}, imageUrl=${hasImageUrl}, images=${hasImages}`);
-      });
-    }
-    
-    // Map images for all products (log first 3 for debugging)
     const mappedProducts = products.map((p, i) => mapProductImages(p, i < 3));
-    
-    // Filter for products with valid images (removed .slice(0, 100))
     const validProducts = mappedProducts.filter(p => p.hasValidImage);
     
-    // Also count products without valid images for logging
-    const invalidCount = mappedProducts.filter(p => !p.hasValidImage).length;
-    
-    console.log(`✅ Returning ${validProducts.length} products with valid images (${invalidCount} filtered out)`);
-    
-    // Fetch ALL creators (removed .limit(50))
     const creators = await db.collection('users')
       .find({ 
         membershipTier: { $exists: true, $ne: null },
         username: { $exists: true, $ne: null, $ne: '' }
       })
       .toArray();
-    
-    console.log(`✅ Found ${creators.length} creators`);
 
-    // Normalize all IDs and clean up internal fields
     const normalizedProducts = validProducts.map(p => {
-      // Normalize the raw product first to ensure id is set from _id
       const withId = normalizeId(p);
       
       return {
-        id: withId.id,  // Now guaranteed to exist
+        id: withId.id,
         _id: withId._id,
         title: p.title || p.name,
         name: p.title || p.name,
@@ -165,28 +137,37 @@ export async function GET(request) {
         salesCount: p.sales || p.salesCount || 0,
         baseProduct: p.baseProduct || p.catalogProductName,
         catalogProductName: p.catalogProductName,
-        categories: p.categories,
-        tags: p.tags,
-        createdAt: p.createdAt
+        categories: p.categories || [],
+        tags: p.tags || [],
+        createdAt: p.createdAt,
+        // CRITICAL: Restore these for the frontend components
+        hasValidImage: true, 
+        _imageSource: p._imageSource
       };
     });
     
-    const normalizedCreators = creators.map(c => normalizeId({
-      id: c.id,
-      username: c.username,
-      name: c.name || c.displayName || c.username,
-      displayName: c.displayName || c.name || c.username,
-      avatar: c.avatar || c.avatarUrl,
-      banner: c.banner || c.bannerUrl,
-      bio: c.bio,
-      membershipTier: c.membershipTier,
-      stats: {
-        totalProducts: 0,
-        totalSales: 0,
-        trending: false,
-        featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
-      }
-    }));
+    const normalizedCreators = creators.map(c => {
+      const withId = normalizeId(c);
+      // Calculate real stats for the "Robust" Aisle view
+      const userProducts = normalizedProducts.filter(p => p.userId === withId.id);
+      
+      return {
+        id: withId.id,
+        username: c.username,
+        name: c.name || c.displayName || c.username,
+        displayName: c.displayName || c.name || c.username,
+        avatar: c.avatar || c.avatarUrl,
+        banner: c.banner || c.bannerUrl,
+        bio: c.bio,
+        membershipTier: c.membershipTier,
+        stats: {
+          totalProducts: userProducts.length, // Now dynamic
+          totalSales: userProducts.reduce((sum, p) => sum + (p.salesCount || 0), 0),
+          trending: false,
+          featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
+        }
+      };
+    });
 
     return NextResponse.json({ 
       success: true,

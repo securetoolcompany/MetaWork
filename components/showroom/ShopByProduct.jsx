@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -17,39 +17,25 @@ const productCategories = [
   { id: 'stickers', name: 'Stickers', types: ['Sticker Sheet'] },
 ];
 
-export default function ShopByProduct({ searchQuery }) {
+export default function ShopByProduct({ searchQuery, products = [], loading = false }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('trending');
   
-  // API state
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState(null);
-
-  // Fetch products from API
-  useEffect(() => {
-    async function fetchProducts() {
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/showroom/products?q=${searchQuery}&page=${page}&limit=24`);
-        const data = await res.json();
-        setProducts(data.products || []);
-        setPagination(data.pagination);
-      } catch (error) {
-        console.error('Failed to fetch products:', error);
-        setProducts([]);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchProducts();
-  }, [searchQuery, page]);
-
+  // Filtering logic moved to useMemo to react to prop changes
   const filteredProducts = useMemo(() => {
     let filtered = [...products];
 
-    // Category filter
+    // 1. Search filter (Local filtering of the passed products)
+    if (searchQuery && searchQuery.trim() !== '') {
+      const query = searchQuery.toLowerCase().trim();
+      filtered = filtered.filter(p => 
+        (p.title || p.name || '').toLowerCase().includes(query) ||
+        (p.description || '').toLowerCase().includes(query) ||
+        (p.tags || []).some(tag => tag.toLowerCase().includes(query))
+      );
+    }
+
+    // 2. Category filter
     if (selectedCategory !== 'all') {
       const category = productCategories.find(c => c.id === selectedCategory);
       if (category && category.types) {
@@ -57,7 +43,7 @@ export default function ShopByProduct({ searchQuery }) {
       }
     }
 
-    // Sort
+    // 3. Sort logic
     if (sortBy === 'trending') {
       filtered.sort((a, b) => (b.sales || 0) - (a.sales || 0));
     } else if (sortBy === 'newest') {
@@ -69,14 +55,14 @@ export default function ShopByProduct({ searchQuery }) {
     }
 
     return filtered;
-  }, [products, selectedCategory, sortBy]);
+  }, [products, selectedCategory, sortBy, searchQuery]);
 
   const featuredProducts = useMemo(() => 
     products.slice(0, 4),
     [products]
   );
 
- const trendingProducts = useMemo(() => 
+  const trendingProducts = useMemo(() => 
     [...products]
       .sort((a, b) => (b.sales || 0) - (a.sales || 0))
       .slice(0, 6),
@@ -121,7 +107,7 @@ export default function ShopByProduct({ searchQuery }) {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {dealsProducts.map((product) => (
-                <ProductCard key={product.id} product={product} isDeal discount={product.discount} />
+                <ProductCard key={product.id || product._id} product={product} isDeal discount={product.discount} />
               ))}
             </div>
           </div>
@@ -136,7 +122,7 @@ export default function ShopByProduct({ searchQuery }) {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} featured />
+                <ProductCard key={product.id || product._id} product={product} featured />
               ))}
             </div>
           </div>
@@ -150,8 +136,8 @@ export default function ShopByProduct({ searchQuery }) {
               <h2 className="text-3xl font-bold">Trending Now</h2>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {trendingProducts.slice(0, 6).map((product) => (
-                <ProductCard key={product.id} product={product} />
+              {trendingProducts.map((product) => (
+                <ProductCard key={product.id || product._id} product={product} />
               ))}
             </div>
           </div>
@@ -196,10 +182,10 @@ export default function ShopByProduct({ searchQuery }) {
           </select>
         </div>
 
-        {/* Products Grid with Ads */}
+        {/* Products Grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {filteredProducts.map((product, index) => (
-            <React.Fragment key={product.id}>
+            <React.Fragment key={product.id || product._id}>
               <ProductCard product={product} />
               {(index + 1) % 9 === 0 && index < filteredProducts.length - 1 && (
                 <div className="col-span-2 md:col-span-3">
@@ -216,29 +202,6 @@ export default function ShopByProduct({ searchQuery }) {
             <p className="text-muted-foreground">Try adjusting your filters or search term</p>
           </Card>
         )}
-
-        {/* Pagination */}
-        {pagination && pagination.pages > 1 && (
-          <div className="flex justify-center gap-2 mt-8">
-            <Button
-              variant="outline"
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </Button>
-            <span className="px-4 py-2">
-              Page {page} of {pagination.pages}
-            </span>
-            <Button
-              variant="outline"
-              disabled={page === pagination.pages}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -249,12 +212,12 @@ function ProductCard({ product, featured, isDeal, discount }) {
   const salesCount = product.sales || product.salesCount || 0;
   
   return (
-    <Link href={`/showroom/product/${product.id}`}>
+    <Link href={`/showroom/product/${product.id || product._id}`}>
       <Card className="group overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
         <div className="relative aspect-square overflow-hidden">
           <Image
-            src={product.thumbnailUrl || product.imageUrl || '/placeholder-product.png'}
-            alt={product.title || product.name}
+            src={product.imageUrl || product.thumbnailUrl || '/placeholder-product.png'}
+            alt={product.title || product.name || 'Product'}
             fill
             className="object-cover group-hover:scale-105 transition-transform duration-300"
           />
@@ -285,12 +248,7 @@ function ProductCard({ product, featured, isDeal, discount }) {
           </p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold text-primary">${product.price.toFixed(2)}</span>
-              {isDeal && originalPrice > product.price && (
-                <span className="text-sm text-muted-foreground line-through">
-                  ${originalPrice.toFixed(2)}
-                </span>
-              )}
+              <span className="text-lg font-bold text-primary">${(product.price || 0).toFixed(2)}</span>
             </div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
