@@ -86,10 +86,12 @@ export async function POST(request) {
       );
     }
 
-    // Normalize tags (trim, dedupe)
-    const normalizedTags = Array.isArray(tags)
-      ? [...new Set(tags.filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().toLowerCase()))]
-      : [];
+    // Normalize tags (trim, dedupe) - support both 'tags' and 'userTags'
+    const combinedTags = [...(tags || []), ...(userTags || [])];
+    const normalizedTags = [...new Set(combinedTags.filter(t => typeof t === 'string' && t.trim()).map(t => t.trim().toLowerCase()))];
+    
+    // Determine systemCategory (primary category) - first category in the list
+    const primaryCategory = systemCategory || (normalizedCategories.length > 0 ? normalizedCategories[0] : null);
 
     const { db } = await connectToDatabase();
 
