@@ -204,10 +204,50 @@ export async function GET(request) {
         baseProduct: p.baseProduct || p.catalogProductName,
         catalogProductName: p.catalogProductName,
         categories: p.categories,
+        systemCategory: p.systemCategory,
         tags: p.tags,
+        userTags: p.userTags,
         createdAt: p.createdAt
       };
     });
+    
+    // Get unique categories for filter UI
+    const categoriesAgg = await db.collection('products').aggregate([
+      { $match: { isPublic: true, status: { $in: ['active', 'live'] } } },
+      { $project: { 
+        allCategories: { 
+          $setUnion: [
+            { $ifNull: [{ $cond: [{ $isArray: '$categories' }, '$categories', ['$categories']] }, []] },
+            { $cond: [{ $ifNull: ['$systemCategory', false] }, ['$systemCategory'], []] }
+          ] 
+        } 
+      }},
+      { $unwind: '$allCategories' },
+      { $group: { _id: '$allCategories' } },
+      { $match: { _id: { $ne: null, $ne: '' } } }
+    ]).toArray();
+    
+    const availableCategories = categoriesAgg.map(c => c._id).filter(Boolean);
+
+    // Get popular tags
+    const tagsAgg = await db.collection('products').aggregate([
+      { $match: { isPublic: true, status: { $in: ['active', 'live'] } } },
+      { $project: { 
+        allTags: { 
+          $setUnion: [
+            { $ifNull: ['$tags', []] }, 
+            { $ifNull: ['$userTags', []] }
+          ] 
+        } 
+      }},
+      { $unwind: '$allTags' },
+      { $group: { _id: '$allTags', count: { $sum: 1 } } },
+      { $match: { _id: { $ne: null, $ne: '' } } },
+      { $sort: { count: -1 } },
+      { $limit: 20 }
+    ]).toArray();
+    
+    const popularTags = tagsAgg.map(t => ({ tag: t._id, count: t.count }));
     
     const normalizedCreators = creators.map(c => normalizeId({
       id: c.id,
