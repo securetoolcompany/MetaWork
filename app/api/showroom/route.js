@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 // Helper: Normalize MongoDB _id to id
 function normalizeId(doc) {
   if (!doc) return doc;
+  // Ensure we ALWAYS set doc.id from _id if id doesn't exist
   if (!doc.id && doc._id) {
     doc.id = doc._id.toString();
   }
