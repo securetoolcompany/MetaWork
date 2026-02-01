@@ -174,12 +174,12 @@ export default function ShopByAisle({
   const [displayCount, setDisplayCount] = useState(12);
   const [internalSearch, setInternalSearch] = useState('');
 
-  // Use passed data or defaults
-  const creators = passedCreators || [];
+  // Memoize passed data to prevent unnecessary re-renders
+  const creators = useMemo(() => passedCreators || [], [passedCreators]);
   const loading = passedLoading ?? false;
   
   // Categories from API or defaults
-  const categories = passedCategories || {
+  const categories = useMemo(() => passedCategories || {
     art_styles: [
       { name: 'Anime & Manga', slug: 'anime', iconName: 'Sparkles', color: '#FF1493' },
       { name: 'Graffiti', slug: 'graffiti', iconName: 'Spray', color: '#FF6B35' },
