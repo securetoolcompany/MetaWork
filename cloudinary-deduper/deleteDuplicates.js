@@ -9,57 +9,41 @@ cloudinary.config({
 });
 
 async function deleteDuplicates() {
-  if (!fs.existsSync('duplicates.json')) {
-    console.error('duplicates.json not found. Run findDuplicates.js first.');
+  // Fixed: Check and read the SAME file
+  if (!fs.existsSync('filename_duplicates.json')) {
+    console.error('filename_duplicates.json not found. Run findDuplicates.js first.');
     return;
   }
   
-  const report = JSON.parse(fs.readFileSync('duplicates.json'));
-  const groups = report.groups;
+  // Fixed: Read filename_duplicates.json instead of duplicates.json
+  const duplicates = JSON.parse(fs.readFileSync('filename_duplicates.json'));
   
-  console.log(`Found ${groups.length} duplicate groups to process`);
-  console.log('Keeping HIGHEST RESOLUTION (largest file) in each group...\n');
+  console.log(`Found ${duplicates.length} duplicate files to delete`);
+  console.log('Deleting duplicates while keeping specified originals...\n');
   
   let totalDeleted = 0;
-  let totalKept = 0;
   
-  for (let i = 0; i < groups.length; i++) {
-    const group = groups[i];
-    console.log(`\nGroup ${i + 1}/${groups.length}:`);
+  for (let i = 0; i < duplicates.length; i++) {
+    const item = duplicates[i];
+    console.log(`\n${i + 1}/${duplicates.length}:`);
+    console.log(`  ✓ Keeping: ${item.kept}`);
+    console.log(`  ✗ Deleting: ${item.public_id}`);
     
-    // Sort by file size (bytes), largest first
-    const sortedGroup = [...group].sort((a, b) => b.bytes - a.bytes);
-    
-    const toKeep = sortedGroup[0];
-    const toDelete = sortedGroup.slice(1).map(asset => asset.public_id);
-    
-    console.log(`  ✓ Keeping (largest): ${toKeep.public_id}`);
-    console.log(`    Size: ${Math.round(toKeep.bytes/1024)}KB, Format: ${toKeep.format}`);
-    
-    if (toDelete.length > 0) {
-      console.log(`  ✗ Deleting ${toDelete.length} smaller versions:`);
-      sortedGroup.slice(1).forEach(asset => {
-        console.log(`    - ${asset.public_id} (${Math.round(asset.bytes/1024)}KB)`);
-      });
-      
-      try {
-        const result = await cloudinary.api.delete_resources(toDelete);
-        totalDeleted += toDelete.length;
-        totalKept += 1;
-        console.log(`  ✓ Deleted successfully`);
-      } catch (error) {
-        console.error(`  ✗ Error deleting:`, error.message);
-      }
-      
-      // Add small delay to avoid rate limiting
-      await new Promise(resolve => setTimeout(resolve, 100));
+    try {
+      await cloudinary.api.delete_resources([item.public_id], { resource_type: 'image' });
+      totalDeleted++;
+      console.log(`  ✓ Deleted successfully`);
+    } catch (error) {
+      console.error(`  ✗ Error deleting:`, error.message);
     }
+    
+    // Add small delay to avoid rate limiting
+    await new Promise(resolve => setTimeout(resolve, 100));
   }
   
   console.log(`\n${'='.repeat(60)}`);
   console.log(`✓ Complete!`);
-  console.log(`  Kept: ${totalKept} highest resolution assets`);
-  console.log(`  Deleted: ${totalDeleted} duplicate/lower resolution assets`);
+  console.log(`  Deleted: ${totalDeleted} duplicate files`);
   console.log(`${'='.repeat(60)}`);
 }
 
