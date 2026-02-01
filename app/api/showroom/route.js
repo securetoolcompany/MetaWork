@@ -270,10 +270,16 @@ export async function GET(request) {
       success: true,
       creators: normalizedCreators,
       products: normalizedProducts,
+      filters: {
+        categories: availableCategories,
+        popularTags
+      },
       stats: {
         displayingCreators: normalizedCreators.length,
         displayingProducts: normalizedProducts.length,
-        searchTerm: search || null
+        searchTerm: search || null,
+        categoryFilter: systemCategory || category || null,
+        tagFilters: combinedTags.length > 0 ? combinedTags : null
       }
     });
     
