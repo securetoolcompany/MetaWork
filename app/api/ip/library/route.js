@@ -9,7 +9,6 @@ export async function GET(request) {
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
-    const limit = Math.min(parseInt(searchParams.get('limit') || '100'), 200);
 
     const { db } = await connectToDatabase();
 
@@ -67,11 +66,10 @@ export async function GET(request) {
       }
     }
 
-    // Fetch IP assets
+    // Fetch ALL IP assets (removed .limit())
     const ipAssets = await db.collection('ip_assets')
       .find(query)
       .sort({ createdAt: -1 })
-      .limit(limit)
       .toArray();
 
     console.log(`📚 Found ${ipAssets.length} IP assets`);
