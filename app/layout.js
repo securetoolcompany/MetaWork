@@ -2,8 +2,9 @@
 
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
-import Sidebar from '@/components/layout/Sidebar';
-import Header from '@/components/layout/Header';
+import Sidebar from '@/components/layout/Sidebar.jsx';
+import Header from '@/components/layout/Header.jsx';
+import MobileSidebar from '@/components/layout/MobileSidebar.jsx';
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
