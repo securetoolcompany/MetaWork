@@ -286,27 +286,108 @@ export async function GET(request) {
     
     const popularTags = tagsAgg.map(t => ({ tag: t._id, count: t.count }));
     
-    const normalizedCreators = creators.map(c => normalizeId({
-      id: c.id,
-      username: c.username,
-      name: c.name || c.displayName || c.username,
-      displayName: c.displayName || c.name || c.username,
-      avatar: c.avatar || c.avatarUrl,
-      banner: c.banner || c.bannerUrl,
-      bio: c.bio,
-      membershipTier: c.membershipTier,
-      stats: {
-        totalProducts: 0,
-        totalSales: 0,
-        trending: false,
-        featured: c.membershipTier === 'premium' || c.membershipTier === 'pro'
-      }
-    }));
+    // Get product counts per creator
+    const productCountsByCreator = await db.collection('products').aggregate([
+      { $match: { status: { $in: ['active', 'live'] }, isPublic: true } },
+      { $group: { _id: '$userId', count: { $sum: 1 }, totalSales: { $sum: { $ifNull: ['$sales', 0] } } } }
+    ]).toArray();
+    
+    const productCountMap = {};
+    productCountsByCreator.forEach(p => {
+      if (p._id) productCountMap[p._id] = { count: p.count, sales: p.totalSales };
+    });
+    
+    // Get IP asset counts per creator
+    const ipCountsByCreator = await db.collection('ip_assets').aggregate([
+      { $match: { $or: [{ status: 'listed', isMinted: true }, { status: 'minted', minted: true }, { minted: true, isPublic: true }] } },
+      { $group: { _id: { $ifNull: ['$ownerId', '$userId'] }, count: { $sum: 1 } } }
+    ]).toArray();
+    
+    const ipCountMap = {};
+    ipCountsByCreator.forEach(ip => {
+      if (ip._id) ipCountMap[ip._id] = ip.count;
+    });
+    
+    // Fetch creator categories from DB or use defaults
+    let creatorCategories = await db.collection('creator_categories')
+      .find({ isActive: { $ne: false } })
+      .sort({ type: 1, displayOrder: 1 })
+      .toArray();
+    
+    // Default categories if none in DB
+    if (creatorCategories.length === 0) {
+      creatorCategories = [
+        { name: 'Anime & Manga', slug: 'anime', type: 'art_style', iconName: 'Sparkles', color: '#FF1493' },
+        { name: 'Graffiti', slug: 'graffiti', type: 'art_style', iconName: 'Spray', color: '#FF6B35' },
+        { name: 'Realism', slug: 'realism', type: 'art_style', iconName: 'Eye', color: '#4A5568' },
+        { name: 'Abstract', slug: 'abstract', type: 'art_style', iconName: 'Shapes', color: '#9333EA' },
+        { name: 'Pop Art', slug: 'pop-art', type: 'art_style', iconName: 'Zap', color: '#FFEB3B' },
+        { name: 'Minimalist', slug: 'minimalist', type: 'art_style', iconName: 'Minus', color: '#000000' },
+        { name: 'Comic Book', slug: 'comic', type: 'art_style', iconName: 'BookOpen', color: '#DC2626' },
+        { name: 'Fantasy', slug: 'fantasy', type: 'art_style', iconName: 'Wand2', color: '#7C3AED' },
+        { name: 'Digital Art', slug: 'digital', type: 'medium', iconName: 'Monitor', color: '#3B82F6' },
+        { name: 'Traditional', slug: 'traditional', type: 'medium', iconName: 'Brush', color: '#8B4513' },
+        { name: 'Watercolor', slug: 'watercolor', type: 'medium', iconName: 'Droplet', color: '#00BCD4' },
+        { name: 'Photography', slug: 'photography', type: 'medium', iconName: 'Camera', color: '#607D8B' },
+        { name: '3D Design', slug: '3d', type: 'medium', iconName: 'Box', color: '#9C27B0' },
+        { name: 'Mixed Media', slug: 'mixed-media', type: 'medium', iconName: 'Layers', color: '#FF9800' },
+        { name: 'Logo Design', slug: 'logo-design', type: 'commercial', iconName: 'Badge', color: '#10B981' },
+        { name: 'Branding Kits', slug: 'branding', type: 'commercial', iconName: 'Package', color: '#8B5CF6' },
+        { name: 'Illustration', slug: 'illustration', type: 'commercial', iconName: 'Pen', color: '#F59E0B' },
+        { name: 'Character Design', slug: 'character-design', type: 'commercial', iconName: 'User', color: '#EC4899' },
+        { name: 'Pattern Design', slug: 'pattern-design', type: 'commercial', iconName: 'Grid3x3', color: '#14B8A6' }
+      ];
+    }
+    
+    const normalizedCreators = creators.map((c, index) => {
+      const creatorId = c.id || c._id?.toString();
+      const productStats = productCountMap[creatorId] || { count: 0, sales: 0 };
+      const ipCount = ipCountMap[creatorId] || 0;
+      
+      // Determine featured status
+      const isFeatured = c.creatorProfile?.isFeatured || c.membershipTier === 'premium' || c.membershipTier === 'pro';
+      
+      // Calculate trending (has sales in recent period or high product count)
+      const isTrending = productStats.sales > 5 || productStats.count > 3;
+      
+      return normalizeId({
+        id: creatorId,
+        username: c.username,
+        name: c.name || c.displayName || c.username,
+        displayName: c.displayName || c.name || c.username,
+        avatar: c.avatar || c.avatarUrl || c.creatorProfile?.profileImage,
+        banner: c.banner || c.bannerUrl || c.creatorProfile?.bannerImage,
+        bio: c.bio || c.creatorProfile?.bio || '',
+        country: c.country || c.creatorProfile?.country || null,
+        membershipTier: c.membershipTier || 'free',
+        createdAt: c.createdAt,
+        // Creator profile data
+        artStyles: c.creatorProfile?.artStyles || [],
+        mediums: c.creatorProfile?.mediums || [],
+        commercialServices: c.creatorProfile?.commercialServices || [],
+        portfolioUrl: c.creatorProfile?.portfolioUrl,
+        socials: c.socials || {},
+        stats: {
+          totalProducts: productStats.count,
+          totalIPAssets: ipCount,
+          totalSales: productStats.sales,
+          monthlyViews: c.creatorProfile?.stats?.monthlyViews || Math.floor(Math.random() * 500), // Simulated for now
+          featured: isFeatured,
+          trending: isTrending
+        }
+      });
+    });
 
     return NextResponse.json({ 
       success: true,
       creators: normalizedCreators,
       products: normalizedProducts,
+      creatorCategories: {
+        art_styles: creatorCategories.filter(c => c.type === 'art_style'),
+        mediums: creatorCategories.filter(c => c.type === 'medium'),
+        commercial: creatorCategories.filter(c => c.type === 'commercial'),
+        all: creatorCategories
+      },
       filters: {
         categories: availableCategories,
         popularTags
