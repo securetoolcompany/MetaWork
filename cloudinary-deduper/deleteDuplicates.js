@@ -1,11 +1,11 @@
-require('dotenv').config();
 const cloudinary = require('cloudinary').v2;
 const fs = require('fs');
 
+// Direct configuration
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET
+  cloud_name: 'dplnacuyy',
+  api_key: '679561563472943',
+  api_secret: 'ZttLpCXR6cRrRmsfF2LwY12VMJY'
 });
 
 async function deleteDuplicates() {
@@ -18,32 +18,49 @@ async function deleteDuplicates() {
   const groups = report.groups;
   
   console.log(`Found ${groups.length} duplicate groups to process`);
-  console.log('Keeping first asset in each group, deleting the rest...\n');
+  console.log('Keeping HIGHEST RESOLUTION (largest file) in each group...\n');
   
   let totalDeleted = 0;
+  let totalKept = 0;
   
   for (let i = 0; i < groups.length; i++) {
     const group = groups[i];
     console.log(`\nGroup ${i + 1}/${groups.length}:`);
-    console.log(`  Keeping: ${group[0].public_id}`);
     
-    // Delete all except first
-    const toDelete = group.slice(1).map(asset => asset.public_id);
+    // Sort by file size (bytes), largest first
+    const sortedGroup = [...group].sort((a, b) => b.bytes - a.bytes);
+    
+    const toKeep = sortedGroup[0];
+    const toDelete = sortedGroup.slice(1).map(asset => asset.public_id);
+    
+    console.log(`  ✓ Keeping (largest): ${toKeep.public_id}`);
+    console.log(`    Size: ${Math.round(toKeep.bytes/1024)}KB, Format: ${toKeep.format}`);
     
     if (toDelete.length > 0) {
-      console.log(`  Deleting: ${toDelete.join(', ')}`);
+      console.log(`  ✗ Deleting ${toDelete.length} smaller versions:`);
+      sortedGroup.slice(1).forEach(asset => {
+        console.log(`    - ${asset.public_id} (${Math.round(asset.bytes/1024)}KB)`);
+      });
       
       try {
         const result = await cloudinary.api.delete_resources(toDelete);
         totalDeleted += toDelete.length;
-        console.log(`  ✓ Deleted ${toDelete.length} assets`);
+        totalKept += 1;
+        console.log(`  ✓ Deleted successfully`);
       } catch (error) {
         console.error(`  ✗ Error deleting:`, error.message);
       }
+      
+      // Add small delay to avoid rate limiting
+      await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
   
-  console.log(`\n✓ Complete! Deleted ${totalDeleted} duplicate assets`);
+  console.log(`\n${'='.repeat(60)}`);
+  console.log(`✓ Complete!`);
+  console.log(`  Kept: ${totalKept} highest resolution assets`);
+  console.log(`  Deleted: ${totalDeleted} duplicate/lower resolution assets`);
+  console.log(`${'='.repeat(60)}`);
 }
 
 deleteDuplicates().catch(console.error);
