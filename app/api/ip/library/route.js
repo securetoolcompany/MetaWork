@@ -123,8 +123,8 @@ export async function GET(request) {
     // Merge and dedupe categories
     const categories = [...new Set([...categoryField, ...systemCategoryField])].filter(Boolean);
 
-    // Get popular tags
-    const popularTags = await db.collection('ip_assets').aggregate([
+    // Get popular tags (combining tags and userTags fields)
+    const tagsAggregation = await db.collection('ip_assets').aggregate([
       { $match: { 
         $or: [
           { status: 'listed', isMinted: true },
@@ -132,11 +132,14 @@ export async function GET(request) {
           { minted: true, isPublic: true }
         ]
       }},
-      { $unwind: '$tags' },
-      { $group: { _id: '$tags', count: { $sum: 1 } } },
+      { $project: { allTags: { $setUnion: [{ $ifNull: ['$tags', []] }, { $ifNull: ['$userTags', []] }] } } },
+      { $unwind: '$allTags' },
+      { $group: { _id: '$allTags', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
       { $limit: 20 }
     ]).toArray();
+    
+    const popularTags = tagsAggregation;
 
     return NextResponse.json({
       success: true,
