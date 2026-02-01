@@ -78,8 +78,13 @@ export async function POST(request) {
       ownerWallet,
       name: name.trim(),
       description: description?.trim() || '',
-      category: category || 'artwork',
-      tags: Array.isArray(tags) ? tags.map(t => t.trim().toLowerCase()) : [],
+      
+      // Category system
+      category: validCategory,           // Legacy field for backwards compatibility
+      systemCategory: validCategory,     // NEW: Explicit system category
+      tags: normalizedUserTags,          // Legacy field for backwards compatibility
+      userTags: normalizedUserTags,      // NEW: Explicit user tags
+      
       imageUrl: imageUrl || null,
       thumbnailUrl: thumbnailUrl || imageUrl || null,
       
