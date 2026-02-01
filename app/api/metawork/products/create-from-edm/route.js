@@ -170,10 +170,16 @@ export async function POST(request) {
       catalogVariantIds: catalogVariantIds || [],
       designs: placements || [],
       title,
+      name: title, // Alias for title
       description: description || '',
       price: numericPrice,
+      
+      // Category system
       categories: normalizedCategories,
+      systemCategory: primaryCategory,   // NEW: Primary category
       tags: normalizedTags,
+      userTags: normalizedTags,          // NEW: Keep both in sync
+      
       ipUsages: normalizedIPUsages,
       baseProductCost: baseProductCost !== undefined ? parseFloat(baseProductCost) : 0,
       adminMarkup: adminMarkup !== undefined ? parseFloat(adminMarkup) : 0,
