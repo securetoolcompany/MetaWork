@@ -103,14 +103,25 @@ export async function GET(request) {
       .limit(limit)
       .toArray();
 
-    // Get unique categories for filter UI
-    const categories = await db.collection('ip_assets').distinct('category', {
+    // Get unique categories for filter UI (both category and systemCategory fields)
+    const categoryField = await db.collection('ip_assets').distinct('category', {
       $or: [
         { status: 'listed', isMinted: true },
         { status: 'minted', minted: true },
         { minted: true, isPublic: true }
       ]
     });
+    
+    const systemCategoryField = await db.collection('ip_assets').distinct('systemCategory', {
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true }
+      ]
+    });
+    
+    // Merge and dedupe categories
+    const categories = [...new Set([...categoryField, ...systemCategoryField])].filter(Boolean);
 
     // Get popular tags
     const popularTags = await db.collection('ip_assets').aggregate([
