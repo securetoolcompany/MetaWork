@@ -61,14 +61,35 @@ export async function GET(request) {
       ];
     }
 
-    // Filter by category
-    if (category) {
-      query.category = category;
+    // Filter by category (supports both old 'category' and new 'systemCategory')
+    if (systemCategory) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { systemCategory: systemCategory },
+          { category: systemCategory }
+        ]
+      });
+    } else if (category) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { category: category },
+          { systemCategory: category }
+        ]
+      });
     }
 
-    // Filter by tags
-    if (tags.length > 0) {
-      query.tags = { $in: tags };
+    // Filter by tags (supports both old 'tags' and new 'userTags')
+    const combinedTags = [...new Set([...tags, ...userTags])];
+    if (combinedTags.length > 0) {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { tags: { $in: combinedTags } },
+          { userTags: { $in: combinedTags } }
+        ]
+      });
     }
 
     // Get total count for pagination
