@@ -33,7 +33,9 @@ export async function POST(request) {
       name,
       description,
       category,
+      systemCategory,  // NEW: System category (artwork, logo, pattern, etc.)
       tags,
+      userTags,        // NEW: User-defined tags array
       imageUrl,        // Design preview image URL
       thumbnailUrl,
       licensingFee,    // Suggested licensing fee
@@ -49,6 +51,17 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    
+    // Validate systemCategory against allowed values
+    const allowedCategories = ['artwork', 'logo', 'pattern', 'typography', 'photography', 'illustration', 'other'];
+    const validCategory = systemCategory && allowedCategories.includes(systemCategory.toLowerCase()) 
+      ? systemCategory.toLowerCase() 
+      : (category && allowedCategories.includes(category.toLowerCase()) ? category.toLowerCase() : 'artwork');
+
+    // Normalize user tags
+    const normalizedUserTags = Array.isArray(userTags) 
+      ? userTags.map(t => String(t).trim().toLowerCase()).filter(Boolean)
+      : (Array.isArray(tags) ? tags.map(t => String(t).trim().toLowerCase()).filter(Boolean) : []);
 
     const { db } = await connectToDatabase();
 
