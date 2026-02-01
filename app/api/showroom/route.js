@@ -204,7 +204,7 @@ export async function GET(request) {
     const creators = await db.collection('users')
       .find({ 
         $and: [
-          { username: { $exists: true, $ne: null, $ne: '' } },
+          { username: { $exists: true, $nin: [null, ''] } },
           {
             $or: [
               { id: { $in: allOwnerIds } },
