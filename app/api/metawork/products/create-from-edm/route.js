@@ -117,10 +117,13 @@ export async function POST(request) {
       // Update existing product
       const updateData = {
         title,
+        name: title, // Alias for title
         description: description || '',
         price: numericPrice,
         categories: normalizedCategories,
+        systemCategory: primaryCategory || existingProduct.systemCategory,
         tags: normalizedTags,
+        userTags: normalizedTags,
         designs: placements || existingProduct.designs,
         catalogVariantIds: catalogVariantIds || existingProduct.catalogVariantIds,
         printfulTemplateId: printfulTemplateId || existingProduct.printfulTemplateId,
