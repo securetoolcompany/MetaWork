@@ -171,16 +171,53 @@ export async function GET(request) {
     
     console.log(`✅ Returning ${validProducts.length} products with valid images (${invalidCount} filtered out)`);
     
-    // Fetch creators
+    // Fetch creators - include ALL users who have at least one product OR one IP asset
+    // First get unique userIds from products and IP assets
+    const productOwnerIds = await db.collection('products').distinct('userId', {
+      status: { $in: ['active', 'live'] },
+      isPublic: true
+    });
+    
+    const ipOwnerIds = await db.collection('ip_assets').distinct('ownerId', {
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true }
+      ]
+    });
+    
+    // Also get owners by userId field in ip_assets
+    const ipUserIds = await db.collection('ip_assets').distinct('userId', {
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true }
+      ]
+    });
+    
+    // Combine all unique owner IDs
+    const allOwnerIds = [...new Set([...productOwnerIds, ...ipOwnerIds, ...ipUserIds])].filter(Boolean);
+    
+    console.log(`📊 Found ${allOwnerIds.length} unique content owners`);
+    
+    // Fetch creators who are content owners OR have a membership tier
     const creators = await db.collection('users')
       .find({ 
-        membershipTier: { $exists: true, $ne: null },
-        username: { $exists: true, $ne: null, $ne: '' }
+        $and: [
+          { username: { $exists: true, $ne: null, $ne: '' } },
+          {
+            $or: [
+              { id: { $in: allOwnerIds } },
+              { _id: { $in: allOwnerIds.map(id => id) } },
+              { membershipTier: { $exists: true, $ne: null } }
+            ]
+          }
+        ]
       })
-      .limit(50)
+      .limit(100)
       .toArray();
     
-    console.log(`✅ Found ${creators.length} creators`);
+    console.log(`✅ Found ${creators.length} creators (content owners + members)`);
 
     // Normalize all IDs and clean up internal fields
     const normalizedProducts = validProducts.map(p => {
