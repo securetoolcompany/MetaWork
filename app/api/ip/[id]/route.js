@@ -91,8 +91,31 @@ export async function PUT(request, { params }) {
     if (description !== undefined) updateData.description = description;
     if (licensable !== undefined) updateData.licensable = licensable;
     if (licenseFeeUsd !== undefined) updateData.licenseFeeUsd = licenseFeeUsd;
-    if (tags !== undefined) updateData.tags = tags;
-    if (category !== undefined) updateData.category = category;
+    
+    // Handle tags and userTags
+    if (userTags !== undefined) {
+      const normalizedTags = Array.isArray(userTags) 
+        ? userTags.map(t => String(t).trim().toLowerCase()).filter(Boolean)
+        : [];
+      updateData.userTags = normalizedTags;
+      updateData.tags = normalizedTags; // Keep both in sync
+    } else if (tags !== undefined) {
+      const normalizedTags = Array.isArray(tags) 
+        ? tags.map(t => String(t).trim().toLowerCase()).filter(Boolean)
+        : [];
+      updateData.tags = normalizedTags;
+      updateData.userTags = normalizedTags; // Keep both in sync
+    }
+    
+    // Handle category and systemCategory
+    if (systemCategory !== undefined && allowedCategories.includes(systemCategory.toLowerCase())) {
+      updateData.systemCategory = systemCategory.toLowerCase();
+      updateData.category = systemCategory.toLowerCase(); // Keep both in sync
+    } else if (category !== undefined && allowedCategories.includes(category.toLowerCase())) {
+      updateData.category = category.toLowerCase();
+      updateData.systemCategory = category.toLowerCase(); // Keep both in sync
+    }
+    
     if (isPublic !== undefined) updateData.isPublic = isPublic;
     
     await db.collection('ip_assets').updateOne(
