@@ -103,11 +103,10 @@ export async function GET(request) {
       ];
     }
     
-    // Fetch products (get more to account for filtering)
+    // Fetch ALL products (removed .limit(200))
     let products = await db.collection('products')
       .find(productFilter)
       .sort({ createdAt: -1 })
-      .limit(200)
       .toArray();
     
     console.log(`📦 Found ${products.length} public products (before image filtering)`);
@@ -127,21 +126,20 @@ export async function GET(request) {
     // Map images for all products (log first 3 for debugging)
     const mappedProducts = products.map((p, i) => mapProductImages(p, i < 3));
     
-    // Filter for products with valid images and take top 100
-    const validProducts = mappedProducts.filter(p => p.hasValidImage).slice(0, 100);
+    // Filter for products with valid images (removed .slice(0, 100))
+    const validProducts = mappedProducts.filter(p => p.hasValidImage);
     
     // Also count products without valid images for logging
     const invalidCount = mappedProducts.filter(p => !p.hasValidImage).length;
     
     console.log(`✅ Returning ${validProducts.length} products with valid images (${invalidCount} filtered out)`);
     
-    // Fetch creators
+    // Fetch ALL creators (removed .limit(50))
     const creators = await db.collection('users')
       .find({ 
         membershipTier: { $exists: true, $ne: null },
         username: { $exists: true, $ne: null, $ne: '' }
       })
-      .limit(50)
       .toArray();
     
     console.log(`✅ Found ${creators.length} creators`);
