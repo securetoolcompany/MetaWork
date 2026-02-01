@@ -39,12 +39,9 @@ export async function GET(request) {
     // Build query for listed IP only
     // Support both old format (isMinted, status: 'listed') and new format (minted, status: 'minted')
     const query = {
-      $or: [
-        { status: 'listed', isMinted: true },
-        { status: 'minted', minted: true },
-        { minted: true, isPublic: true }
-      ]
-    };
+  isPublic: true  // User's choice: make this available for licensing
+};
+
 
     // Exclude current user's IP from global view if requested
     if (excludeOwner && currentUserId) {
