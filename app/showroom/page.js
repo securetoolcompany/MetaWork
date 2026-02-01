@@ -726,36 +726,14 @@ export default function ShowroomPage() {
           </div>
         )}
 
-        {/* Aisles View (Placeholder) */}
+        {/* Aisles View - Enhanced Shop by Aisle */}
         {viewMode === 'aisles' && (
-          <div className="text-center py-20">
-            <Users className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
-            <h2 className="text-2xl font-bold mb-2">Shop by Aisle</h2>
-            <p className="text-muted-foreground mb-6">
-              Browse creator storefronts and discover their collections
-            </p>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 max-w-4xl mx-auto">
-              {creators.slice(0, 8).map((creator) => (
-                <Card 
-                  key={creator.id}
-                  className="p-6 text-center cursor-pointer hover:shadow-lg transition-all"
-                  onClick={() => router.push(`/aisle/${creator.username || creator.id}`)}
-                >
-                  <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
-                    <span className="text-2xl font-bold text-white">
-                      {(creator.name || creator.username || '?')[0].toUpperCase()}
-                    </span>
-                  </div>
-                  <h3 className="font-semibold line-clamp-1">
-                    {creator.name || creator.username || 'Creator'}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {creator.membershipTier || 'Creator'}
-                  </p>
-                </Card>
-              ))}
-            </div>
-          </div>
+          <ShopByAisle 
+            searchQuery={searchQuery}
+            creators={creators}
+            creatorCategories={creatorCategories}
+            loading={loading}
+          />
         )}
 
         {/* IP Assets View */}
