@@ -9,11 +9,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
+import { useEffect } from 'react';
 
 export default function Header({ title }) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { accountAddress, isConnected, connect, isConnecting } = useWallet();
+
+  useEffect(() => {
+    console.log('Header: Auth state changed -', { isAuthenticated, user: user?.email });
+  }, [isAuthenticated, user]);
 
   const truncateAddress = (address) => {
     if (!address) return '';
@@ -51,6 +56,11 @@ export default function Header({ title }) {
           </Button>
         </Link>
         
+        {/* Debug info - remove after fixing */}
+        <div className="text-xs text-muted-foreground hidden md:block">
+          Auth: {isAuthenticated ? '✓' : '✗'}
+        </div>
+
         {isAuthenticated ? (
           <Button
             onClick={handleWalletClick}

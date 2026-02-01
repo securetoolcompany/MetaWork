@@ -1,132 +1,115 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 
+
 export const dynamic = 'force-dynamic';
 
-// Helper: Normalize MongoDB _id to id
-function normalizeId(doc) {
-  if (!doc) return doc;
-  if (!doc.id && doc._id) {
-    doc.id = doc._id.toString();
-  }
-  if (doc._id) {
-    doc._id = doc._id.toString();
-  }
-  return doc;
-}
 
 export async function GET(request, { params }) {
+  const { username } = await params;
+  
   try {
-    const { username } = await params;
-    
-    if (!username) {
-      return NextResponse.json(
-        { success: false, error: 'Username is required' },
-        { status: 400 }
-      );
-    }
+    console.log('🔍 Aisle API: Looking for username:', username);
     
     const { db } = await connectToDatabase();
     
-    console.log(`🛒 Aisle API: Looking up creator "${username}"`);
+    // 1. Fetch Creator Profile by username
+    const creator = await db.collection('users').findOne(
+      { username: username },
+      { projection: { password: 0 } }
+    );
     
-    // Find creator by username (case-insensitive)
-    const creator = await db.collection('users').findOne({
-      $or: [
-        { username: username },
-        { username: new RegExp(`^${username}$`, 'i') }
-      ]
-    });
+    console.log('👤 Found creator:', creator ? creator.username : 'NOT FOUND');
     
     if (!creator) {
-      console.log(`❌ Creator not found: ${username}`);
-      return NextResponse.json(
-        { success: false, error: 'Creator not found' },
-        { status: 404 }
-      );
+      console.log('❌ Creator not found for username:', username);
+      return NextResponse.json({ 
+        success: false,
+        error: 'Creator not found' 
+      }, { status: 404 });
     }
     
-    console.log(`✅ Found creator: ${creator.username || creator.name} (id: ${creator.id || creator._id})`);
-    
-    // Get creator's ID for product lookup
-    const creatorId = creator.id || creator._id?.toString();
-    
-    // Find creator's products (public and active)
+    // 2. Fetch Creator's Products using the user's id field
     const products = await db.collection('products')
-      .find({
-        $or: [
-          { userId: creatorId },
-          { creatorId: creatorId },
-          { ownerUsername: username }
-        ],
-        isPublic: true,
+      .find({ 
+        userId: creator.id,
         status: { $in: ['active', 'live'] }
       })
-      .sort({ createdAt: -1 })
-      .limit(50)
       .toArray();
     
-    console.log(`✅ Found ${products.length} products for creator ${username}`);
+    console.log('📦 Found products:', products.length);
     
-    // Find creator's IP assets
+    // 3. Fetch Creator's IP Assets using username
     const ipAssets = await db.collection('ip_assets')
-      .find({
-        $or: [
-          { ownerUsername: username },
-          { userId: creatorId }
-        ]
+      .find({ 
+        ownerUsername: username,
+        status: { $in: ['unminted', 'active'] }
       })
       .sort({ createdAt: -1 })
-      .limit(50)
       .toArray();
     
-    console.log(`✅ Found ${ipAssets.length} IP assets for creator ${username}`);
+    console.log('🎨 Found IP assets:', ipAssets.length);
     
-    // Normalize all documents
-    const normalizedCreator = normalizeId(creator);
-    const normalizedProducts = products.map(normalizeId);
-    const normalizedIpAssets = ipAssets.map(normalizeId);
-    
-    // Get or create aisle settings
-    const aisleSettings = creator.aisleSettings || {
-      theme: 'default',
-      accentColor: '#3b82f6',
-      showBanner: true,
-      showBio: true,
-      showSocials: true,
-      defaultSort: 'newest',
-      collections: []
-    };
-
     return NextResponse.json({
       success: true,
       creator: {
-        id: normalizedCreator.id,
-        username: normalizedCreator.username,
-        name: normalizedCreator.name || normalizedCreator.username,
-        displayName: normalizedCreator.displayName || normalizedCreator.name || normalizedCreator.username,
-        bio: normalizedCreator.bio || '',
-        avatar: normalizedCreator.avatar || normalizedCreator.avatarUrl,
-        banner: normalizedCreator.banner || normalizedCreator.bannerUrl,
-        membershipTier: normalizedCreator.membershipTier,
-        socials: normalizedCreator.socials || {},
-        aisleSettings: aisleSettings,
+        id: creator.id,
+        name: creator.name,
+        username: creator.username,
+        email: creator.email,
+        bio: creator.bio,
+        avatar: creator.avatar,
+        banner: creator.banner,
+        aisleSettings: creator.aisleSettings || {
+          theme: 'dark-professional',
+          accentColor: '#3b82f6',
+          productsPerRow: 4,
+          cardStyle: 'modern',
+          adSettings: { sidebar: true },
+          defaultSort: 'newest',
+          allowReviews: true,
+          showSalesCounter: false
+        },
+        collections: creator.collections || [],
+        verified: creator.membershipTier === 'pro',
         stats: {
-          totalProducts: products.length,
-          totalIP: ipAssets.length,
-          totalSales: products.reduce((sum, p) => sum + (p.sales || p.salesCount || 0), 0)
-        }
+          followers: 0
+        },
+        tagline: creator.bio ? creator.bio.substring(0, 100) : ''
       },
-      products: normalizedProducts,
-      ipAssets: normalizedIpAssets,
-      collections: aisleSettings.collections || []
+      products: products.map(p => ({
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        price: p.price,
+        imageUrl: p.imageUrl || p.thumbnailUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+        thumbnailUrl: p.thumbnailUrl || p.imageUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+        status: p.status,
+        isPublic: p.isPublic,
+        salesCount: p.salesCount || 0,
+        catalogProductName: p.catalogProductName,
+        baseProduct: p.baseProduct,
+        createdAt: p.createdAt
+      })),
+      ipAssets: ipAssets.map(asset => ({
+        _id: asset._id.toString(),
+        title: asset.title,
+        description: asset.description || '',
+        imageUrl: asset.imageUrl,
+        cloudinaryPublicId: asset.cloudinaryPublicId,
+        collection: asset.collection || 'default',
+        tags: asset.tags || [],
+        categories: asset.categories || [],
+        status: asset.status,
+        createdAt: asset.createdAt
+      }))
     });
-    
   } catch (error) {
     console.error('❌ Aisle API Error:', error);
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ 
+      success: false,
+      error: 'Server Error', 
+      details: error.message 
+    }, { status: 500 });
   }
 }

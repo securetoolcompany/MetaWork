@@ -1,10 +1,10 @@
 'use client';
-
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import AisleHeader from '@/components/aisle-public/AisleHeader';
 import AisleCollectionGrid from '@/components/aisle-public/AisleCollectionGrid';
 import AisleProductCard from '@/components/aisle-public/AisleProductCard';
+import AisleIPAssetsSection from '@/components/aisle-public/AisleIPAssetsSection'; // NEW
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 import AisleTipJar from '@/components/aisle-public/AisleTipJar';
 import AisleFooter from '@/components/aisle-public/AisleFooter';
@@ -43,50 +43,69 @@ export default function PublicAislePage() {
   
   const [creator, setCreator] = useState(null);
   const [products, setProducts] = useState([]);
+  const [ipAssets, setIpAssets] = useState([]); // NEW
   const [sortedProducts, setSortedProducts] = useState([]);
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    async function fetchAisleData() {
+    const fetchData = async () => {
       try {
-        setLoading(true);
-        const response = await fetch(`/api/aisle/${username}`);
-        const data = await response.json();
+        const res = await fetch(`/api/aisle/${username}`);
+        if (!res.ok) throw new Error('Failed to load aisle');
+        const data = await res.json();
         
         if (data.success) {
-          // Set creator data with default settings merged
-          const creatorData = {
+          const mergedCreator = {
             ...data.creator,
-            slug: data.creator.username,
-            name: data.creator.displayName || data.creator.name || data.creator.username,
-            avatarUrl: data.creator.avatar,
-            bannerUrl: data.creator.banner || 'https://placehold.co/1200x400/1a1a2e/3b82f6?text=Creator+Banner',
-            aisleSettings: { ...defaultSettings, ...(data.creator.aisleSettings || {}) }
+            banner: data.creator.banner || data.creator.bannerUrl || data.creator.headerImage,
+            avatar: data.creator.avatar || data.creator.avatarUrl || data.creator.profilePicture,
+            aisleSettings: {
+              theme: 'dark-professional',
+              accentColor: '#3b82f6',
+              headerStyle: 'full-banner',
+              tipJarEnabled: true,
+              showSalesCounter: true,
+              defaultSort: 'newest',
+              productsPerRow: 4,
+              cardStyle: 'modern',
+              allowReviews: true,
+              adSettings: {
+                header: false,
+                sidebar: true,
+                footer: false
+              },
+              ...data.creator.aisleSettings
+            },
+            collections: data.creator.collections || []
           };
           
-          setCreator(creatorData);
-          setProducts(data.products || []);
-          setCollections(data.collections || []);
+          setCreator(mergedCreator);
           
-          // Sort products by default sort
-          const sortType = creatorData.aisleSettings?.defaultSort || 'newest';
-          setSortedProducts(sortProducts(data.products || [], sortType));
-        } else {
-          setError(data.error || 'Failed to load aisle');
+          const liveProducts = (data.products || [])
+            .filter(p => (p.status === 'live' || p.status === 'active') && p.isPublic !== false)
+            .map(p => ({
+              ...p,
+              name: p.name || p.title || p.productName || 'Untitled Product'
+            }));
+          
+          setProducts(liveProducts);
+          setCollections(data.collections || []);
+          setIpAssets(data.ipAssets || []); // NEW
+          
+          const defaultSort = mergedCreator.aisleSettings?.defaultSort || 'newest';
+          setSortedProducts(sortProducts(liveProducts, defaultSort));
         }
-      } catch (err) {
-        console.error('Aisle fetch error:', err);
-        setError('Failed to load aisle');
+      } catch (error) {
+        console.error(error);
+        toast.error('Failed to load aisle');
       } finally {
         setLoading(false);
       }
-    }
+    };
     
-    if (username) {
-      fetchAisleData();
-    }
+    if (username) fetchData();
   }, [username]);
 
   const sortProducts = (products, sortType) => {
@@ -95,9 +114,7 @@ export default function PublicAislePage() {
       case 'newest':
         return sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
       case 'best-selling':
-        return sorted.sort((a, b) => (b.sales || b.salesCount || 0) - (a.sales || a.salesCount || 0));
-      case 'trending':
-        return sorted.sort((a, b) => (b.sales || b.salesCount || 0) - (a.sales || a.salesCount || 0));
+        return sorted.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
       case 'price-low':
         return sorted.sort((a, b) => (a.price || 0) - (b.price || 0));
       case 'price-high':
@@ -110,45 +127,36 @@ export default function PublicAislePage() {
   const handleShare = () => {
     const url = window.location.href;
     if (navigator.share) {
-      navigator.share({
-        title: `${creator?.name} - MetaWork`,
-        text: creator?.bio || 'Check out this creator on MetaWork!',
-        url: url
-      });
+      navigator.share({ title: `${creator.name} - MetaWork`, url });
     } else {
       navigator.clipboard.writeText(url);
-      toast.success('Link copied to clipboard!');
+      toast.success('Link copied!');
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center gap-2">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <span className="text-muted-foreground">Loading aisle...</span>
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
       </div>
     );
   }
 
   if (error || !creator) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">
         <div className="text-center">
-          <h1 className="text-4xl font-bold mb-4">Creator Not Found</h1>
-          <p className="text-muted-foreground mb-6">{error || "This aisle doesn't exist or has been removed."}</p>
-          <Button onClick={() => window.location.href = '/showroom'}>
-            Back to Showroom
-          </Button>
+          <h1 className="text-3xl font-bold text-white mb-2">Creator Not Found</h1>
+          <p className="text-gray-400">This aisle doesn't exist.</p>
         </div>
       </div>
     );
   }
 
-  const settings = creator.aisleSettings || defaultSettings;
-
-  // Apply theme
+  const settings = creator.aisleSettings || {};
+  const collections = creator.collections || [];
+  const adSettings = settings.adSettings || {};
+  
   const themeClasses = {
     'dark-professional': 'bg-[#0f172a] text-white',
     'light-modern': 'bg-white text-gray-900',
@@ -160,46 +168,22 @@ export default function PublicAislePage() {
   const themeClass = themeClasses[settings.theme] || themeClasses['default'];
 
   return (
-    <div className={`min-h-screen ${themeClass}`} style={{ '--accent-color': settings.accentColor }}>
-      {/* Share Button - Fixed Top Right */}
-      <div className="fixed top-4 right-4 z-50">
-        <Button
-          onClick={handleShare}
-          size="sm"
-          variant="outline"
-          className="gap-2 bg-background/80 backdrop-blur-sm"
-        >
-          <Share2 className="w-4 h-4" />
-          Share
-        </Button>
-      </div>
+    <div className={`min-h-screen ${themeClass}`}>
+      {/* Share Button */}
+      <Button
+        onClick={handleShare}
+        className="fixed top-20 right-4 z-50 gap-2"
+        style={{ backgroundColor: settings.accentColor }}
+      >
+        <Share2 className="w-4 h-4" />
+        Share
+      </Button>
 
       {/* Header */}
-      <AisleHeader 
-        creator={creator} 
-        settings={settings} 
-      />
-
-      {/* Tip Jar - Header Placement */}
-      {settings.tipJarEnabled && (settings.tipPlacement === 'header' || settings.tipPlacement === 'both') && (
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <AisleTipJar 
-            creator={creator}
-            settings={settings}
-            placement="header"
-          />
-        </div>
-      )}
-
-      {/* Ad Placement - Header */}
-      {settings.adSettings?.header && (
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <AisleAdPlacement type="header" accentColor={settings.accentColor} />
-        </div>
-      )}
+      <AisleHeader creator={creator} settings={settings} />
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         <div className="flex gap-6">
           {/* Sidebar Ads */}
           {settings.adSettings?.sidebar && (
@@ -210,90 +194,84 @@ export default function PublicAislePage() {
             </div>
           )}
 
-          {/* Products Grid */}
+          {/* Main Column */}
           <div className="flex-1">
-            {/* Collections */}
-            {collections.length > 0 ? (
-              collections.map((collection) => (
-                <AisleCollectionGrid
-                  key={collection.id}
-                  collection={collection}
-                  products={products.filter(p => collection.productIds?.includes(p.id))}
-                  settings={settings}
-                  accentColor={settings.accentColor}
-                />
-              ))
-            ) : (
-              /* All Products Grid */
-              <div>
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold">
-                    All Products 
-                    <span className="text-muted-foreground text-lg ml-2">({products.length})</span>
-                  </h2>
-                  <select
-                    className="px-3 py-2 rounded-md border bg-background text-foreground"
-                    value={settings.defaultSort}
-                    onChange={(e) => setSortedProducts(sortProducts(products, e.target.value))}
-                  >
-                    <option value="newest">Newest</option>
-                    <option value="best-selling">Best Selling</option>
-                    <option value="trending">Trending</option>
-                    <option value="price-low">Price: Low to High</option>
-                    <option value="price-high">Price: High to Low</option>
-                  </select>
-                </div>
+            {/* IP Assets Section - SHOWS FIRST */}
+            <AisleIPAssetsSection
+              ipAssets={ipAssets}
+              accentColor={settings.accentColor}
+              productsPerRow={settings.productsPerRow}
+            />
 
-                {sortedProducts.length > 0 ? (
-                  <div 
-                    className="grid gap-6"
-                    style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 3}, minmax(0, 1fr))` }}
-                  >
-                    {sortedProducts.map((product, index) => (
-                      <React.Fragment key={product.id}>
-                        <AisleProductCard
-                          product={product}
-                          cardStyle={settings.cardStyle}
-                          accentColor={settings.accentColor}
-                          showReviews={settings.allowReviews}
-                          showSalesCounter={settings.showSalesCounter}
-                        />
-                        
-                        {/* In-Grid Ad Placement */}
-                        {settings.adSettings?.inGrid && 
-                         (index + 1) % (settings.adSettings?.inGridFrequency || 6) === 0 && 
-                         index < sortedProducts.length - 1 && (
-                          <div className={`col-span-full`}>
-                            <AisleAdPlacement type="in-grid" accentColor={settings.accentColor} />
-                          </div>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                ) : (
-                  /* Empty State */
-                  <div className="text-center py-20 border rounded-lg bg-muted/20">
-                    <p className="text-xl text-muted-foreground">No products available yet.</p>
-                    <p className="text-sm text-muted-foreground mt-2">Check back soon for new items!</p>
-                  </div>
-                )}
-              </div>
+            {/* Product Collections */}
+            {collections.length > 0 ? (
+              collections.map((collection) => {
+                const collectionProducts = products.filter(p =>
+                  collection.productIds?.includes(p.id) ||
+                  collection.productIds?.includes(p._id?.toString())
+                );
+                
+                if (collectionProducts.length === 0) return null;
+                
+                return (
+                  <AisleCollectionGrid
+                    key={collection.id}
+                    collection={collection}
+                    products={collectionProducts}
+                    settings={settings}
+                  />
+                );
+              })
+            ) : (
+/* Fallback: All Products */
+<section className="mb-12">
+  <div className="flex items-center justify-between mb-6">
+    <h2 className="text-2xl font-bold">
+      All Products 
+      <span className="text-gray-400 ml-2">({products.length})</span>
+    </h2>
+    <select
+      className="px-3 py-2 rounded-md border bg-gray-800 text-white"
+      defaultValue={settings.defaultSort}
+      onChange={(e) => setSortedProducts(sortProducts(products, e.target.value))}
+    >
+      <option value="newest">Newest</option>
+      <option value="best-selling">Best Selling</option>
+      <option value="price-low">Price: Low to High</option>
+      <option value="price-high">Price: High to Low</option>
+    </select>
+  </div>
+  
+  {products.length === 0 ? (
+    <p className="text-gray-400 text-center py-12">
+      No products available yet.
+    </p>
+  ) : (
+    <div 
+      className="grid gap-6"
+      style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}
+    >
+      {sortedProducts.map((product) => (
+        <AisleProductCard
+          key={product._id}
+          product={product}
+          settings={settings}
+        />
+      ))}
+    </div>
+  )}
+</section>
+)}
+
+            {/* Inline Tip Jar when sidebar disabled */}
+            {settings.tipJarEnabled && !adSettings.sidebar && (
+              <AisleTipJar creator={creator} accentColor={settings.accentColor} />
             )}
           </div>
         </div>
       </div>
 
-      {/* Tip Jar - Floating Placement */}
-      {settings.tipJarEnabled && (settings.tipPlacement === 'floating' || settings.tipPlacement === 'both') && (
-        <AisleTipJar 
-          creator={creator}
-          settings={settings}
-          placement="floating"
-        />
-      )}
-
-      {/* Footer */}
-      <AisleFooter showPoweredBy={settings.showPoweredBy} />
+      <AisleFooter creator={creator} />
     </div>
   );
 }

@@ -1,102 +1,35 @@
 import { NextResponse } from 'next/server';
-import { verifyToken } from '@/lib/auth';
 
-const PRINTFUL_API_KEY = process.env.PRINTFUL_API_KEY;
-const PRINTFUL_BASE_URL = 'https://api.printful.com';
+export const dynamic = 'force-dynamic';
 
-/**
- * POST /api/printful/edm-nonce
- * Generate a nonce for the Printful Embedded Design Maker
- * Accessible by anonymous AND authenticated users
- */
-export async function POST(request) {
+export async function POST(req) {
   try {
-    const body = await request.json();
-    const { externalProductId, externalCustomerId: providedCustomerId } = body;
+    const { externalProductId, externalCustomerId } = await req.json();
+    let origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL;
+    origin = origin.trim().replace(/\/$/, ""); 
 
-    if (!externalProductId) {
-      return NextResponse.json(
-        { error: 'externalProductId is required' },
-        { status: 400 }
-      );
-    }
-
-    // Try to get authenticated user info
-    let externalCustomerId = providedCustomerId || null;
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
-    
-    if (token) {
-      const decoded = verifyToken(token);
-      if (decoded?.userId) {
-        externalCustomerId = decoded.userId;
-      }
-    }
-
-    // Get IP address and User-Agent for the nonce request
-    const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-                      request.headers.get('x-real-ip') ||
-                      '127.0.0.1';
-    const userAgent = request.headers.get('user-agent') || 'MetaWork/1.0';
-
-    // Build the nonce request payload
-    const noncePayload = {
-      external_product_id: externalProductId,
-      ip_address: ipAddress,
-      user_agent: userAgent
-    };
-
-    // Only include external_customer_id if authenticated
-    if (externalCustomerId) {
-      noncePayload.external_customer_id = externalCustomerId;
-    }
-
-    console.log('Requesting EDM nonce with payload:', {
-      ...noncePayload,
-      ip_address: '***' // redact for logs
-    });
-
-    // Request nonce from Printful
-    const response = await fetch(`${PRINTFUL_BASE_URL}/embedded-designer/nonces`, {
+    const response = await fetch('https://api.printful.com/embedded-designer/nonces', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
-        'Content-Type': 'application/json'
+        'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(noncePayload)
+      cache: 'no-store',
+      body: JSON.stringify({
+        external_product_id: String(externalProductId),
+        external_customer_id: String(externalCustomerId || 'guest'),
+        origin: origin,
+      }),
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Printful Nonce API Error:', response.status, errorText);
-      return NextResponse.json(
-        { error: 'Failed to generate EDM nonce', details: errorText },
-        { status: response.status }
-      );
-    }
 
     const data = await response.json();
-    
-    if (!data.result?.nonce) {
-      console.error('No nonce in response:', data);
-      return NextResponse.json(
-        { error: 'No nonce returned from Printful' },
-        { status: 500 }
-      );
-    }
+    if (!response.ok) return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
 
-    return NextResponse.json({
-      success: true,
-      nonce: data.result.nonce,
-      externalProductId,
-      isAuthenticated: !!externalCustomerId
-    });
+    const token = data.result?.nonce?.nonce;
+    if (!token) return NextResponse.json({ error: 'Token path mismatch' }, { status: 500 });
 
+    return NextResponse.json({ nonce: token, origin: origin });
   } catch (error) {
-    console.error('EDM Nonce API Error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

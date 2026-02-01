@@ -5,49 +5,65 @@ import { getAlgodClient, getTransactionParams, waitForConfirmation } from '@/lib
 // USDC Asset ID on Algorand Testnet
 const USDC_ASSET_ID = parseInt(process.env.USDC_ASSET_ID || '10458941');
 
+// Helper: Safe Uint64 Encoding
+function encodeUint64(num) {
+  try {
+    const n = BigInt(Math.floor(Number(num) || 0));
+    const buf = Buffer.alloc(8);
+    buf.writeBigUInt64BE(n);
+    return new Uint8Array(buf);
+  } catch (e) {
+    console.error("Encoding Error:", e);
+    return new Uint8Array(8); 
+  }
+}
+
 /**
  * GET /api/revenue-pool/claim
- * Get claim information for a user
+ * Get claim information for a user from the Global Pool Box
  */
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const appId = searchParams.get('appId');
     const userAddress = searchParams.get('userAddress');
+    const ipId = searchParams.get('ipId'); // REQUIRED for Global Pool
 
-    if (!appId || !userAddress) {
+    if (!appId || !userAddress || !ipId) {
       return NextResponse.json({ 
-        error: 'appId and userAddress are required' 
+        error: 'appId, ipId, and userAddress are required' 
       }, { status: 400 });
     }
 
     const algodClient = getAlgodClient();
+    const appIndex = parseInt(appId);
 
-    // Get app global state
-    const appInfo = await algodClient.getApplicationByID(parseInt(appId)).do();
-    const globalState = appInfo.params['global-state'] || [];
+    // 1. Read Box State (Global Pool Architecture)
+    // Box Key: "p_" + ipId
+    const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(ipId)]));
 
     let totalDeposited = 0;
     let totalClaimed = 0;
     let revenueTokenId = 0;
-    let ipId = '';
 
-    for (const item of globalState) {
-      const key = Buffer.from(item.key, 'base64').toString();
-      if (key === 'total_deposited') {
-        totalDeposited = item.value.uint || 0;
-      } else if (key === 'total_claimed') {
-        totalClaimed = item.value.uint || 0;
-      } else if (key === 'rev_token_id') {
-        revenueTokenId = item.value.uint || 0;
-      } else if (key === 'ip_id') {
-        ipId = Buffer.from(item.value.bytes, 'base64').toString();
-      }
+    try {
+        const boxVal = await algodClient.getApplicationBoxByName(appIndex, boxName).do();
+        const view = new DataView(boxVal.value.buffer);
+
+        // Parse Box Data (BigEndian)
+        // [0:8] rev_asa_id, [8:16] total_dep, [16:24] total_claimed
+        revenueTokenId = Number(BigInt(view.getBigUint64(0, false)));
+        totalDeposited = Number(BigInt(view.getBigUint64(8, false)));
+        totalClaimed = Number(BigInt(view.getBigUint64(16, false)));
+    } catch (e) {
+        // If box doesn't exist, pool isn't initialized
+        console.warn(`Box not found for IP ${ipId}:`, e.message);
+        return NextResponse.json({ pool: null, error: "Pool not initialized" });
     }
 
     const poolBalance = totalDeposited - totalClaimed;
 
-    // Get user's revenue token balance
+    // 2. Get User's Token Balance
     let userTokenBalance = 0;
     if (revenueTokenId > 0) {
       try {
@@ -61,20 +77,20 @@ export async function GET(request) {
       }
     }
 
-    // Calculate user's share (100 tokens = 100%)
-    const userSharePercentage = userTokenBalance; // Each token = 1%
+    // 3. Calculate Share
+    // Total Supply is fixed at 100 in Global Pool
+    // Formula: (PoolBalance * UserTokens) / 100
     const userShareAmount = Math.floor((poolBalance * userTokenBalance) / 100);
 
     return NextResponse.json({
       success: true,
-      appId: parseInt(appId),
+      appId: appIndex,
       ipId,
       revenueTokenId,
       pool: {
         totalDeposited,
         totalClaimed,
         balance: poolBalance,
-        // Format for display (USDC has 6 decimals)
         totalDepositedFormatted: (totalDeposited / 1000000).toFixed(2),
         totalClaimedFormatted: (totalClaimed / 1000000).toFixed(2),
         balanceFormatted: (poolBalance / 1000000).toFixed(2)
@@ -82,7 +98,6 @@ export async function GET(request) {
       user: {
         address: userAddress,
         tokenBalance: userTokenBalance,
-        sharePercentage: userSharePercentage,
         claimableAmount: userShareAmount,
         claimableFormatted: (userShareAmount / 1000000).toFixed(2)
       }
@@ -103,32 +118,40 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { claimerAddress, appId, amount, userTokenBalance } = body;
+    const { claimerAddress, appId, amount, userTokenBalance, ipId } = body; // ipId required
 
     if (!claimerAddress || !appId || !amount || userTokenBalance === undefined) {
       return NextResponse.json({ 
-        error: 'claimerAddress, appId, amount, and userTokenBalance are required' 
+        error: 'Missing required fields (claimerAddress, appId, amount, userTokenBalance)' 
       }, { status: 400 });
     }
 
-    // Validate address
-    if (!algosdk.isValidAddress(claimerAddress)) {
-      return NextResponse.json({ error: 'Invalid Algorand address' }, { status: 400 });
+    // Try to find ipId if missing (fallback logic, though frontend should send it)
+    let productId = ipId; 
+    if (!productId) {
+        // In Global Pool, we absolutely need the IP ID to find the box
+        return NextResponse.json({ error: "ipId is required for Global Pool claims" }, { status: 400 });
     }
 
     const suggestedParams = await getTransactionParams();
+    const appIndex = parseInt(appId);
 
-    // Create claim transaction
+    // Box Key: "p_" + ipId
+    const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(productId)]));
+
+    // Create claim_revenue transaction
+    // Args: ["claim_revenue", product_id, user_token_balance]
     const claimTxn = algosdk.makeApplicationNoOpTxnFromObject({
       sender: claimerAddress,
       suggestedParams,
-      appIndex: appId,
+      appIndex: appIndex,
       appArgs: [
-        new Uint8Array(Buffer.from('claim')),
-        algosdk.encodeUint64(amount),
-        algosdk.encodeUint64(userTokenBalance)
+        new Uint8Array(Buffer.from('claim_revenue')),
+        new Uint8Array(Buffer.from(productId)),
+        encodeUint64(userTokenBalance)
       ],
-      foreignAssets: [USDC_ASSET_ID]
+      foreignAssets: [USDC_ASSET_ID],
+      boxes: [{ appIndex: appIndex, name: boxName }]
     });
 
     // Encode transaction for signing
@@ -163,16 +186,11 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'signedTxn is required' }, { status: 400 });
     }
 
-    // Decode signed transaction
     const signedTxnBytes = new Uint8Array(Buffer.from(signedTxn, 'base64'));
-
-    // Submit transaction
     const algodClient = getAlgodClient();
     const { txid } = await algodClient.sendRawTransaction(signedTxnBytes).do();
-    
-    console.log('Claim transaction submitted:', txid);
 
-    // Wait for confirmation
+    console.log('Claim transaction submitted:', txid);
     await waitForConfirmation(txid, 10);
 
     return NextResponse.json({

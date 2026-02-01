@@ -1,23 +1,50 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
+import { verifyToken } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * GET /api/ip/library
+ * Get global IP library with filters for Category AND Creator
+ */
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
+    const creator = searchParams.get('creator') || ''; // New creator filter
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '50');
+    const excludeOwner = searchParams.get('excludeOwner'); 
+
+    let currentUserId = null;
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
+    
+    if (token) {
+      try {
+        const decoded = verifyToken(token);
+        currentUserId = decoded?.userId;
+      } catch (e) {}
+    }
 
     const { db } = await connectToDatabase();
 
-    // Build query for public IP assets
     const query = {
-      isPublic: true
+      $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true },
+        { status: 'active', isPublic: true }
+      ]
     };
 
-    // Search filter
+    if (excludeOwner && currentUserId) {
+      query.ownerId = { $ne: currentUserId };
+    }
+
     if (search) {
       const searchRegex = new RegExp(search, 'i');
       query.$or = [
@@ -65,126 +92,71 @@ export async function GET(request) {
         query.$and = [tagsQuery];
       }
     }
+    
+    // Filter by Creator
+if (creator && creator !== 'all') {
+  if (query.$and) {
+    query.$and.push({ ownerName: creator });
+  } else {
+    query.ownerName = creator;
+  }
+}
 
-    // Fetch ALL IP assets (removed .limit())
+
+    const totalCount = await db.collection('ip_assets').countDocuments(query);
+
     const ipAssets = await db.collection('ip_assets')
       .find(query)
-      .sort({ createdAt: -1 })
+      .sort({ usageCount: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
       .toArray();
 
-    console.log(`📚 Found ${ipAssets.length} IP assets`);
-
-    // Normalize IDs and clean up
-const normalizedAssets = ipAssets.map(asset => {
-  const id = asset.id || asset._id?.toString();
-  const displayCategory = asset.systemCategory || asset.category;
-  const displayTags = asset.userTags || asset.tags || [];
-  
-  // Handle owner identification - migrated assets use ownerUsername
-  const ownerId = asset.ownerId || asset.userId || asset.ownerUsername;
-  const ownerName = asset.ownerName || asset.ownerUsername;
-  
-  return {
-    id,
+    // Get filters: Categories and Creators
+    const categories = await db.collection('ip_assets').distinct('category', query);
+    
+    // Get distinct creators (owners) for the dropdown
+    const creators = await db.collection('ip_assets').distinct('ownerName', {
+       // We use the base query (public/listed) but ignore specific filters to populate the full list
+       $or: [
+        { status: 'listed', isMinted: true },
+        { status: 'minted', minted: true },
+        { minted: true, isPublic: true },
+        { status: 'active', isPublic: true }
+      ]
+    });
+    
+return NextResponse.json({
+  success: true,
+  ipAssets: ipAssets.map(asset => ({
+    id: asset.id || asset._id?.toString(),
     _id: asset._id?.toString(),
     name: asset.name || asset.title,
     title: asset.title || asset.name,
     description: asset.description,
-    imageUrl: asset.imageUrl || asset.thumbnailUrl,
-    thumbnailUrl: asset.thumbnailUrl || asset.imageUrl,
-    category: displayCategory,
-    systemCategory: displayCategory,
-    tags: displayTags,
-    userTags: displayTags,
-    ownerId: ownerId,  // Ensure this is always populated
-    userId: ownerId,   // Also set userId for compatibility
-    ownerName: ownerName,
-    ownerUsername: asset.ownerUsername,
-    licensingFee: asset.licensingFee || asset.licenseFeeUsd || 0,
+    imageUrl: asset.imageUrl,
+    category: asset.category,
+    tags: asset.tags || [],
+    ownerId: asset.ownerId,
+    ownerName: asset.ownerName,
+    licensingFee: asset.licensingFee || 0,
     status: asset.status,
-    isPublic: asset.isPublic,
-    minted: asset.minted || asset.isMinted,
-    nftAssetId: asset.nftAssetId,
+    minted: asset.minted,
     createdAt: asset.createdAt
-  };
+  })),
+  pagination: {
+    page,
+    limit,
+    totalCount,
+    totalPages: Math.ceil(totalCount / limit)
+  },
+  filters: {
+    categories: categories.filter(Boolean),
+    creators: creators.filter(Boolean).sort(),
+    popularTags: [] 
+  }
 });
 
-
-    // Get available categories - check BOTH systemCategory and category fields
-    const categoriesAgg = await db.collection('ip_assets').aggregate([
-      { $match: { isPublic: true } },
-      { $project: {
-        allCategories: {
-          $concatArrays: [
-            // If systemCategory exists and is not null/empty, wrap in array
-            { $cond: [
-              { $and: [
-                { $ifNull: ['$systemCategory', false] },
-                { $ne: ['$systemCategory', ''] }
-              ]},
-              ['$systemCategory'],
-              []
-            ]},
-            // If category exists and is not null/empty, wrap in array
-            { $cond: [
-              { $and: [
-                { $ifNull: ['$category', false] },
-                { $ne: ['$category', ''] }
-              ]},
-              ['$category'],
-              []
-            ]},
-            // If categories array exists and has items, use it
-            { $ifNull: ['$categories', []] }
-          ]
-        }
-      }},
-      { $unwind: { path: '$allCategories', preserveNullAndEmptyArrays: false } },
-      { $group: { _id: '$allCategories' } },
-      { $match: { _id: { $nin: [null, '', []] } } },
-      { $sort: { _id: 1 } }
-    ]).toArray();
-
-    const availableCategories = categoriesAgg.map(c => c._id).filter(Boolean);
-
-    console.log(`📁 Found ${availableCategories.length} unique categories:`, availableCategories);
-
-    // Get popular tags
-    const tagsAgg = await db.collection('ip_assets').aggregate([
-      { $match: { isPublic: true } },
-      { $project: {
-        allTags: {
-          $setUnion: [
-            { $ifNull: ['$userTags', []] },
-            { $ifNull: ['$tags', []] }
-          ]
-        }
-      }},
-      { $unwind: { path: '$allTags', preserveNullAndEmptyArrays: false } },
-      { $group: { _id: '$allTags', count: { $sum: 1 } } },
-      { $match: { _id: { $nin: [null, ''] } } },
-      { $sort: { count: -1 } },
-      { $limit: 20 }
-    ]).toArray();
-
-    const popularTags = tagsAgg.map(t => ({ tag: t._id, count: t.count }));
-
-    console.log(`🏷️ Found ${popularTags.length} popular tags`);
-
-    return NextResponse.json({
-      success: true,
-      ipAssets: normalizedAssets,
-      filters: {
-        categories: availableCategories,
-        popularTags
-      },
-      stats: {
-        totalDisplayed: normalizedAssets.length,
-        searchTerm: search || null,
-        categoryFilter: category || null,
-        tagFilters: tags.length > 0 ? tags : null
-      }
-    });
 
   } catch (error) {
     console.error('IP Library API Error:', error);

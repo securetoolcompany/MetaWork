@@ -52,8 +52,7 @@ export default function ProfileViewMode({ data }) {
               <Button 
                 style={{ backgroundColor: data.accentColor || '#3b82f6' }}
                 onClick={() => {
-                  // Navigate to aisle - using slug if available, otherwise username
-                  const aisleSlug = data.slug || 'rogue-combat-club'; // Default to mock slug
+                  const aisleSlug = data.username; // Always use username for aisle URL
                   window.location.href = `/aisle/${aisleSlug}`;
                 }}
               >

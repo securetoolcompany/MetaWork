@@ -16,7 +16,6 @@ import { Tag, Ticket, QrCode, Calendar as CalendarIcon, Plus, Edit, Trash2, Copy
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import QRCodeGenerator from '@/components/promotions/QRCodeGenerator';
-import Header from '@/components/layout/Header';
 
 export default function PromotionsPage() {
   const [activeTab, setActiveTab] = useState('sales');
@@ -59,8 +58,7 @@ export default function PromotionsPage() {
 
   return (
     <div className="flex-1 flex flex-col min-h-screen">
-      <Header title="Promotions & Marketing" />
-
+      
       <div className="flex-1 p-4 md:p-8">
         <div className="max-w-7xl mx-auto">
           <div className="mb-6">
