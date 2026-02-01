@@ -148,8 +148,12 @@ export async function GET(request) {
 
     // Normalize all IDs and clean up internal fields
     const normalizedProducts = validProducts.map(p => {
-      const normalized = normalizeId({
-        id: p.id,
+      // Normalize the raw product first to ensure id is set from _id
+      const withId = normalizeId(p);
+      
+      return {
+        id: withId.id,  // Now guaranteed to exist
+        _id: withId._id,
         title: p.title || p.name,
         name: p.title || p.name,
         description: p.description,
@@ -166,10 +170,7 @@ export async function GET(request) {
         categories: p.categories,
         tags: p.tags,
         createdAt: p.createdAt
-      });
-      // Remove internal debug field
-      delete normalized._imageSource;
-      return normalized;
+      };
     });
     
     const normalizedCreators = creators.map(c => normalizeId({
