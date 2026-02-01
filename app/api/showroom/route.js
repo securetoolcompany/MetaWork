@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 // Helper: Normalize MongoDB _id to id
 function normalizeId(doc) {
   if (!doc) return doc;
+  // Ensure we ALWAYS set doc.id from _id if id doesn't exist
   if (!doc.id && doc._id) {
     doc.id = doc._id.toString();
   }
@@ -15,23 +16,65 @@ function normalizeId(doc) {
   return doc;
 }
 
-// Helper: Map product images from various fields
-function mapProductImages(product) {
-  // Priority: thumbnailUrl > mockupImages[0] > imageUrl > images[0]
-  const imageUrl = 
-    product.thumbnailUrl || 
-    (product.mockupImages && product.mockupImages[0]) || 
-    product.imageUrl || 
-    (product.images && product.images[0]) ||
-    null;
+/**
+ * Helper: Normalize image URL - adds https: prefix if needed
+ */
+function normalizeImageUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
   
-  const allImages = product.mockupImages || product.images || [];
+  // Add https: prefix if URL starts with //
+  if (trimmed.startsWith('//')) {
+    return 'https:' + trimmed;
+  }
+  
+  return trimmed;
+}
+
+/**
+ * Helper: Map product images from various fields
+ * Priority: thumbnailUrl > mockupImages[0] > imageUrl > images[0]
+ * More lenient validation - accepts any non-empty string
+ */
+function mapProductImages(product, logDetails = false) {
+  let imageUrl = null;
+  let imageSource = 'none';
+  
+  // Try thumbnailUrl first
+  if (product.thumbnailUrl && typeof product.thumbnailUrl === 'string' && product.thumbnailUrl.trim()) {
+    imageUrl = normalizeImageUrl(product.thumbnailUrl);
+    imageSource = 'thumbnailUrl';
+  }
+  // Try mockupImages array
+  else if (product.mockupImages && product.mockupImages.length > 0 && product.mockupImages[0]) {
+    imageUrl = normalizeImageUrl(product.mockupImages[0]);
+    imageSource = 'mockupImages[0]';
+  }
+  // Try imageUrl
+  else if (product.imageUrl && typeof product.imageUrl === 'string' && product.imageUrl.trim()) {
+    imageUrl = normalizeImageUrl(product.imageUrl);
+    imageSource = 'imageUrl';
+  }
+  // Try images array
+  else if (product.images && product.images.length > 0 && product.images[0]) {
+    imageUrl = normalizeImageUrl(product.images[0]);
+    imageSource = 'images[0]';
+  }
+  
+  // Check if we have a valid image (any non-empty string is valid)
+  const hasValidImage = Boolean(imageUrl && imageUrl.length > 0);
+  
+  if (logDetails) {
+    console.log(`  📸 Product ${product.id || product._id}: imageSource=${imageSource}, hasValidImage=${hasValidImage}`);
+  }
   
   return {
     ...product,
     imageUrl,  // Normalized primary image
-    images: allImages,  // All available images
-    hasValidImage: Boolean(imageUrl && typeof imageUrl === 'string' && imageUrl.match(/^https?:\/\//))
+    images: product.mockupImages || product.images || [],
+    hasValidImage,
+    _imageSource: imageSource  // For debugging
   };
 }
 
@@ -69,23 +112,28 @@ export async function GET(request) {
     
     console.log(`📦 Found ${products.length} public products (before image filtering)`);
     
-    // Log sample product to see field names
+    // Log first few products for debugging image sources
     if (products.length > 0) {
-      const sample = products[0];
-      console.log(`📋 Sample product fields:`, {
-        id: sample.id || sample._id,
-        hasImageUrl: !!sample.imageUrl,
-        hasThumbnailUrl: !!sample.thumbnailUrl,
-        hasMockupImages: !!(sample.mockupImages && sample.mockupImages.length),
-        mockupImagesCount: sample.mockupImages?.length || 0
+      console.log(`📋 Sample product image sources:`);
+      products.slice(0, 3).forEach((p, i) => {
+        const hasThumbnail = Boolean(p.thumbnailUrl);
+        const hasMockups = Boolean(p.mockupImages && p.mockupImages.length > 0);
+        const hasImageUrl = Boolean(p.imageUrl);
+        const hasImages = Boolean(p.images && p.images.length > 0);
+        console.log(`  ${i+1}. ${(p.title || p.name || 'Unnamed').substring(0, 30)}: thumbnail=${hasThumbnail}, mockups=${hasMockups}, imageUrl=${hasImageUrl}, images=${hasImages}`);
       });
     }
     
-    // Map images and filter for valid ones
-    const mappedProducts = products.map(mapProductImages);
+    // Map images for all products (log first 3 for debugging)
+    const mappedProducts = products.map((p, i) => mapProductImages(p, i < 3));
+    
+    // Filter for products with valid images and take top 100
     const validProducts = mappedProducts.filter(p => p.hasValidImage).slice(0, 100);
     
-    console.log(`✅ Returning ${validProducts.length} products with valid images`);
+    // Also count products without valid images for logging
+    const invalidCount = mappedProducts.filter(p => !p.hasValidImage).length;
+    
+    console.log(`✅ Returning ${validProducts.length} products with valid images (${invalidCount} filtered out)`);
     
     // Fetch creators
     const creators = await db.collection('users')
@@ -98,26 +146,32 @@ export async function GET(request) {
     
     console.log(`✅ Found ${creators.length} creators`);
 
-    // Normalize all IDs
-    const normalizedProducts = validProducts.map(p => normalizeId({
-      id: p.id,
-      title: p.title || p.name,
-      name: p.title || p.name,
-      description: p.description,
-      imageUrl: p.imageUrl,
-      images: p.images,
-      price: p.price,
-      userId: p.userId,
-      status: p.status,
-      isPublic: p.isPublic,
-      sales: p.sales || p.salesCount || 0,
-      salesCount: p.sales || p.salesCount || 0,
-      baseProduct: p.baseProduct || p.catalogProductName,
-      catalogProductName: p.catalogProductName,
-      categories: p.categories,
-      tags: p.tags,
-      createdAt: p.createdAt
-    }));
+    // Normalize all IDs and clean up internal fields
+    const normalizedProducts = validProducts.map(p => {
+      // Normalize the raw product first to ensure id is set from _id
+      const withId = normalizeId(p);
+      
+      return {
+        id: withId.id,  // Now guaranteed to exist
+        _id: withId._id,
+        title: p.title || p.name,
+        name: p.title || p.name,
+        description: p.description,
+        imageUrl: p.imageUrl,
+        images: p.images,
+        price: p.price,
+        userId: p.userId,
+        status: p.status,
+        isPublic: p.isPublic,
+        sales: p.sales || p.salesCount || 0,
+        salesCount: p.sales || p.salesCount || 0,
+        baseProduct: p.baseProduct || p.catalogProductName,
+        catalogProductName: p.catalogProductName,
+        categories: p.categories,
+        tags: p.tags,
+        createdAt: p.createdAt
+      };
+    });
     
     const normalizedCreators = creators.map(c => normalizeId({
       id: c.id,
