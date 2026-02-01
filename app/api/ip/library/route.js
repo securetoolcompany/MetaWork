@@ -14,7 +14,9 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
+    const systemCategory = searchParams.get('systemCategory') || ''; // NEW: Filter by system category
     const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
+    const userTags = searchParams.get('userTags')?.split(',').filter(Boolean) || []; // NEW: Filter by user tags
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
     const excludeOwner = searchParams.get('excludeOwner'); // Exclude own IP from global view
