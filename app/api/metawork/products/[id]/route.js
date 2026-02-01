@@ -105,8 +105,23 @@ export async function PUT(request, { params }) {
         ? tags.map(t => t.trim().toLowerCase()).filter(Boolean)
         : [];
     }
+    // NEW: Handle userTags (keep both tags and userTags in sync)
+    if (userTags !== undefined) {
+      const normalizedUserTags = Array.isArray(userTags) 
+        ? userTags.map(t => t.trim().toLowerCase()).filter(Boolean)
+        : [];
+      updateData.userTags = normalizedUserTags;
+      // Also update tags if not explicitly provided
+      if (tags === undefined) {
+        updateData.tags = normalizedUserTags;
+      }
+    }
     if (categories !== undefined) {
       updateData.categories = Array.isArray(categories) ? categories : [];
+    }
+    // NEW: Handle systemCategory (primary category)
+    if (systemCategory !== undefined) {
+      updateData.systemCategory = systemCategory || null;
     }
     if (isPublic !== undefined) updateData.isPublic = isPublic;
     if (showroomListed !== undefined) updateData.showroomListed = showroomListed;
