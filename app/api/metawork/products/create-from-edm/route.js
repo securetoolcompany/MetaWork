@@ -44,7 +44,9 @@ export async function POST(request) {
       description,
       price,
       categories,
+      systemCategory,         // NEW: Primary category from CATEGORY_ID_MAP
       tags,
+      userTags,               // NEW: User-defined custom tags
       ipUsages,               // Array of { ipAssetId, name, licensingFee, quantity, imageUrl }
       baseProductCost,        // Cost of the blank product
       adminMarkup             // Admin markup amount
