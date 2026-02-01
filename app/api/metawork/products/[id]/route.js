@@ -72,7 +72,9 @@ export async function PUT(request, { params }) {
       description,
       price,
       tags,
+      userTags,          // NEW: User-defined custom tags
       categories,
+      systemCategory,    // NEW: Primary category
       isPublic,
       showroomListed,
       status
