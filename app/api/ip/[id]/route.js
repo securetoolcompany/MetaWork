@@ -70,7 +70,10 @@ export async function PUT(request, { params }) {
     
     const { id } = params;
     const body = await request.json();
-    const { name, description, licensable, licenseFeeUsd, tags, category, isPublic } = body;
+    const { name, description, licensable, licenseFeeUsd, tags, userTags, category, systemCategory, isPublic } = body;
+    
+    // Validate systemCategory if provided
+    const allowedCategories = ['artwork', 'logo', 'pattern', 'typography', 'photography', 'illustration', 'other'];
     
     const { db } = await connectToDatabase();
     
