@@ -51,21 +51,41 @@ export async function POST(request, { params }) {
     console.log('Creating minting transactions for existing IP:', {
       ipId: id,
       name: ipAsset.name,
-      wallet: user.walletAddress
+      wallet: user.walletAddress,
+      systemCategory: ipAsset.systemCategory || ipAsset.category,
+      userTags: ipAsset.userTags || ipAsset.tags
     });
-    
+
+    // Prepare metadata with category and tags
+    const metadata = {
+      name: ipAsset.name,
+      description: ipAsset.description || '',
+      systemCategory: ipAsset.systemCategory || ipAsset.category || 'uncategorized',
+      userTags: ipAsset.userTags || ipAsset.tags || [],
+      image: ipAsset.imageUrl,
+      properties: {
+        category: ipAsset.systemCategory || ipAsset.category || 'uncategorized',
+        tags: (ipAsset.userTags || ipAsset.tags || []).join(','),
+        licensingFee: ipAsset.licensingFee || ipAsset.licenseFeeUsd || 0,
+        sourceType: ipAsset.sourceType || 'upload'
+      }
+    };
+
     // Create the atomic transaction group (NFT + Revenue Tokens)
     const unitName = ipAsset.name.substring(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const { txnBytesBase64, nftTxnIndex, revTokenTxnIndex } = await createIPMintingTransactionGroup(
-      user.walletAddress,
-      {
-        name: ipAsset.name,
-        unitName: unitName || 'IPNFT',
-        metadataUrl: ipAsset.metadataUrl,
-        metadataHash: ipAsset.metadataHash,
-        ipAssetId: id
-      }
-    );
+    const { txnBytesBase64, nftTxnIndex, revTokenTxnIndex } =
+      await createIPMintingTransactionGroup(
+        user.walletAddress,
+        {
+          name: ipAsset.name,
+          unitName: unitName || 'IPNFT',
+          metadataUrl: ipAsset.metadataUrl,
+          metadataHash: ipAsset.metadataHash,
+          ipAssetId: id,
+          // NEW: embed structured metadata for downstream use
+          metadata
+        }
+      );
     
     console.log('Created minting transaction group with', txnBytesBase64.length, 'transactions');
     

@@ -82,6 +82,9 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
+    // Public API: only category and tags
+    const category = searchParams.get('category') || '';
+    const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
     
     const { db } = await connectToDatabase();
     
@@ -102,6 +105,28 @@ export async function GET(request) {
         { categories: searchRegex }
       ];
     }
+
+    // Category filter (maps to systemCategory + categories)
+    if (category) {
+      productFilter.$and = productFilter.$and || [];
+      productFilter.$and.push({
+        $or: [
+          { systemCategory: category },
+          { categories: category }
+        ]
+      });
+    }
+
+    // Tags filter (maps to tags + userTags)
+    if (tags.length > 0) {
+      productFilter.$and = productFilter.$and || [];
+      productFilter.$and.push({
+        $or: [
+          { tags: { $in: tags } },
+          { userTags: { $in: tags } }
+        ]
+      });
+    }
     
     // Fetch products (get more to account for filtering)
     let products = await db.collection('products')
@@ -120,7 +145,10 @@ export async function GET(request) {
         const hasMockups = Boolean(p.mockupImages && p.mockupImages.length > 0);
         const hasImageUrl = Boolean(p.imageUrl);
         const hasImages = Boolean(p.images && p.images.length > 0);
-        console.log(`  ${i+1}. ${(p.title || p.name || 'Unnamed').substring(0, 30)}: thumbnail=${hasThumbnail}, mockups=${hasMockups}, imageUrl=${hasImageUrl}, images=${hasImages}`);
+        console.log(
+          `  ${i+1}. ${(p.title || p.name || 'Unnamed').substring(0, 30)}: ` +
+          `thumbnail=${hasThumbnail}, mockups=${hasMockups}, imageUrl=${hasImageUrl}, images=${hasImages}`
+        );
       });
     }
     
@@ -135,7 +163,7 @@ export async function GET(request) {
     
     console.log(`✅ Returning ${validProducts.length} products with valid images (${invalidCount} filtered out)`);
     
-    // Fetch creators
+    // Fetch creators: simple membership + username (no aisle logic here)
     const creators = await db.collection('users')
       .find({ 
         membershipTier: { $exists: true, $ne: null },
@@ -168,7 +196,9 @@ export async function GET(request) {
         baseProduct: p.baseProduct || p.catalogProductName,
         catalogProductName: p.catalogProductName,
         categories: p.categories,
+        systemCategory: p.systemCategory,
         tags: p.tags,
+        userTags: p.userTags,
         createdAt: p.createdAt
       };
     });
@@ -190,14 +220,58 @@ export async function GET(request) {
       }
     }));
 
+    // Category list for filters (from Emergent's aggregation, but aligned with product schema)
+    const categoriesAgg = await db.collection('products').aggregate([
+      { $match: { isPublic: true, status: { $in: ['active', 'live'] } } },
+      { $project: { 
+        allCategories: { 
+          $setUnion: [
+            { $ifNull: [{ $cond: [{ $isArray: '$categories' }, '$categories', ['$categories']] }, []] },
+            { $cond: [{ $ifNull: ['$systemCategory', false] }, ['$systemCategory'], []] }
+          ] 
+        } 
+      }},
+      { $unwind: '$allCategories' },
+      { $group: { _id: '$allCategories' } },
+      { $match: { _id: { $nin: [null, ''] } } }
+    ]).toArray();
+    
+    const availableCategories = categoriesAgg.map(c => c._id).filter(Boolean);
+
+    // Popular tags (tags + userTags)
+    const tagsAgg = await db.collection('products').aggregate([
+      { $match: { isPublic: true, status: { $in: ['active', 'live'] } } },
+      { $project: { 
+        allTags: { 
+          $setUnion: [
+            { $ifNull: ['$tags', []] }, 
+            { $ifNull: ['$userTags', []] }
+          ] 
+        } 
+      }},
+      { $unwind: '$allTags' },
+      { $group: { _id: '$allTags', count: { $sum: 1 } } },
+      { $match: { _id: { $nin: [null, ''] } } },
+      { $sort: { count: -1 } },
+      { $limit: 20 }
+    ]).toArray();
+    
+    const popularTags = tagsAgg.map(t => ({ tag: t._id, count: t.count }));
+
     return NextResponse.json({ 
       success: true,
       creators: normalizedCreators,
       products: normalizedProducts,
+      filters: {
+        categories: availableCategories,
+        popularTags
+      },
       stats: {
         displayingCreators: normalizedCreators.length,
         displayingProducts: normalizedProducts.length,
-        searchTerm: search || null
+        searchTerm: search || null,
+        categoryFilter: category || null,
+        tagFilters: tags.length > 0 ? tags : null
       }
     });
     
