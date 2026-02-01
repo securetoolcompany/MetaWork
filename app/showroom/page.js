@@ -53,7 +53,7 @@ export default function ShowroomPage() {
   const [products, setProducts] = useState([]);
   const [creators, setCreators] = useState([]);
   const [ipAssets, setIpAssets] = useState([]);
-  const [ipCategories, setIpCategories] = useState([]);
+  const [ipCategories, setIpCategories] = useState(['All']); // Start with 'All'
   
   // Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,21 +96,30 @@ export default function ShowroomPage() {
     fetchShowroomData();
   }, []);
 
-  // Fetch IP assets when switching to IP view
+  // Fetch IP assets when switching to IP view OR when category filter changes
   useEffect(() => {
     async function fetchIPAssets() {
       if (viewMode !== 'ip') return;
       
       try {
         setIpLoading(true);
-        const response = await fetch('/api/ip/library');
+        
+        // Build query string with category filter if not 'All'
+        const params = new URLSearchParams();
+        if (ipCategoryFilter !== 'All') {
+          params.append('category', ipCategoryFilter);
+        }
+        
+        const response = await fetch(`/api/ip/library?${params.toString()}`);
         const data = await response.json();
         
         if (data.success) {
           setIpAssets(data.ipAssets || []);
-          // Extract unique categories
-          const categories = [...new Set((data.ipAssets || []).map(ip => ip.category).filter(Boolean))];
-          setIpCategories(['All', ...categories]);
+          
+          // Set categories from API filters (only on initial load when filter is 'All')
+          if (ipCategoryFilter === 'All' && data.filters?.categories) {
+            setIpCategories(['All', ...data.filters.categories]);
+          }
         }
       } catch (error) {
         console.error('Error fetching IP assets:', error);
@@ -120,7 +129,7 @@ export default function ShowroomPage() {
     }
     
     fetchIPAssets();
-  }, [viewMode]);
+  }, [viewMode, ipCategoryFilter]);
 
   // Filter products by category and subcategory
   const filterProductsByCategory = useCallback((items, mainCategory, subcategory) => {
@@ -171,7 +180,7 @@ export default function ShowroomPage() {
     if (selectedCreator !== 'all') {
       filtered = filtered.filter(item => {
         if (isIP) {
-          return item.ownerUsername === selectedCreator || item.userId === selectedCreator;
+          return item.ownerId === selectedCreator || item.userId === selectedCreator;
         }
         return item.userId === selectedCreator;
       });
@@ -196,16 +205,10 @@ export default function ShowroomPage() {
     return applyFilters(categoryFiltered);
   }, [products, schoolFilter, filterProductsByCategory, applyFilters]);
 
-  // Filtered IP assets
+  // Filtered IP assets (search + creator only, category is handled by API)
   const filteredIPAssets = useMemo(() => {
-    let filtered = applyFilters(ipAssets, true);
-    
-    if (ipCategoryFilter !== 'All') {
-      filtered = filtered.filter(ip => ip.category === ipCategoryFilter);
-    }
-    
-    return filtered;
-  }, [ipAssets, ipCategoryFilter, applyFilters]);
+    return applyFilters(ipAssets, true);
+  }, [ipAssets, applyFilters]);
 
   // Stats
   const stats = useMemo(() => ({
@@ -274,6 +277,7 @@ export default function ShowroomPage() {
   const IPAssetCard = ({ ip }) => {
     const [imgError, setImgError] = useState(false);
     const imageUrl = ip.imageUrl || ip.thumbnailUrl;
+    const displayCategory = ip.systemCategory || ip.category;
     
     return (
       <Card 
@@ -296,9 +300,9 @@ export default function ShowroomPage() {
               <span className="text-xs text-muted-foreground">IP Asset</span>
             </div>
           )}
-          {ip.category && (
+          {displayCategory && (
             <Badge className="absolute top-2 left-2 bg-purple-500/90 text-white text-xs">
-              {ip.category}
+              {displayCategory}
             </Badge>
           )}
         </div>
@@ -307,7 +311,7 @@ export default function ShowroomPage() {
             {ip.name || 'Untitled IP'}
           </h3>
           <p className="text-sm text-muted-foreground mb-2">
-            by {ip.ownerUsername || ip.creatorName || 'Unknown'}
+            by {ip.ownerName || ip.ownerUsername || 'Unknown'}
           </p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1 text-green-500">
@@ -477,7 +481,7 @@ export default function ShowroomPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Creator</p>
-                  <p className="font-semibold">{selectedIP.ownerUsername || selectedIP.creatorName || 'Unknown'}</p>
+                  <p className="font-semibold">{selectedIP.ownerName || selectedIP.ownerUsername || 'Unknown'}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-muted-foreground">Licensing Fee</p>
@@ -487,10 +491,10 @@ export default function ShowroomPage() {
                 </div>
               </div>
               
-              {selectedIP.category && (
+              {(selectedIP.systemCategory || selectedIP.category) && (
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Category</p>
-                  <Badge variant="secondary">{selectedIP.category}</Badge>
+                  <Badge variant="secondary">{selectedIP.systemCategory || selectedIP.category}</Badge>
                 </div>
               )}
               
@@ -501,11 +505,11 @@ export default function ShowroomPage() {
                 </div>
               )}
               
-              {selectedIP.tags?.length > 0 && (
+              {(selectedIP.userTags?.length > 0 || selectedIP.tags?.length > 0) && (
                 <div>
                   <p className="text-sm text-muted-foreground mb-2">Tags</p>
                   <div className="flex flex-wrap gap-1">
-                    {selectedIP.tags.map((tag, i) => (
+                    {(selectedIP.userTags || selectedIP.tags || []).map((tag, i) => (
                       <Badge key={i} variant="outline" className="text-xs">{tag}</Badge>
                     ))}
                   </div>
@@ -765,7 +769,7 @@ export default function ShowroomPage() {
               count={filteredIPAssets.length}
             />
             
-            {/* IP Category Tabs */}
+            {/* IP Category Tabs - Now using real categories from API */}
             {ipCategories.length > 1 && (
               <SubcategoryTabs 
                 categories={ipCategories}
