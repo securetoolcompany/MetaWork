@@ -11,7 +11,7 @@ import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 
 const productCategories = [
   { id: 'all', name: 'All Products' },
-  { id: 'apparel', name: 'Apparel', types: ["Men's T-Shirt", "Women's T-Shirt", "Unisex Hoodie"] },
+  { id: 'apparel', name: 'Apparel', types: ["Men's T-Shirt", "Women's T-Shirt", "Unisex Hoodie", "Unisex Heavy Cotton Tee | Gildan 5000", "Unisex Performance Crew Neck T-Shirt | A4 N3142"] },
   { id: 'accessories', name: 'Accessories', types: ['Tote Bag'] },
   { id: 'home', name: 'Home & Living', types: ['11oz Mug'] },
   { id: 'stickers', name: 'Stickers', types: ['Sticker Sheet'] },
@@ -76,7 +76,7 @@ export default function ShopByProduct({ searchQuery }) {
     [products]
   );
 
-  const trendingProducts = useMemo(() => 
+ const trendingProducts = useMemo(() => 
     [...products]
       .sort((a, b) => (b.sales || 0) - (a.sales || 0))
       .slice(0, 6),
@@ -168,7 +168,7 @@ export default function ShopByProduct({ searchQuery }) {
                 onClick={() => setSelectedCategory(cat.id)}
               >
                 {cat.name}
-                {selectedCategory === cat.id && cat.types && (
+                {selectedCategory === cat.id && (
                   <Badge className="ml-2" variant="secondary">
                     {filteredProducts.length}
                   </Badge>
@@ -213,7 +213,7 @@ export default function ShopByProduct({ searchQuery }) {
         {filteredProducts.length === 0 && !loading && (
           <Card className="p-12 text-center">
             <h3 className="text-xl font-semibold mb-2">No products found</h3>
-            <p className="text-muted-foreground">Try adjusting your filters</p>
+            <p className="text-muted-foreground">Try adjusting your filters or search term</p>
           </Card>
         )}
 

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { creatorProfiles } from '@/lib/mock-data';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -10,119 +9,147 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  ArrowLeft,
-  ShoppingCart,
-  Star,
-  TrendingUp,
-  Heart,
-  Share2,
-  Check,
-  Loader2,
-} from 'lucide-react';
+import { ArrowLeft, ShoppingCart, Star, TrendingUp, Heart, Share2, Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 import ShowroomNav from '@/components/showroom/ShowroomNav';
 import { useCart } from '@/lib/CartContext';
 
+const productSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const productColors = [
+  { name: 'Black', hex: '#000000' },
+  { name: 'White', hex: '#FFFFFF' },
+  { name: 'Navy', hex: '#1e3a8a' },
+  { name: 'Red', hex: '#dc2626' },
+  { name: 'Green', hex: '#16a34a' },
+];
+
+// Reviews will come from API in future, keeping mock for now
+const mockReviews = [
+  { id: 1, author: 'Sarah M.', rating: 5, date: '2024-01-15', comment: 'Amazing quality! The design is even better in person. Highly recommend!', verified: true },
+  { id: 2, author: 'Mike R.', rating: 5, date: '2024-01-12', comment: 'Perfect fit and the print quality is outstanding. Will definitely buy more!', verified: true },
+  { id: 3, author: 'Emma L.', rating: 4, date: '2024-01-10', comment: 'Great product! Only wish it came in more colors.', verified: true },
+  { id: 4, author: 'Alex K.', rating: 5, date: '2024-01-08', comment: 'Fast shipping and excellent customer service. Love the design!', verified: false },
+];
+
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const productId = params.id;
   const { addToCart } = useCart();
-
+  
   const [product, setProduct] = useState(null);
+  const [creator, setCreator] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedSize, setSelectedSize] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
+  const [error, setError] = useState(null);
+  
+  const [selectedSize, setSelectedSize] = useState('M');
+  const [selectedColor, setSelectedColor] = useState(productColors[0]);
   const [quantity, setQuantity] = useState(1);
   const [isFavorited, setIsFavorited] = useState(false);
 
-  // Fetch product from DB (via API) to get Creator-Set Price and Live Specs
+  // Fetch product from API
   useEffect(() => {
-    async function getProductData() {
+    async function fetchProduct() {
       try {
-        const res = await fetch(`/api/metawork/products/${params.id}`);
-        const data = await res.json();
-
+        setLoading(true);
+        const response = await fetch(`/api/products/${productId}`);
+        const data = await response.json();
+        
         if (data.success) {
-          const p = data.product || null;
-          setProduct(p);
-
-          if (p && Array.isArray(p.variants) && p.variants.length > 0) {
-            setSelectedSize(p.variants[0].size || 'OS');
-            setSelectedColor(p.variants[0].color || 'Default');
-          }
+          setProduct(data.product);
+          setCreator(data.creator);
+          setRelatedProducts(data.relatedProducts || []);
         } else {
-          toast.error('Product not found');
+          setError(data.error || 'Product not found');
         }
       } catch (err) {
         console.error('Error fetching product:', err);
-        toast.error('Failed to load product data');
+        setError('Failed to load product');
       } finally {
         setLoading(false);
       }
     }
-
-    if (params && params.id) {
-      getProductData();
+    
+    if (productId) {
+      fetchProduct();
     }
-  }, [params?.id]);
-
-  const creator = creatorProfiles[0]; // Logic for specific creator would go here
+  }, [productId]);
 
   const handleAddToCart = () => {
     if (!product) return;
     addToCart(product, {
       size: selectedSize,
       color: selectedColor,
-      quantity,
-      price: product.price,
+      quantity: quantity,
     });
-    toast.success('Added to cart');
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground font-medium">
-          Fetching live availability...
-        </p>
-      </div>
-    );
-  }
-
-  if (!product) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-4xl font-bold mb-4">Product Not Found</h1>
-          <Link href="/showroom">
-            <Button>Back to Showroom</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // Derive safe image src and alt from both API + seeded fields
-  const imageSrc =
-    product.imageUrl ||
-    product.thumbnail_url ||
-    product.image ||
-    product.thumbnailUrl ||
-    (Array.isArray(product.mockupImages) ? product.mockupImages[0] : null) ||
-    null;
-
-  const imageAlt = product.name || product.title || 'Product image';
-  const productTitle = product.name || product.title || 'Product';
+  const handleShare = () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      navigator.share({
+        title: product?.title || product?.name || 'Product',
+        text: `Check out this product on MetaWork Showroom!`,
+        url: url
+      });
+    } else {
+      navigator.clipboard.writeText(url);
+      toast.success('Link copied to clipboard!');
+    }
+  };
 
   // Simple derived value instead of useMemo
   const uniqueSizes = (product.variants || [])
     .map((v) => v.size)
     .filter(Boolean)
     .filter((value, index, self) => self.indexOf(value) === index);
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ShowroomNav />
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <span className="ml-2 text-muted-foreground">Loading product...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Error or not found state
+  if (error || !product) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ShowroomNav />
+        <div className="flex items-center justify-center py-24">
+          <div className="text-center">
+            <h1 className="text-4xl font-bold mb-4">Product Not Found</h1>
+            <p className="text-muted-foreground mb-6">{error || "This product doesn't exist or has been removed."}</p>
+            <Link href="/showroom">
+              <Button>Back to Showroom</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Get product display values
+  const productName = product.title || product.name || 'Product';
+  const productPrice = product.price || 0;
+  const productImage = product.imageUrl || '/placeholder.png';
+  const productDescription = product.description || 'This unique design combines style and comfort. Perfect for everyday wear or special occasions.';
+  const productBaseType = product.baseProduct || product.catalogProductName || 'Product';
+  const salesCount = product.salesCount || 0;
+  const creatorSlug = creator?.username || creator?.id || 'unknown';
+
+  // Calculate average rating from reviews
+  const averageRating = mockReviews.length > 0 
+  ? mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length 
+  : 4.8;
 
   return (
     <div className="min-h-screen bg-background">
@@ -135,7 +162,7 @@ export default function ProductDetailPage() {
             Showroom
           </Link>
           <span>/</span>
-          <span className="text-foreground">{productTitle}</span>
+          <span className="text-foreground">{productName}</span>
         </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
@@ -143,19 +170,33 @@ export default function ProductDetailPage() {
             <div className="grid md:grid-cols-2 gap-8 mb-12">
               {/* Product Image Display */}
               <div className="space-y-4">
-                <div className="relative aspect-square rounded-lg overflow-hidden bg-muted border">
-                  {imageSrc ? (
+                <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                  {productImage ? (
                     <Image
-                      src={imageSrc}
-                      alt={imageAlt}
+                      src={productImage}
+                      alt={productName}
                       fill
                       className="object-cover"
                       priority
-                      sizes="(min-width: 1024px) 400px, 100vw"
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-                      No image available
+                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                      No Image
+                    </div>
+                  )}
+                  {salesCount > 20 && (
+                    <Badge className="absolute top-4 right-4 bg-red-500 text-white">
+                      🔥 Trending
+                    </Badge>
+                  )}
+                </div>
+                {/* Thumbnail Gallery */}
+                <div className="grid grid-cols-4 gap-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="relative aspect-square rounded-md overflow-hidden border-2 border-primary cursor-pointer bg-muted">
+                      {productImage && (
+                        <Image src={productImage} alt={`View ${i}`} fill className="object-cover" />
+                      )}
                     </div>
                   )}
                 </div>
@@ -164,23 +205,35 @@ export default function ProductDetailPage() {
               {/* Product Information and Controls */}
               <div className="space-y-6">
                 <div>
-                  <h1 className="text-3xl font-bold mb-2">{productTitle}</h1>
-                  <p className="text-muted-foreground capitalize">
-                    {product.type || product.printfulCategory || 'Apparel'}
-                  </p>
+                  <h1 className="text-3xl font-bold mb-2">{productName}</h1>
+                  <p className="text-muted-foreground">{productBaseType}</p>
+                </div>
+
+                {/* Rating */}
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`w-5 h-5 ${
+                          star <= Math.round(averageRating)
+                            ? 'fill-yellow-400 text-yellow-400'
+                            : 'text-gray-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-semibold">{averageRating.toFixed(1)}</span>
+                  <span className="text-muted-foreground">({mockReviews.length} reviews)</span>
+                  <span className="text-muted-foreground">•</span>
+                  <span className="text-muted-foreground">{salesCount} sold</span>
                 </div>
 
                 {/* Price: Derived from Creator's DB entry */}
                 <div className="flex items-baseline gap-3">
-                  <span className="text-4xl font-bold text-primary">
-                    ${Number(product.price || 0).toFixed(2)}
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className="bg-primary/5 text-primary border-primary/20"
-                  >
-                    Creator Original
-                  </Badge>
+                  <span className="text-4xl font-bold text-primary">${productPrice.toFixed(2)}</span>
+                  <span className="text-xl text-muted-foreground line-through">${(productPrice * 1.3).toFixed(2)}</span>
+                  <Badge variant="secondary">Save 30%</Badge>
                 </div>
 
                 <Separator />
@@ -245,8 +298,7 @@ export default function ProductDetailPage() {
                     onClick={handleAddToCart}
                   >
                     <ShoppingCart className="w-5 h-5 mr-2" />
-                    Add to Cart — $
-                    {(Number(product.price || 0) * quantity).toFixed(2)}
+                    Add to Cart - ${(productPrice * quantity).toFixed(2)}
                   </Button>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -277,6 +329,24 @@ export default function ProductDetailPage() {
                     </Button>
                   </div>
                 </div>
+
+                {/* Navigation Buttons */}
+                <div className="grid grid-cols-2 gap-3 pt-4">
+                  <Link href="/showroom">
+                    <Button variant="outline" className="w-full gap-2">
+                      <ArrowLeft className="w-4 h-4" />
+                      Back to Showroom
+                    </Button>
+                  </Link>
+                  {creator && (
+                    <Link href={`/aisle/${creatorSlug}`}>
+                      <Button variant="outline" className="w-full gap-2">
+                        Visit Creator's Aisle
+                        <TrendingUp className="w-4 h-4" />
+                      </Button>
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -289,14 +359,9 @@ export default function ProductDetailPage() {
 
               <TabsContent value="details" className="mt-6">
                 <Card className="p-6">
-                  <h3 className="text-lg font-semibold mb-4">
-                    Live Product Specifications
-                  </h3>
-                  <div className="prose prose-sm max-w-none text-muted-foreground">
-                    {product.description ||
-                      'Crafted with precision using the MetaWork creator engine and fulfilled via the global Printful network.'}
-                  </div>
-                  <div className="mt-8 grid grid-cols-2 gap-6 text-sm border-t pt-6">
+                  <h3 className="text-lg font-semibold mb-4">Product Description</h3>
+                  <p className="text-muted-foreground mb-4">{productDescription}</p>
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <span className="font-bold text-foreground block mb-1">
                         Fulfillment
@@ -325,25 +390,81 @@ export default function ProductDetailPage() {
                 </Card>
               </TabsContent>
             </Tabs>
+
+            {/* Related Products */}
+            {relatedProducts.length > 0 && (
+              <div>
+                <h3 className="text-2xl font-bold mb-6">You May Also Like</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {relatedProducts.map((relatedProduct) => (
+                    <Link key={relatedProduct.id} href={`/showroom/product/${relatedProduct.id}`}>
+                      <Card className="group overflow-hidden cursor-pointer transition-all hover:shadow-lg">
+                        <div className="relative aspect-square overflow-hidden bg-muted">
+                          {relatedProduct.imageUrl ? (
+                            <Image
+                              src={relatedProduct.imageUrl}
+                              alt={relatedProduct.name || relatedProduct.title || 'Product'}
+                              fill
+                              className="object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                              No Image
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <h4 className="font-semibold text-sm mb-1 line-clamp-1">
+                            {relatedProduct.name || relatedProduct.title || 'Product'}
+                          </h4>
+                          <p className="text-lg font-bold text-primary">
+                            ${(relatedProduct.price || 0).toFixed(2)}
+                          </p>
+                        </div>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Sidebar: Creator Engagement and Ads */}
-          <div className="hidden lg:block w-72 flex-shrink-0">
-            <div className="sticky top-24 space-y-6">
+          {/* Sidebar */}
+          <div className="hidden lg:block w-64 flex-shrink-0">
+            <div className="sticky top-20 space-y-6">
               <AisleAdPlacement type="sidebar" accentColor="#3b82f6" />
-              <Card className="p-5 border-primary/10 bg-primary/[0.02]">
-                <h4 className="font-bold text-foreground mb-3">
-                  The Creator
-                </h4>
-                <p className="text-sm text-muted-foreground leading-relaxed mb-5">
-                  {creator.bio}
-                </p>
-                <Link href={`/aisle/${creator.slug}`}>
-                  <Button variant="default" className="w-full gap-2">
-                    Visit Aisle <TrendingUp className="w-4 h-4" />
-                  </Button>
-                </Link>
-              </Card>
+              
+              {/* Creator Info Card */}
+              {creator && (
+                <Card className="p-4">
+                  <h4 className="font-semibold mb-3">About the Creator</h4>
+                  <Link href={`/aisle/${creatorSlug}`}>
+                    <div className="flex items-center gap-3 mb-3 cursor-pointer hover:opacity-80">
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-muted">
+                        {creator.avatar ? (
+                          <Image src={creator.avatar} alt={creator.name || 'Creator'} fill className="object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">
+                            {(creator.name || 'C')[0]}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-semibold">{creator.name || creator.username || 'Creator'}</p>
+                        <p className="text-xs text-muted-foreground">@{creator.username || 'creator'}</p>
+                      </div>
+                    </div>
+                  </Link>
+                  {creator.bio && (
+                    <p className="text-sm text-muted-foreground mb-3">{creator.bio}</p>
+                  )}
+                  <Link href={`/aisle/${creatorSlug}`}>
+                    <Button variant="outline" size="sm" className="w-full">
+                      Visit Aisle
+                    </Button>
+                  </Link>
+                </Card>
+              )}
             </div>
           </div>
         </div>

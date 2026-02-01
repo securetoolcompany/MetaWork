@@ -3,6 +3,41 @@ const nextConfig = {
   output: 'standalone',
   images: {
     unoptimized: true,
+    remotePatterns: [
+      // ... existing patterns
+      {
+        protocol: 'https',
+        hostname: 'files.cdn.printful.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.printful.com',
+        pathname: '/**',
+      },
+    ],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'securemetawork.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.cloudinary.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'placehold.co',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.unsplash.com',
+        pathname: '/**',
+      },
+    ],
   },
   serverExternalPackages: ['mongodb'],  // Moved from experimental
   turbopack: {},  // Enables Turbopack cleanly

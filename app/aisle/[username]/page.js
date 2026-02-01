@@ -13,6 +13,30 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import React from 'react';
 
+// Default aisle settings
+const defaultSettings = {
+  theme: 'dark-professional',
+  accentColor: '#3b82f6',
+  showBanner: true,
+  showBio: true,
+  showSocials: true,
+  defaultSort: 'newest',
+  productsPerRow: 3,
+  cardStyle: 'standard',
+  allowReviews: true,
+  showSalesCounter: true,
+  tipJarEnabled: false,
+  tipPlacement: 'floating',
+  showPoweredBy: true,
+  adSettings: {
+    header: true,
+    sidebar: true,
+    inGrid: true,
+    inGridFrequency: 6
+  },
+  collections: []
+};
+
 export default function PublicAislePage() {
   const params = useParams();
   const username = params.username;
@@ -21,7 +45,9 @@ export default function PublicAislePage() {
   const [products, setProducts] = useState([]);
   const [ipAssets, setIpAssets] = useState([]); // NEW
   const [sortedProducts, setSortedProducts] = useState([]);
+  const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -65,6 +91,7 @@ export default function PublicAislePage() {
             }));
           
           setProducts(liveProducts);
+          setCollections(data.collections || []);
           setIpAssets(data.ipAssets || []); // NEW
           
           const defaultSort = mergedCreator.aisleSettings?.defaultSort || 'newest';
@@ -85,7 +112,7 @@ export default function PublicAislePage() {
     const sorted = [...products];
     switch (sortType) {
       case 'newest':
-        return sorted.reverse();
+        return sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
       case 'best-selling':
         return sorted.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0));
       case 'price-low':
@@ -115,7 +142,7 @@ export default function PublicAislePage() {
     );
   }
 
-  if (!creator) {
+  if (error || !creator) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">
         <div className="text-center">
@@ -128,16 +155,17 @@ export default function PublicAislePage() {
 
   const settings = creator.aisleSettings || {};
   const collections = creator.collections || [];
+  const adSettings = settings.adSettings || {};
   
   const themeClasses = {
     'dark-professional': 'bg-[#0f172a] text-white',
     'light-modern': 'bg-white text-gray-900',
     'bold-vibrant': 'bg-[#1a1a2e] text-white',
-    'monochrome': 'bg-black text-white'
+    'monochrome': 'bg-black text-white',
+    'default': 'bg-background text-foreground'
   };
-  
-  const themeClass = themeClasses[settings.theme] || themeClasses['dark-professional'];
-  const adSettings = settings.adSettings || {};
+
+  const themeClass = themeClasses[settings.theme] || themeClasses['default'];
 
   return (
     <div className={`min-h-screen ${themeClass}`}>
@@ -157,14 +185,13 @@ export default function PublicAislePage() {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
         <div className="flex gap-6">
-          {/* Sidebar with Tip Jar */}
-          {adSettings.sidebar && (
-            <aside className="hidden lg:block w-80 flex-shrink-0 space-y-6">
-              {settings.tipJarEnabled && (
-                <AisleTipJar creator={creator} accentColor={settings.accentColor} />
-              )}
-              <AisleAdPlacement type="sidebar" />
-            </aside>
+          {/* Sidebar Ads */}
+          {settings.adSettings?.sidebar && (
+            <div className="hidden lg:block w-64 flex-shrink-0">
+              <div className="sticky top-4">
+                <AisleAdPlacement type="sidebar" accentColor={settings.accentColor} />
+              </div>
+            </div>
           )}
 
           {/* Main Column */}
@@ -196,26 +223,45 @@ export default function PublicAislePage() {
                 );
               })
             ) : (
-              /* Fallback: All Products */
-              <section className="mb-12">
-                <h2 className="text-2xl font-bold mb-6">All Products</h2>
-                {products.length === 0 ? (
-                  <p className="text-gray-400 text-center py-12">
-                    No products available yet.
-                  </p>
-                ) : (
-                  <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${settings.productsPerRow || 4} gap-6`}>
-                    {sortedProducts.map((product) => (
-                      <AisleProductCard
-                        key={product._id}
-                        product={product}
-                        settings={settings}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+/* Fallback: All Products */
+<section className="mb-12">
+  <div className="flex items-center justify-between mb-6">
+    <h2 className="text-2xl font-bold">
+      All Products 
+      <span className="text-gray-400 ml-2">({products.length})</span>
+    </h2>
+    <select
+      className="px-3 py-2 rounded-md border bg-gray-800 text-white"
+      defaultValue={settings.defaultSort}
+      onChange={(e) => setSortedProducts(sortProducts(products, e.target.value))}
+    >
+      <option value="newest">Newest</option>
+      <option value="best-selling">Best Selling</option>
+      <option value="price-low">Price: Low to High</option>
+      <option value="price-high">Price: High to Low</option>
+    </select>
+  </div>
+  
+  {products.length === 0 ? (
+    <p className="text-gray-400 text-center py-12">
+      No products available yet.
+    </p>
+  ) : (
+    <div 
+      className="grid gap-6"
+      style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}
+    >
+      {sortedProducts.map((product) => (
+        <AisleProductCard
+          key={product._id}
+          product={product}
+          settings={settings}
+        />
+      ))}
+    </div>
+  )}
+</section>
+)}
 
             {/* Inline Tip Jar when sidebar disabled */}
             {settings.tipJarEnabled && !adSettings.sidebar && (

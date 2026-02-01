@@ -46,25 +46,62 @@ export async function GET(request) {
     }
 
     if (search) {
+      const searchRegex = new RegExp(search, 'i');
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { ownerName: { $regex: search, $options: 'i' } } // Also search creator name
+        { name: searchRegex },
+        { title: searchRegex },
+        { description: searchRegex }
       ];
     }
 
-    if (category && category !== 'all') {
-      query.category = category;
+    // Category filter (check both systemCategory AND category fields)
+    if (category) {
+      query.$or = query.$or || [];
+      const categoryOr = [
+        { systemCategory: category },
+        { category: category }
+      ];
+      
+      if (query.$or.length > 0) {
+        // Merge with existing $or from search
+        query.$and = [
+          { $or: query.$or },
+          { $or: categoryOr }
+        ];
+        delete query.$or;
+      } else {
+        query.$or = categoryOr;
+      }
     }
 
-    // Filter by Creator
-    if (creator && creator !== 'all') {
-      query.ownerName = creator;
-    }
-
+    // Tags filter (check both userTags AND tags fields)
     if (tags.length > 0) {
-      query.tags = { $in: tags };
+      const tagsQuery = {
+        $or: [
+          { userTags: { $in: tags } },
+          { tags: { $in: tags } }
+        ]
+      };
+      
+      if (query.$and) {
+        query.$and.push(tagsQuery);
+      } else if (query.$or) {
+        query.$and = [{ $or: query.$or }, tagsQuery];
+        delete query.$or;
+      } else {
+        query.$and = [tagsQuery];
+      }
     }
+    
+    // Filter by Creator
+if (creator && creator !== 'all') {
+  if (query.$and) {
+    query.$and.push({ ownerName: creator });
+  } else {
+    query.ownerName = creator;
+  }
+}
+
 
     const totalCount = await db.collection('ip_assets').countDocuments(query);
 
@@ -89,26 +126,42 @@ export async function GET(request) {
       ]
     });
     
-    return NextResponse.json({
-      success: true,
-      ipAssets,
-      pagination: {
-        page,
-        limit,
-        totalCount,
-        totalPages: Math.ceil(totalCount / limit)
-      },
-      filters: {
-        categories: categories.filter(Boolean),
-        creators: creators.filter(Boolean).sort(), // Return list of creators
-        popularTags: [] 
-      }
-    });
+return NextResponse.json({
+  success: true,
+  ipAssets: ipAssets.map(asset => ({
+    id: asset.id || asset._id?.toString(),
+    _id: asset._id?.toString(),
+    name: asset.name || asset.title,
+    title: asset.title || asset.name,
+    description: asset.description,
+    imageUrl: asset.imageUrl,
+    category: asset.category,
+    tags: asset.tags || [],
+    ownerId: asset.ownerId,
+    ownerName: asset.ownerName,
+    licensingFee: asset.licensingFee || 0,
+    status: asset.status,
+    minted: asset.minted,
+    createdAt: asset.createdAt
+  })),
+  pagination: {
+    page,
+    limit,
+    totalCount,
+    totalPages: Math.ceil(totalCount / limit)
+  },
+  filters: {
+    categories: categories.filter(Boolean),
+    creators: creators.filter(Boolean).sort(),
+    popularTags: [] 
+  }
+});
+
 
   } catch (error) {
     console.error('IP Library API Error:', error);
     return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
+      { error: 'Failed to fetch IP assets', message: error.message },
       { status: 500 }
     );
   }
