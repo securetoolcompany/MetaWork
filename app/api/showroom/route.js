@@ -82,6 +82,10 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
+    const systemCategory = searchParams.get('systemCategory') || '';
+    const userTags = searchParams.get('userTags')?.split(',').filter(Boolean) || [];
+    const tags = searchParams.get('tags')?.split(',').filter(Boolean) || [];
+    const category = searchParams.get('category') || '';
     
     const { db } = await connectToDatabase();
     
@@ -101,6 +105,38 @@ export async function GET(request) {
         { tags: searchRegex },
         { categories: searchRegex }
       ];
+    }
+    
+    // Filter by systemCategory (NEW)
+    if (systemCategory) {
+      productFilter.$and = productFilter.$and || [];
+      productFilter.$and.push({
+        $or: [
+          { systemCategory: systemCategory },
+          { categories: systemCategory }
+        ]
+      });
+    } else if (category) {
+      // Legacy category filter
+      productFilter.$and = productFilter.$and || [];
+      productFilter.$and.push({
+        $or: [
+          { systemCategory: category },
+          { categories: category }
+        ]
+      });
+    }
+    
+    // Filter by userTags (NEW) or legacy tags
+    const combinedTags = [...new Set([...tags, ...userTags])];
+    if (combinedTags.length > 0) {
+      productFilter.$and = productFilter.$and || [];
+      productFilter.$and.push({
+        $or: [
+          { tags: { $in: combinedTags } },
+          { userTags: { $in: combinedTags } }
+        ]
+      });
     }
     
     // Fetch products (get more to account for filtering)
