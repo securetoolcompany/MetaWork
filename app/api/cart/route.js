@@ -175,18 +175,23 @@ export async function POST(request) {
       );
     }
     
-    // Validate variation exists in product
-    const variationExists = product.variations?.some(v => 
-      String(v.id) === String(variationId) || 
-      String(v._id) === String(variationId)
-    );
+    // Validate variation exists in product (only if product has variations)
+    const hasVariations = product.variations?.length > 0;
     
-    if (!variationExists && product.variations?.length > 0) {
-      return NextResponse.json(
-        { success: false, error: 'Variation not found in product' },
-        { status: 400 }
+    if (hasVariations) {
+      const variationExists = product.variations.some(v => 
+        String(v.id) === String(variationId) || 
+        String(v._id) === String(variationId)
       );
+      
+      if (!variationExists) {
+        return NextResponse.json(
+          { success: false, error: 'Variation not found in product' },
+          { status: 400 }
+        );
+      }
     }
+    // If product has no variations, any variationId is accepted (use "default" or product ID)
     
     // Get or create session
     const { userId } = await getUserSession();
