@@ -299,8 +299,52 @@ export function CartProvider({ children }) {
   
   // Auto-fetch cart on mount
   useEffect(() => {
-    refreshCart();
-  }, [refreshCart]);
+    let mounted = true;
+    
+    const fetchInitialCart = async () => {
+      if (!mounted) return;
+      
+      try {
+        const response = await fetch('/api/cart', {
+          method: 'GET',
+          credentials: 'include'
+        });
+        
+        const data = await response.json();
+        
+        if (mounted && data.success && data.cart) {
+          setCart({
+            items: data.cart.items || [],
+            totalItems: data.cart.totalItems || 0,
+            totalPrice: data.cart.totalPrice || 0,
+            itemCount: data.cart.itemCount || 0,
+            loading: false,
+            error: null
+          });
+        } else if (mounted) {
+          setCart({
+            ...initialState,
+            loading: false
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load cart:', error);
+        if (mounted) {
+          setCart({
+            ...initialState,
+            loading: false,
+            error: 'Failed to load cart'
+          });
+        }
+      }
+    };
+    
+    fetchInitialCart();
+    
+    return () => {
+      mounted = false;
+    };
+  }, []);
   
   // Context value
   const value = {
