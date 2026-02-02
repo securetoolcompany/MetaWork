@@ -183,6 +183,7 @@ const sectionData = useMemo(() => {
     return normalized.some(c => allowed.includes(c));
   });
 
+
   const result = {
     accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
     home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
@@ -198,7 +199,13 @@ const sectionData = useMemo(() => {
   return result;
 }, [data.products]);
 
-
+const stats = useMemo(() => {
+  return {
+    totalCreators: 0, // hook this up later when you track creators
+    totalProducts: data.products.length,
+    totalIpAssets: data.ipAssets.length,
+  };
+}, [data.products.length, data.ipAssets.length]);
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center">
@@ -208,7 +215,14 @@ const sectionData = useMemo(() => {
 
   return (
     <div className="min-h-screen bg-[#020617] text-white selection:bg-emerald-500/30">
-      <ShowroomHero stats={{ creators: 142, products: 343, ipAssets: 1054 }} />
+<ShowroomHero
+  stats={stats}
+  // plus your existing props if you add search later:
+  // searchQuery={searchQuery}
+  // setSearchQuery={setSearchQuery}
+  // onServerSearch={handleSearch}
+  // isSearching={isSearching}
+ />
 
       {/* STICKY NAV */}
 <div className="sticky top-16 z-30 bg-background">        <div className="container mx-auto px-6 flex justify-center">
