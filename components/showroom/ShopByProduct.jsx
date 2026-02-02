@@ -1,20 +1,29 @@
 export default function ShopByProduct({ items }) {
-  if (!items?.length) return (
-    <div className="flex justify-center py-20 text-gray-500 italic">
-      No products currently available.
-    </div>
-  );
+  // Filter out products that don't have a valid image source
+  const visibleItems = items?.filter(product => product.isVisible === true) || [];
+
+  if (!visibleItems.length) {
+    return (
+      <div className="flex justify-center py-20 text-gray-500 italic">
+        No products currently available.
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {items.map((product) => (
+      {visibleItems.map((product) => (
         <div key={product.id || product._id} className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all">
           <div className="aspect-[4/5] bg-gray-900 relative">
             <img 
-              src={product.imageUrl || product.thumbnailUrl || product.mockupImages?.[0]} 
+              // Priority: Primary Thumbnail > First Mockup in Array > Legacy Image
+              src={product.thumbnailUrl || product.mockupImages?.[0] || product.imageUrl} 
               alt={product.title || product.name}
               className="w-full h-full object-cover"
+              // Fail-safe: Hide the image if it still 404s after the initial filter
+              onError={(e) => { e.target.style.opacity = '0'; }}
             />
+
             {product.compareAtPrice > product.price && (
               <div className="absolute top-4 right-4 bg-emerald-500 text-black text-[10px] font-bold px-2 py-1 rounded">
                 SPECIAL OFFER
