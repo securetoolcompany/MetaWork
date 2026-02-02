@@ -31,9 +31,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { useCart } from '@/contexts/CartContext';
 
 export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const router = useRouter();
+  const { addToCart, loading: cartLoading } = useCart();
   const [product, setProduct] = useState(null);
   const [creator, setCreator] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -168,28 +170,20 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   };
 
   const handleAddToCart = async () => {
-    try {
-      const response = await fetch('/api/cart/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: product.id || product._id,
-          variationId: selectedVariation?.id,
-          quantity,
-          size: selectedSize,
-        }),
-      });
-      
-      if (response.ok) {
-        toast.success(`Added ${product.name || product.title} to cart!`);
-      } else {
-        toast.error('Failed to add to cart');
-      }
-    } catch (error) {
-      console.error('Error adding to cart:', error);
-      toast.error('Failed to add to cart');
-    }
-  };
+  if (!product?._id) {
+    toast.error('Invalid product');
+    return;
+  }
+
+  try {
+    const variationId = selectedVariation?.id?.toString() || null;
+    await addToCart(product._id, variationId, quantity);
+    toast.success(`Added ${product.name || product.title} to cart! 🛒`);
+  } catch (error) {
+    console.error('Error adding to cart:', error);
+    toast.error(error.message || 'Failed to add to cart');
+  }
+};
 
   const handleCategoryClick = (category) => {
     onOpenChange(false);
@@ -528,15 +522,14 @@ const availableSizes = product?.variations
               </div>
 
               {/* Add to Cart Button */}
-              <Button
-                onClick={handleAddToCart}
-                disabled={!isInStock}
-                className="w-full py-6 text-lg bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-                size="lg"
-              >
-                <ShoppingCart className="w-5 h-5 mr-2" />
-                {isInStock ? `Add to Cart - $${(parseFloat(productPrice) * quantity).toFixed(2)}` : 'Out of Stock'}
-              </Button>
+              <Button 
+  onClick={handleAddToCart}
+  disabled={cartLoading}
+  className="w-full"
+>
+  {cartLoading ? 'Adding...' : 'Add to Cart'}
+</Button>
+
 
               {/* Reviews Section */}
               <Separator className="bg-white/10" />
