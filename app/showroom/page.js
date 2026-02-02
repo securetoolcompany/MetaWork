@@ -211,8 +211,7 @@ const sectionData = useMemo(() => {
       <ShowroomHero stats={{ creators: 142, products: 343, ipAssets: 1054 }} />
 
       {/* STICKY NAV */}
-      <div className="sticky top-0 z-50 bg-[#020617]/90 backdrop-blur-xl border-b border-white/5 py-4 mb-16">
-        <div className="container mx-auto px-6 flex justify-center">
+<div className="sticky top-16 z-30 bg-background">        <div className="container mx-auto px-6 flex justify-center">
           <div className="inline-flex p-1 bg-[#0f172a] rounded-lg border border-white/5 shadow-2xl">
             {[
               { id: 'products', label: 'Shop by Product' },

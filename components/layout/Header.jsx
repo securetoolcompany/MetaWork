@@ -43,7 +43,7 @@ export default function Header({ title }) {
   };
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-8">
+<header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border bg-card/95 backdrop-blur px-4 md:px-8">
       <div className="flex items-center gap-4">
         <MobileSidebar />
         <h2 className="text-xl md:text-2xl font-semibold text-foreground">{title}</h2>
