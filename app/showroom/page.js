@@ -200,12 +200,26 @@ const sectionData = useMemo(() => {
 }, [data.products]);
 
 const stats = useMemo(() => {
+  // Creators from products (Mongo userId/creatorId)
+  const productCreators = data.products
+    .map((p) => p.creatorId || p.userId) // both exist on products[cite:3]
+    .filter(Boolean);
+
+  // Creators from IP assets (auth/user IDs)
+  const ipCreators = data.ipAssets
+    .map((ip) => ip.ownerId) // e.g. "user_41yb0vevet6_..."[cite:3]
+    .filter(Boolean);
+
+  // Unique set across both sources
+  const uniqueCreators = new Set([...productCreators, ...ipCreators]);
+
   return {
-    totalCreators: 0, // hook this up later when you track creators
+    totalCreators: uniqueCreators.size,
     totalProducts: data.products.length,
     totalIpAssets: data.ipAssets.length,
   };
-}, [data.products.length, data.ipAssets.length]);
+}, [data.products, data.ipAssets]);
+
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center">
