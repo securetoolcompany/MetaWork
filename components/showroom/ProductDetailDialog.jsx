@@ -76,6 +76,8 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
       
       if (data.success && data.product) {
         setProduct(data.product);
+        console.log('📦 Full product:', data.product);
+
         setCreator(data.creator);
         setRelatedProducts(data.relatedProducts || []);
         
