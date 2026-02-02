@@ -198,7 +198,7 @@ export default function ProductDetailPage() {
                         <Image src={productImage} alt={`View ${i}`} fill className="object-cover" />
                       )}
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
 

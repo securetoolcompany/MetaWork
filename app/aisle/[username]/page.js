@@ -154,7 +154,7 @@ export default function PublicAislePage() {
   }
 
   const settings = creator.aisleSettings || {};
-  const collections = creator.collections || [];
+  const productCollections = creator.collections || [];
   const adSettings = settings.adSettings || {};
   
   const themeClasses = {
@@ -204,8 +204,8 @@ export default function PublicAislePage() {
             />
 
             {/* Product Collections */}
-            {collections.length > 0 ? (
-              collections.map((collection) => {
+            {productCollections.length > 0 ? (
+              productCollections.map((collection) => {
                 const collectionProducts = products.filter(p =>
                   collection.productIds?.includes(p.id) ||
                   collection.productIds?.includes(p._id?.toString())
