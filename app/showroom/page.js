@@ -1,117 +1,107 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import dynamic from 'next/dynamic';
-import { Grid3x3, Palette, Sparkles } from 'lucide-react';
-import ShowroomNav from '@/components/showroom/ShowroomNav';
-import ShowroomHero from '@/components/showroom/ShowroomHero';
+import React, { useState, useEffect } from 'react';
 import ShopByProduct from '@/components/showroom/ShopByProduct';
 import ShopByAisle from '@/components/showroom/ShopByAisle';
 import ShopByIP from '@/components/showroom/ShopByIP';
-
-const Tabs = dynamic(() => import('@/components/ui/tabs').then(mod => mod.Tabs), { ssr: false });
-const TabsList = dynamic(() => import('@/components/ui/tabs').then(mod => mod.TabsList), { ssr: false });
-const TabsTrigger = dynamic(() => import('@/components/ui/tabs').then(mod => mod.TabsTrigger), { ssr: false });
+import ShowroomHero from '@/components/showroom/ShowroomHero';
 
 export default function ShowroomPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeMode, setActiveMode] = useState('products');
-  const [isMounted, setIsMounted] = useState(false);
-  
-  const [products, setProducts] = useState([]);
-  const [creators, setCreators] = useState([]); // This populates the "Aisles"
+  const [activeTab, setActiveTab] = useState('products');
+  const [data, setData] = useState({ products: [], aisles: [], ipAssets: [] });
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ totalCreators: 0, totalProducts: 0, totalSales: 0 });
 
   useEffect(() => {
-    setIsMounted(true);
-    
-    async function fetchData() {
+    const fetchShowroomData = async () => {
       try {
-        setLoading(true);
-        // Ensure this endpoint is returning the products array correctly
+        console.log("🔍 Fetching Showroom Data...");
         const response = await fetch('/api/showroom');
-        const data = await response.json();
+        const rawData = await response.json();
         
-        if (data.success) {
-          setProducts(data.products || []);
-          setCreators(data.creators || []);
-          setStats({
-            totalCreators: data.creators?.length || 0,
-            totalProducts: data.products?.length || 0,
-            totalSales: data.products?.reduce((sum, p) => sum + (p.salesCount || 0), 0) || 0
-          });
-        }
+        // Flatten data if it's an object with arrays, or use as array
+        const result = Array.isArray(rawData) 
+          ? rawData 
+          : [...(rawData.products || []), ...(rawData.aisles || []), ...(rawData.ipAssets || [])];
+
+        console.log("🧪 TOTAL ITEMS RETRIEVED:", result.length);
+
+        // Filter using robust pattern matching (the "IP Pattern")
+        const products = result.filter(item => 
+          item.id?.startsWith('prod_') || item.externalProductId || item.catalogProductId
+        );
+
+        const aisles = result.filter(item => 
+          item.id?.startsWith('aisle_') || item.slug
+        );
+
+        const ipAssets = result.filter(item => 
+          item.id?.startsWith('ip_') || item.cloudinaryPublicId || item.nftAssetId
+        );
+
+        console.log("📊 PROCESSED STATE:", {
+          products: products.length,
+          aisles: aisles.length,
+          ip: ipAssets.length
+        });
+
+        setData({ products, aisles, ipAssets });
       } catch (error) {
-        console.error('Error fetching showroom data:', error);
+        console.error("❌ SHOWROOM FETCH ERROR:", error);
       } finally {
         setLoading(false);
       }
-    }
-    
-    fetchData();
+    };
+    fetchShowroomData();
   }, []);
 
+  if (loading) return (
+    <div className="min-h-screen bg-[#050505] flex items-center justify-center">
+      <div className="animate-pulse text-emerald-500 font-mono tracking-widest uppercase">Initializing...</div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-background">
-      <ShowroomNav />
+    <div className="min-h-screen bg-[#050505] text-white">
+      {/* Hero with live counts */}
       <ShowroomHero 
-        searchQuery={searchQuery} 
-        setSearchQuery={setSearchQuery}
-        stats={stats}
+        stats={{
+          creators: data.aisles.length,
+          products: data.products.length,
+          ipAssets: data.ipAssets.length
+        }} 
       />
-      
-      <div className="border-b border-border bg-card">
-        <div className="max-w-7xl mx-auto px-4">
-          {isMounted ? (
-            <Tabs value={activeMode} onValueChange={setActiveMode} className="w-full">
-              <TabsList className="grid w-full max-w-3xl mx-auto grid-cols-3 h-14">
-                <TabsTrigger value="products" className="text-base gap-2">
-                  <Grid3x3 className="w-4 h-4" />
-                  Shop by Product
-                </TabsTrigger>
-                <TabsTrigger value="aisles" className="text-base gap-2">
-                  <Palette className="w-4 h-4" />
-                  Shop by Aisle
-                </TabsTrigger>
-                <TabsTrigger value="ipassets" className="text-base gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  Browse IP Assets
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          ) : (
-            <div className="h-14" />
-          )}
+
+      <div className="container mx-auto px-6 pb-20">
+        {/* Tab Navigation */}
+        <div className="flex flex-col items-center mb-16">
+          <div className="inline-flex p-1 bg-[#111] border border-white/5 rounded-full mb-12">
+            {[
+              { id: 'products', label: 'Products', count: data.products.length },
+              { id: 'aisles', label: 'Creator Aisles', count: data.aisles.length },
+              { id: 'ip', label: 'IP Assets', count: data.ipAssets.length }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative px-8 py-3 rounded-full text-sm font-medium transition-all duration-300 ${
+                  activeTab === tab.id 
+                  ? 'bg-emerald-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]' 
+                  : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {tab.label}
+                <span className="ml-2 opacity-50 text-[10px]">({tab.count})</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-12">
-        {/* Tab 1: Products (The original working grid) */}
-        {activeMode === 'products' && (
-          <ShopByProduct 
-            searchQuery={searchQuery} 
-            products={products}
-            loading={loading}
-          />
-        )}
-        
-        {/* Tab 2: Aisles (The robust new version) */}
-        {activeMode === 'aisles' && (
-          <ShopByAisle 
-            searchQuery={searchQuery}
-            creators={creators}
-            loading={loading}
-          />
-        )}
-
-        {/* Tab 3: IP Assets (Restored) */}
-        {activeMode === 'ipassets' && (
-          <ShopByIP 
-            searchQuery={searchQuery}
-            products={products} // Restoring product data flow to this tab
-          />
-        )}
+        {/* Content Grids */}
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          {activeTab === 'products' && <ShopByProduct items={data.products} />}
+          {activeTab === 'aisles' && <ShopByAisle items={data.aisles} />}
+          {activeTab === 'ip' && <ShopByIP items={data.ipAssets} />}
+        </div>
       </div>
     </div>
   );
