@@ -38,8 +38,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const [creator, setCreator] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedVariant, setSelectedVariant] = useState(null);
-  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedVariation, setSelectedVariation] = useState(null);
   const [selectedSize, setSelectedSize] = useState(null);
   const [currentMockupIndex, setCurrentMockupIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -64,6 +63,8 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
       setQuantity(1);
       setUserRating(0);
       setUserComment('');
+      setSelectedVariation(null);
+      setSelectedSize(null);
     }
   }, [open, productId]);
 
@@ -78,20 +79,11 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
         setCreator(data.creator);
         setRelatedProducts(data.relatedProducts || []);
         
-        // Set default selections
-        if (data.product.variants?.length > 0) {
-          const firstVariant = data.product.variants[0];
-          setSelectedVariant(firstVariant);
-          setSelectedColor(firstVariant.color);
-          setSelectedSize(firstVariant.size);
-        } else {
-          // Set defaults from availableColors/availableSizes if no variants
-          if (data.product.availableColors?.length > 0) {
-            setSelectedColor(data.product.availableColors[0]);
-          }
-          if (data.product.availableSizes?.length > 0) {
-            setSelectedSize(data.product.availableSizes[0]);
-          }
+        // Set default selection to first variation
+        if (data.product.variations?.length > 0) {
+          const firstVariation = data.product.variations[0];
+          setSelectedVariation(firstVariation);
+          setSelectedSize(firstVariation.attributes?.pa_size || null);
         }
         
         setCurrentMockupIndex(0);
@@ -106,25 +98,23 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
     }
   };
 
-const fetchReviews = async () => {
-  try {
-    const response = await fetch(`/api/products/${productId}/reviews`);
-    if (!response.ok) {
-      // API doesn't exist yet or returned error
-      console.log('Reviews API not available');
+  const fetchReviews = async () => {
+    try {
+      const response = await fetch(`/api/products/${productId}/reviews`);
+      if (!response.ok) {
+        console.log('Reviews API not available');
+        setReviews([]);
+        return;
+      }
+      const data = await response.json();
+      if (data.success) {
+        setReviews(data.reviews || []);
+      }
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
       setReviews([]);
-      return;
     }
-    const data = await response.json();
-    if (data.success) {
-      setReviews(data.reviews || []);
-    }
-  } catch (error) {
-    console.error('Error fetching reviews:', error);
-    setReviews([]); // Don't crash, just show no reviews
-  }
-};
-
+  };
 
   const handleSubmitReview = async () => {
     if (userRating === 0) {
@@ -164,20 +154,15 @@ const fetchReviews = async () => {
     }
   };
 
-  const handleColorChange = (color) => {
-    setSelectedColor(color);
-    const variant = product.variants?.find(
-      v => v.color === color && v.size === selectedSize
-    );
-    if (variant) setSelectedVariant(variant);
-  };
-
   const handleSizeChange = (size) => {
     setSelectedSize(size);
-    const variant = product.variants?.find(
-      v => v.color === selectedColor && v.size === size
+    // Find matching variation
+    const variation = product.variations?.find(
+      v => v.attributes?.pa_size === size
     );
-    if (variant) setSelectedVariant(variant);
+    if (variation) {
+      setSelectedVariation(variation);
+    }
   };
 
   const handleAddToCart = async () => {
@@ -187,9 +172,8 @@ const fetchReviews = async () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productId: product.id || product._id,
-          variantId: selectedVariant?._id,
+          variationId: selectedVariation?.id,
           quantity,
-          color: selectedColor,
           size: selectedSize,
         }),
       });
@@ -207,7 +191,6 @@ const fetchReviews = async () => {
 
   const handleCategoryClick = (category) => {
     onOpenChange(false);
-    // Navigate to showroom with category filter
     router.push(`/showroom?category=${encodeURIComponent(category)}`);
   };
 
@@ -233,21 +216,24 @@ const fetchReviews = async () => {
 
   const displayImages = product?.images || product?.mockupImages || [];
   const productName = product?.name || product?.title || 'Product';
-  const productPrice = selectedVariant?.price || product?.price || 0;
+  const productPrice = selectedVariation?.price || product?.price || 0;
   const productDescription = product?.description || '';
-  const compareAtPrice = product?.compareAtPrice || product?.regularPrice;
-  const hasDiscount = compareAtPrice && compareAtPrice > productPrice;
+  const regularPrice = selectedVariation?.regular_price || product?.regularPrice;
+  const hasDiscount = regularPrice && parseFloat(regularPrice) > parseFloat(productPrice);
 
-  // Extract available colors and sizes
-  const availableColors = product?.availableColors || 
-    Array.from(new Set(product?.variants?.map(v => v.color).filter(Boolean))) || [];
-  const availableSizes = product?.availableSizes ||
-    Array.from(new Set(product?.variants?.map(v => v.size).filter(Boolean))) || [];
+  // Extract available sizes from variations
+  const availableSizes = product?.variations
+    ? Array.from(new Set(product.variations.map(v => v.attributes?.pa_size).filter(Boolean)))
+    : [];
 
   // Calculate average rating
   const averageRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : 0;
+
+  // Check stock
+  const isInStock = selectedVariation?.stock_status === 'instock' || 
+                    product?.stockStatus === 'instock';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -314,8 +300,9 @@ const fetchReviews = async () => {
                     className="object-cover"
                   />
                 ) : (
-                  <div className="flex items-center justify-center h-full text-gray-500">
+                  <div className="flex flex-col items-center justify-center h-full text-gray-500">
                     <Package className="w-16 h-16 mb-2" />
+                    <span className="text-sm">No image available</span>
                   </div>
                 )}
                 
@@ -363,11 +350,11 @@ const fetchReviews = async () => {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-baseline gap-3">
                     <span className="text-4xl font-black text-emerald-400">
-                      ${productPrice.toFixed(2)}
+                      ${parseFloat(productPrice).toFixed(2)}
                     </span>
                     {hasDiscount && (
                       <span className="text-xl text-gray-500 line-through">
-                        ${compareAtPrice.toFixed(2)}
+                        ${parseFloat(regularPrice).toFixed(2)}
                       </span>
                     )}
                   </div>
@@ -461,44 +448,19 @@ const fetchReviews = async () => {
                 </div>
               )}
 
-              {/* Color Selection */}
-              {availableColors.length > 0 && (
-                <div>
-                  <h3 className="font-bold mb-3 flex items-center gap-2">
-                    <Palette className="w-5 h-5 text-emerald-500" />
-                    Color: <span className="font-normal text-emerald-400">{selectedColor}</span>
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {availableColors.map((color) => (
-                      <button
-                        key={color}
-                        onClick={() => handleColorChange(color)}
-                        className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
-                          selectedColor === color
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
-                            : 'border-white/20 hover:border-white/40 text-gray-300'
-                        }`}
-                      >
-                        {color}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Size Selection */}
               {availableSizes.length > 0 && (
                 <div>
                   <h3 className="font-bold mb-3 flex items-center gap-2">
                     <Ruler className="w-5 h-5 text-emerald-500" />
-                    Size: <span className="font-normal text-emerald-400">{selectedSize}</span>
+                    Size: <span className="font-normal text-emerald-400">{selectedSize?.toUpperCase()}</span>
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {availableSizes.map((size) => (
                       <button
                         key={size}
                         onClick={() => handleSizeChange(size)}
-                        className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
+                        className={`px-4 py-2 rounded-lg border-2 text-sm font-medium uppercase transition-all ${
                           selectedSize === size
                             ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
                             : 'border-white/20 hover:border-white/40 text-gray-300'
@@ -536,57 +498,25 @@ const fetchReviews = async () => {
               </div>
 
               {/* Stock Status */}
-              {selectedVariant && (
-                <div>
-                  {selectedVariant.stock > 0 ? (
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/50">
-                      {selectedVariant.stock} in stock
-                    </Badge>
-                  ) : (
-                    <Badge variant="destructive">Out of stock</Badge>
-                  )}
-                </div>
-              )}
-
-              {/* Product Metadata */}
-              {(product.catalogProductName || product.material || product.brand) && (
-                <div className="grid grid-cols-2 gap-3 p-4 bg-[#1e293b]/50 rounded-lg border border-white/5 text-sm">
-                  {product.catalogProductName && (
-                    <div>
-                      <div className="text-gray-400 text-xs mb-1">Product Type</div>
-                      <div className="font-medium">{product.catalogProductName.split('|')[0]}</div>
-                    </div>
-                  )}
-                  {product.material && (
-                    <div>
-                      <div className="text-gray-400 text-xs mb-1">Material</div>
-                      <div className="font-medium">{product.material}</div>
-                    </div>
-                  )}
-                  {product.brand && (
-                    <div>
-                      <div className="text-gray-400 text-xs mb-1">Brand</div>
-                      <div className="font-medium">{product.brand}</div>
-                    </div>
-                  )}
-                  {product.weight && (
-                    <div>
-                      <div className="text-gray-400 text-xs mb-1">Weight</div>
-                      <div className="font-medium">{product.weight}</div>
-                    </div>
-                  )}
-                </div>
-              )}
+              <div>
+                {isInStock ? (
+                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/50">
+                    In Stock
+                  </Badge>
+                ) : (
+                  <Badge variant="destructive">Out of Stock</Badge>
+                )}
+              </div>
 
               {/* Add to Cart Button */}
               <Button
                 onClick={handleAddToCart}
-                disabled={selectedVariant && selectedVariant.stock === 0}
-                className="w-full py-6 text-lg bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold"
+                disabled={!isInStock}
+                className="w-full py-6 text-lg bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                 size="lg"
               >
                 <ShoppingCart className="w-5 h-5 mr-2" />
-                Add to Cart - ${(productPrice * quantity).toFixed(2)}
+                {isInStock ? `Add to Cart - $${(parseFloat(productPrice) * quantity).toFixed(2)}` : 'Out of Stock'}
               </Button>
 
               {/* Reviews Section */}
@@ -702,7 +632,9 @@ const fetchReviews = async () => {
                           key={related.id}
                           onClick={() => {
                             onOpenChange(false);
-                            setTimeout(() => window.location.reload(), 100);
+                            setTimeout(() => {
+                              window.location.href = `/showroom`;
+                            }, 100);
                           }}
                           className="group text-left"
                         >
@@ -720,7 +652,7 @@ const fetchReviews = async () => {
                           <div className="text-sm font-medium line-clamp-1 group-hover:text-emerald-400 transition-colors">
                             {related.name || related.title}
                           </div>
-                          <div className="text-emerald-400 font-bold">${related.price.toFixed(2)}</div>
+                          <div className="text-emerald-400 font-bold">${parseFloat(related.price).toFixed(2)}</div>
                         </button>
                       ))}
                     </div>
