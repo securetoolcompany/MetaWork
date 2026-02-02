@@ -221,10 +221,27 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const regularPrice = selectedVariation?.regular_price || product?.regularPrice;
   const hasDiscount = regularPrice && parseFloat(regularPrice) > parseFloat(productPrice);
 
-  // Extract available sizes from variations
-  const availableSizes = product?.variations
-    ? Array.from(new Set(product.variations.map(v => v.attributes?.pa_size).filter(Boolean)))
-    : [];
+  // Extract available sizes from variations and sort them
+const sizeOrder = ['xs', 's', 'm', 'l', 'xl', '2xl', '2xs', '3xl', '4xl', '5xl', '6xl'];
+
+const availableSizes = product?.variations
+  ? Array.from(new Set(product.variations.map(v => v.attributes?.pa_size).filter(Boolean)))
+      .sort((a, b) => {
+        const aIndex = sizeOrder.indexOf(a.toLowerCase());
+        const bIndex = sizeOrder.indexOf(b.toLowerCase());
+        
+        // If both are in the order array, sort by index
+        if (aIndex !== -1 && bIndex !== -1) return aIndex - bIndex;
+        
+        // If only one is in the array, prioritize it
+        if (aIndex !== -1) return -1;
+        if (bIndex !== -1) return 1;
+        
+        // Otherwise sort alphabetically
+        return a.localeCompare(b);
+      })
+  : [];
+
 
   // Calculate average rating
   const averageRating = reviews.length > 0
