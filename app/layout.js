@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
 import { ProductDialogProvider } from '@/app/providers/ProductDialogProvider';
-import { CartProvider } from '@/contexts/CartContext'; // ADD THIS
+import { CartProvider } from '@/contexts/CartContext';
 import { useEffect } from 'react';
 
 export default function RootLayout({ children }) {
@@ -29,13 +29,12 @@ export default function RootLayout({ children }) {
       <body className={"font-sans"}>
         <AuthProvider>
           <WalletProvider>
-            <CartProvider> {/* ADD THIS WRAPPER */}
+            <CartProvider>
               <ProductDialogProvider>
                 {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
                   <>
                     <Header />
                     {children}
-                    <Toaster position="top-right" duration={8000} closeButton richColors />
                   </>
                 ) : (
                   <div className="flex h-screen bg-background text-foreground">
@@ -46,11 +45,26 @@ export default function RootLayout({ children }) {
                         {children}
                       </main>
                     </div>
-                    <Toaster position="top-right" duration={8000} closeButton richColors />
                   </div>
                 )}
+                {/* Toaster ONCE at the end */}
+<Toaster 
+  position="top-right" 
+  duration={8000} 
+  closeButton 
+  richColors 
+  visibleToasts={1}
+  toastOptions={{
+    style: {
+      background: '#1e293b',
+      color: '#fff',
+      border: '1px solid rgba(255,255,255,0.1)'
+    }
+  }}
+/>
+
               </ProductDialogProvider>
-            </CartProvider> {/* CLOSE THE WRAPPER */}
+            </CartProvider>
           </WalletProvider>
         </AuthProvider>
       </body>

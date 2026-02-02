@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { toast } from 'sonner'; // ADD THIS LINE
 
 /**
  * Cart Context
@@ -85,48 +86,51 @@ export function CartProvider({ children }) {
    * @returns {Promise<{success: boolean, error?: string}>}
    */
   const addToCart = useCallback(async (productId, variationId, quantity = 1) => {
-    try {
-      setCart(prev => ({ ...prev, loading: true, error: null }));
-      
-      const response = await fetch('/api/cart', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        credentials: 'include',
-        body: JSON.stringify({ productId, variationId, quantity })
+  try {
+    setCart(prev => ({ ...prev, loading: true, error: null }));
+    
+    const response = await fetch('/api/cart', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include',
+      body: JSON.stringify({ productId, variationId, quantity })
+    });
+    
+    const data = await response.json();
+    
+    if (data.success && data.cart) {
+      setCart({
+        items: data.cart.items || [],
+        totalItems: data.cart.totalItems || 0,
+        totalPrice: data.cart.totalPrice || 0,
+        itemCount: data.cart.itemCount || 0,
+        loading: false,
+        error: null
       });
-      
-      const data = await response.json();
-      
-      if (data.success && data.cart) {
-        setCart({
-          items: data.cart.items || [],
-          totalItems: data.cart.totalItems || 0,
-          totalPrice: data.cart.totalPrice || 0,
-          itemCount: data.cart.itemCount || 0,
-          loading: false,
-          error: null
-        });
-        return { success: true };
-      } else {
-        setCart(prev => ({
-          ...prev,
-          loading: false,
-          error: data.error || 'Failed to add item'
-        }));
-        return { success: false, error: data.error };
-      }
-    } catch (error) {
-      console.error('Failed to add to cart:', error);
+      return { success: true };
+    } else {
       setCart(prev => ({
         ...prev,
         loading: false,
-        error: 'Failed to add item to cart'
+        error: data.error || 'Failed to add item'
       }));
-      return { success: false, error: 'Network error' };
+      toast.error(data.error || 'Failed to add to cart'); // ADD THIS LINE
+      return { success: false, error: data.error };
     }
-  }, []);
+  } catch (error) {
+    console.error('Failed to add to cart:', error);
+    setCart(prev => ({
+      ...prev,
+      loading: false,
+      error: 'Failed to add item to cart'
+    }));
+    toast.error('Failed to add to cart'); // ADD THIS LINE
+    return { success: false, error: 'Network error' };
+  }
+}, []);
+
   
   /**
    * Update item quantity
