@@ -144,6 +144,12 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="sr-only">
+            {loading ? 'Loading product...' : productName}
+          </DialogTitle>
+        </DialogHeader>
+        
         {loading ? (
           <div className="flex items-center justify-center p-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
@@ -222,11 +228,9 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
             <div className="space-y-6">
               {/* Header */}
               <div>
-                <DialogHeader>
-                  <DialogTitle className="text-3xl font-bold">
-                    {productName}
-                  </DialogTitle>
-                </DialogHeader>
+                <h2 className="text-3xl font-bold">
+                  {productName}
+                </h2>
                 
                 {/* Price & Rating */}
                 <div className="flex items-center gap-4 mt-2">
