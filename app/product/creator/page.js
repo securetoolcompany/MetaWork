@@ -1,1223 +1,445 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback, Suspense, useMemo } from 'react';
 import { useWallet } from '@/lib/WalletContext';
-import Header from '@/components/layout/Header';
-import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel';
-import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { 
-  Loader2, Search, Filter, X, Palette, Save, ArrowLeft, 
-  Wallet, CheckCircle, AlertCircle, Tag, Layers, DollarSign,
-  Grid3x3, Info, Upload, Image as ImageIcon, Trash2, Eye,
-  FileDown, RotateCcw
+  Loader2, ArrowLeft, Search, Database, ChevronRight, Info, Globe, Truck, Fingerprint
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 
-const MAX_CATEGORIES = 3;
+import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
+import { sortSizes, cn } from "@/lib/utils";
 
-// Predefined categories for selection
-const AVAILABLE_CATEGORIES = [
-  'Apparel', 'T-Shirts', 'Hoodies', 'Hats', 'Accessories',
-  'Home & Living', 'Drinkware', 'Wall Art', 'Stickers', 'Phone Cases',
-  'Bags', 'Posters', 'Art Prints', 'Limited Edition'
-];
+const CATEGORY_ID_MAP = {
+  "Activewear": ["leggings", "sports bra", "athletic", "joggers", "active"],
+  "Fightwear": ["rash guard", "bjj", "mma", "boxing", "fighter", "martial"],
+  "Formalwear": ["dress", "blazer", "formal", "suit"],
+  "Headwear": ["hat", "beanie", "cap", "snapback", "headband", "visor"],
+  "Patches": ["patch", "patches", "embroidered"],
+  "Phone Cases": ["iphone", "samsung", "case", "airpods", "magsafe"],
+  "Purses & Tote Bags": ["bag", "tote", "purse", "handbag"],
+  "Schoolwear": ["school uniform", "varsity", "college"],
+  "Streetwear": ["hoodie", "sweatshirt", "tee", "t-shirt", "tank", "men", "women", "unisex", "longsleeve", "sweater"],
+  "Swimwear": ["swimsuit", "swim", "bikini", "trunks", "boardshort"],
+  "Bedroom": ["pillow", "blanket", "duvet", "sheet", "slipper"],
+  "Kitchen": ["apron", "mug", "coaster", "towel"],
+  "Magnets & Stickers": ["magnet", "sticker"],
+  "Pets": ["pet", "dog", "cat"],
+  "Posters & Wall Art": ["poster", "canvas", "framed", "flag", "wall art"],
+  "Tech": ["mouse pad", "laptop sleeve", "ipad"],
+  "Backpacks": ["backpack", "bag"],
+  "Study": ["notebook", "stationery"]
+};
 
-export default function ProductCreatorPage() {
-  return (
-    <Suspense fallback={null}>
-      <ProductCreatorInner />
-    </Suspense>
-  );
-}
+const TOP_LEVEL_GROUPS = {
+  "Accessories & Apparel": ["Activewear", "Fightwear", "Formalwear", "Headwear", "Patches", "Phone Cases", "Purses & Tote Bags", "Schoolwear", "Streetwear", "Swimwear"],
+  "Home & Office": ["Bedroom", "Kitchen", "Magnets & Stickers", "Pets", "Posters & Wall Art", "Tech"],
+  "School & University": ["Backpacks", "Study"]
+};
 
 function ProductCreatorInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const editProductId = searchParams.get('productId');
-  
-  const { accountAddress, isConnected, connect } = useWallet();
-  const edmContainerRef = useRef(null);
+  const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
-  // Step state: 'catalog' | 'design' | 'metadata'
-  const [step, setStep] = useState('catalog');
-  
-  // Catalog state
+  const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
-  const [catalogError, setCatalogError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState("All Products");
   
-  // Selected blank product
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
-  
-  // EDM state
   const [externalProductId, setExternalProductId] = useState(null);
-  const [edmNonce, setEdmNonce] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
-  const [edmReady, setEdmReady] = useState(false);
-  const [edmError, setEdmError] = useState(null);
-  
-  // Design saved from EDM
-  const [savedDesign, setSavedDesign] = useState(null);
-  
-  // IP Usage state - for tracking IP added to design
-  const [selectedIPs, setSelectedIPs] = useState([]);
-  
-  // Product metadata form
-  const [productForm, setProductForm] = useState({
-    title: '',
-    description: '',
-    price: '',
-    categories: [],
-    tags: []
-  });
-  const [tagInput, setTagInput] = useState('');
-  const [saving, setSaving] = useState(false);
-  
-  // Auth prompt dialog
-  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
-  
-  // Save Design as IP dialog
-  const [showSaveAsIPDialog, setShowSaveAsIPDialog] = useState(false);
-  const [saveAsIPForm, setSaveAsIPForm] = useState({
-    name: '',
-    description: '',
-    category: 'artwork',
-    licensingFee: '2.50',
-    tags: []
-  });
-  const [savingAsIP, setSavingAsIP] = useState(false);
-  
-  // Edit mode: load existing product
-  const [editProduct, setEditProduct] = useState(null);
-  const [loadingEditProduct, setLoadingEditProduct] = useState(false);
-  
-  // Pricing info
-  const [baseProductPrice, setBaseProductPrice] = useState(0);
-  const [adminMarkup, setAdminMarkup] = useState(0);
 
-  // Load catalog on mount
   useEffect(() => {
+    const fetchCatalog = async () => {
+      try {
+        const res = await fetch('/api/blank-products'); 
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to load catalog');
+        
+        const rawItems = data.products || [];
+
+        const mappedProducts = rawItems.map((p) => {
+          const processedVariants = (p.variants || []).map(v => ({
+            ...v,
+            colorCode: v.colorCode || v.color_code || v.color_code2 || null,
+            colorKey: v.color?.trim().toLowerCase() || ''
+          }));
+          return {
+            ...p,
+            name: p.catalogProductName || p.name || "Unknown Product",
+            thumbnailUrl: p.printfulImage || p.printfulThumbnail || p.thumbnailUrl || (processedVariants[0]?.files?.[0]?.preview_url),
+            description: p.description || "No description available.",
+            availableColors: p.availableColors?.length > 0 ? p.availableColors : [...new Set(processedVariants.map(v => v.color))].filter(Boolean),
+            availableSizes: p.availableSizes?.length > 0 ? p.availableSizes : [...new Set(processedVariants.map(v => v.size))],
+            variants: processedVariants,
+            preferredTechnique: p.preferredTechnique || p.printTechniques?.[0]?.display_name || 'Standard',
+          };
+        });
+        setCatalogProducts(mappedProducts);
+      } catch (e) { toast.error(e.message); } finally { setLoadingCatalog(false); }
+    };
     fetchCatalog();
   }, []);
 
-  // Load product if editing
-  useEffect(() => {
-    if (editProductId) {
-      loadProductForEdit(editProductId);
+  const filteredProducts = useMemo(() => {
+    let list = [...catalogProducts];
+    if (selectedCategory === "All Products" && !searchQuery) {
+        list.sort((a, b) => (a.printfulCategories?.[0] || "").localeCompare(b.printfulCategories?.[0] || ""));
     }
-  }, [editProductId]);
-
-  // Load Printful EDM script
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !window.PFDesignMaker) {
-      const script = document.createElement('script');
-      script.src = 'https://files.cdn.printful.com/embed/embed.js';
-      script.async = true;
-      script.onload = () => {
-        console.log('Printful EDM script loaded successfully');
-      };
-      script.onerror = (e) => {
-        console.error('Failed to load Printful EDM script:', e);
-      };
-      document.head.appendChild(script);
-      
-      return () => {
-        if (script.parentNode) {
-          script.parentNode.removeChild(script);
+    if (searchQuery) {
+        list = list.filter(p => (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()));
+    }
+    if (selectedCategory !== "All Products") {
+        let targetKeywords = [];
+        if (TOP_LEVEL_GROUPS[selectedCategory]) {
+            TOP_LEVEL_GROUPS[selectedCategory].forEach(sub => {
+                targetKeywords = [...targetKeywords, ...(CATEGORY_ID_MAP[sub] || [])];
+            });
+        } else {
+            targetKeywords = CATEGORY_ID_MAP[selectedCategory] || [];
         }
-      };
+        list = list.filter(p => {
+            const nameLower = (p.name || "").toLowerCase();
+            const tags = (p.printfulCategories || []).map(t => t.toLowerCase());
+            return targetKeywords.some(kw => tags.includes(kw.toLowerCase()) || new RegExp(`\\b${kw.toLowerCase()}\\b`, 'i').test(nameLower));
+        });
     }
-  }, []);
+    return list;
+  }, [catalogProducts, selectedCategory, searchQuery]);
 
-  const fetchCatalog = async () => {
+  const initializeEDM = useCallback(async (extId, catId) => {
+    setEdmLoading(true);
     try {
-      setLoadingCatalog(true);
-      setCatalogError(null);
-      
-      // Use the products-with-pricing endpoint for admin markup
-      const response = await fetch('/api/printful/products-with-pricing');
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to load catalog');
-      }
-      
-      setCatalogProducts(data.products || []);
-      setCategories(data.categories || []);
-    } catch (error) {
-      console.error('Catalog fetch error:', error);
-      setCatalogError(error.message);
-      toast.error('Failed to load product catalog');
-    } finally {
-      setLoadingCatalog(false);
-    }
-  };
-
-  const loadProductForEdit = async (productId) => {
-    try {
-      setLoadingEditProduct(true);
-      
-      const response = await fetch(`/api/metawork/products/create-from-edm?productId=${productId}`, {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to load product');
-      }
-      
-      const product = data.product;
-      setEditProduct(product);
-      
-      setProductForm({
-        title: product.title || '',
-        description: product.description || '',
-        price: product.price?.toString() || '',
-        categories: product.categories || [],
-        tags: product.tags || []
-      });
-      
-      setExternalProductId(product.externalProductId);
-      
-      if (product.catalogProductId) {
-        const blank = catalogProducts.find(p => p.catalogProductId === product.catalogProductId);
-        if (blank) {
-          setSelectedBlank(blank);
-          setBaseProductPrice(blank.effectivePrice || blank.basePrice || 0);
-        }
-      }
-      
-      if (product.externalProductId) {
-        setStep('design');
-        initializeEDM(product.externalProductId, product.catalogProductId);
-      }
-      
-    } catch (error) {
-      console.error('Load product error:', error);
-      toast.error('Failed to load product for editing');
-    } finally {
-      setLoadingEditProduct(false);
-    }
-  };
-
-  const handleSelectBlank = (product) => {
-    setSelectedBlank(product);
-    setBaseProductPrice(product.effectivePrice || product.basePrice || 0);
-    setAdminMarkup(product.flatMarkup || 0);
-    
-    const extId = uuidv4();
-    setExternalProductId(extId);
-    setStep('design');
-    initializeEDM(extId, product.catalogProductId);
-  };
-
-  const initializeEDM = async (extProductId, catalogProductId) => {
-    try {
-      setEdmLoading(true);
-      setEdmError(null);
-      setEdmReady(false);
-      
-      const response = await fetch('/api/printful/edm-nonce', {
+      const res = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          externalProductId: extProductId,
-          externalCustomerId: accountAddress || null
-        })
+        body: JSON.stringify({ externalProductId: extId, externalCustomerId: accountAddress }),
       });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to get EDM nonce');
-      }
-      
-      const nonceString = typeof data.nonce === 'object' ? data.nonce.nonce : data.nonce;
-      setEdmNonce(nonceString);
-      
-      const waitForScript = () => {
-        return new Promise((resolve, reject) => {
-          let attempts = 0;
-          const maxAttempts = 50;
-          
-          const checkScript = () => {
-            attempts++;
-            if (window.PFDesignMaker) {
-              resolve(true);
-            } else if (attempts >= maxAttempts) {
-              reject(new Error('Printful script did not load'));
-            } else {
-              setTimeout(checkScript, 100);
-            }
-          };
-          checkScript();
-        });
+      const json = await res.json();
+      const poll = (resolve) => {
+        const sdk = (window).PFDesignMaker;
+        if (sdk) resolve({ sdk });
+        else setTimeout(() => poll(resolve), 200);
       };
-      
-      try {
-        await waitForScript();
-        
-        if (edmContainerRef.current) {
-          pfDesignMakerRef.current = new window.PFDesignMaker({
-            elemId: 'edm-container',
-            nonce: nonceString,
-            externalProductId: extProductId,
-            initProduct: {
-              productId: catalogProductId
-            },
-            onTemplateSaved: handleEdmSave,
-            onError: handleEdmError,
-            onIframeLoaded: () => {
-              console.log('EDM iframe loaded');
-              setEdmReady(true);
-              setEdmLoading(false);
-            }
-          });
-          
-          console.log('EDM initialized successfully');
-        } else {
-          throw new Error('Container element not found');
-        }
-      } catch (scriptError) {
-        console.error('Script loading error:', scriptError);
-        setEdmError('Design maker script failed to load. Please refresh the page.');
-        setEdmLoading(false);
-      }
-      
-    } catch (error) {
-      console.error('EDM initialization error:', error);
-      setEdmError(error.message);
-      setEdmLoading(false);
-      toast.error('Failed to initialize design maker');
-    }
-  };
-
-  const handleEdmSave = useCallback((templateId) => {
-    console.log('EDM template saved, templateId:', templateId);
-    setSavedDesign({ template_id: templateId });
-    setStep('metadata');
-    toast.success('Design saved! Now add product details.');
-  }, []);
-
-  const handleEdmError = useCallback((error) => {
-    console.error('EDM error:', error);
-    const errorMessage = typeof error === 'object' 
-      ? (error.message || error.data || JSON.stringify(error))
-      : error;
-    
-    if (errorMessage?.includes('not whitelisted') || errorMessage?.includes('invalidOrigin')) {
-      setEdmError('Domain not whitelisted. Please add this domain to your Printful Developer Portal settings.');
-      toast.error('Domain not authorized for Printful EDM. Contact your administrator.');
-    } else {
-      toast.error('Design maker error: ' + (errorMessage || 'Unknown error'));
-    }
-  }, []);
-
-  // Handle IP selection from library
-  const handleSelectIP = (ip) => {
-    setSelectedIPs(prev => [...prev, ip]);
-    
-    // Programmatically add IP image to Printful EDM via sendMessage API
-    if (pfDesignMakerRef.current && ip.imageUrl) {
-      try {
-        // Use the Printful EDM sendMessage API to add layer
-        if (typeof pfDesignMakerRef.current.sendMessage === 'function') {
-          pfDesignMakerRef.current.sendMessage('add-layer', { 
-            url: ip.imageUrl,
-            name: ip.name || 'IP Asset'
-          });
-          console.log('Added IP image to EDM via sendMessage:', ip.name, ip.imageUrl);
-          toast.success(`Added "${ip.name}" to design`, {
-            description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-          });
-        } else {
-          // Fallback: Try postMessage to iframe
-          const edmIframe = document.querySelector('#edm-container iframe');
-          if (edmIframe && edmIframe.contentWindow) {
-            edmIframe.contentWindow.postMessage({
-              type: 'add-layer',
-              data: {
-                type: 'image',
-                url: ip.imageUrl,
-                name: ip.name || 'IP Asset'
-              }
-            }, '*');
-            console.log('Sent IP image to EDM via postMessage:', ip.name);
-            toast.success(`Added "${ip.name}" to design`, {
-              description: `Licensing fee: $${(ip.licensingFee || 0).toFixed(2)}`
-            });
-          } else {
-            throw new Error('EDM not ready');
-          }
-        }
-      } catch (error) {
-        console.error('Error adding IP to EDM:', error);
-        toast.info(`IP "${ip.name}" selected`, {
-          description: 'Upload the image manually in the designer or use the image URL.'
-        });
-      }
-    } else if (!pfDesignMakerRef.current) {
-      toast.warning('Designer not ready', {
-        description: 'Please wait for the designer to load before adding IP.'
+      const { sdk } = await new Promise(poll);
+      pfDesignMakerRef.current = new sdk({
+        elemId: 'printful-designer-container',
+        nonce: String(json.nonce),
+        externalProductId: extId, 
+        initProduct: { productId: catId },
+        onReady: () => { setEdmLoading(false); },
       });
+    } catch (e) { setEdmLoading(false); }
+  }, [accountAddress]);
+
+  useEffect(() => {
+    if (step === 'design' && externalProductId && selectedBlank) {
+      initializeEDM(externalProductId, selectedBlank.catalogProductId);
     }
-  };
-
-  // Handle IP removal
-  const handleRemoveIP = (ipId) => {
-    setSelectedIPs(prev => {
-      const index = prev.findIndex(ip => ip.id === ipId);
-      if (index > -1) {
-        const newList = [...prev];
-        newList.splice(index, 1);
-        return newList;
-      }
-      return prev;
-    });
-  };
-
-  // Handle IP quantity change
-  const handleUpdateIPQuantity = (ipId, delta) => {
-    if (delta > 0) {
-      // Add another instance
-      const ip = selectedIPs.find(ip => ip.id === ipId);
-      if (ip) {
-        setSelectedIPs(prev => [...prev, ip]);
-      }
-    } else {
-      // Remove one instance
-      handleRemoveIP(ipId);
-    }
-  };
-
-  const handleCategoryToggle = (category) => {
-    setProductForm(prev => {
-      const current = prev.categories;
-      if (current.includes(category)) {
-        return { ...prev, categories: current.filter(c => c !== category) };
-      }
-      if (current.length >= MAX_CATEGORIES) {
-        toast.error(`Maximum ${MAX_CATEGORIES} categories allowed`);
-        return prev;
-      }
-      return { ...prev, categories: [...current, category] };
-    });
-  };
-
-  const handleAddTag = () => {
-    const tag = tagInput.trim().toLowerCase();
-    if (!tag) return;
-    if (productForm.tags.includes(tag)) {
-      toast.error('Tag already added');
-      return;
-    }
-    setProductForm(prev => ({ ...prev, tags: [...prev.tags, tag] }));
-    setTagInput('');
-  };
-
-  const handleRemoveTag = (tag) => {
-    setProductForm(prev => ({
-      ...prev,
-      tags: prev.tags.filter(t => t !== tag)
-    }));
-  };
-
-  // Save Design as Unlisted IP
-  const handleSaveAsIP = async () => {
-    if (!isConnected) {
-      setShowAuthPrompt(true);
-      return;
-    }
-
-    if (!saveAsIPForm.name.trim()) {
-      toast.error('Design name is required');
-      return;
-    }
-
-    try {
-      setSavingAsIP(true);
-      
-      const payload = {
-        name: saveAsIPForm.name.trim(),
-        description: saveAsIPForm.description.trim(),
-        category: saveAsIPForm.category,
-        tags: saveAsIPForm.tags,
-        licensingFee: parseFloat(saveAsIPForm.licensingFee) || 2.50,
-        imageUrl: null, // Would capture from EDM preview
-        edmDesignData: savedDesign,
-        printfulProductId: selectedBlank?.catalogProductId,
-        printfulTemplateId: savedDesign?.template_id
-      };
-
-      const response = await fetch('/api/ip/save-design', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to save design');
-      }
-
-      toast.success('Design saved as Unlisted IP!', {
-        description: 'Go to My IP to mint and list it.',
-        action: {
-          label: 'View My IP',
-          onClick: () => router.push('/my-ip')
-        }
-      });
-      
-      setShowSaveAsIPDialog(false);
-      setSaveAsIPForm({
-        name: '',
-        description: '',
-        category: 'artwork',
-        licensingFee: '2.50',
-        tags: []
-      });
-      
-    } catch (error) {
-      console.error('Save as IP error:', error);
-      toast.error(error.message || 'Failed to save design');
-    } finally {
-      setSavingAsIP(false);
-    }
-  };
-
-  const handleSaveProduct = async () => {
-    if (!isConnected) {
-      setShowAuthPrompt(true);
-      return;
-    }
-
-    if (!productForm.title.trim()) {
-      toast.error('Product title is required');
-      return;
-    }
-    
-    if (!productForm.price || parseFloat(productForm.price) <= 0) {
-      toast.error('Valid price is required');
-      return;
-    }
-
-    try {
-      setSaving(true);
-      
-      // Calculate IP usage data with licensing fees
-      const ipUsageMap = new Map();
-      selectedIPs.forEach(ip => {
-        const existing = ipUsageMap.get(ip.id);
-        if (existing) {
-          existing.quantity += 1;
-        } else {
-          ipUsageMap.set(ip.id, {
-            ipAssetId: ip.id,
-            name: ip.name || 'IP Asset',
-            licensingFee: ip.licensingFee || 0,
-            quantity: 1,
-            imageUrl: ip.imageUrl
-          });
-        }
-      });
-      
-      // Get base product cost from selected blank product
-      const baseProductCostValue = selectedBlank?.effectivePrice || 
-                                    selectedBlank?.basePrice || 
-                                    (selectedBlank?.variants?.[0]?.price) || 
-                                    baseProductPrice || 
-                                    0;
-      
-      const payload = {
-        productId: editProduct?.id || undefined,
-        externalProductId,
-        printfulTemplateId: savedDesign?.template_id || null,
-        catalogProductId: selectedBlank?.catalogProductId || editProduct?.catalogProductId,
-        catalogProductName: selectedBlank?.name || editProduct?.catalogProductName,
-        catalogVariantIds: savedDesign?.variant_ids || [],
-        placements: savedDesign?.placements || [],
-        title: productForm.title.trim(),
-        description: productForm.description.trim(),
-        price: parseFloat(productForm.price),
-        categories: productForm.categories,
-        tags: productForm.tags,
-        ipUsages: Array.from(ipUsageMap.values()),
-        baseProductCost: baseProductCostValue,
-        adminMarkup: adminMarkup
-      };
-
-      const response = await fetch('/api/metawork/products/create-from-edm', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to save product');
-      }
-
-      toast.success(data.updated ? 'Product updated!' : 'Product created!');
-      router.push('/my-products');
-      
-    } catch (error) {
-      console.error('Save product error:', error);
-      toast.error(error.message || 'Failed to save product');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleConnectWallet = async () => {
-    setShowAuthPrompt(false);
-    try {
-      await connect();
-    } catch (error) {
-      toast.error('Failed to connect wallet');
-    }
-  };
-
-  const handleDiscardChanges = () => {
-    if (confirm('Are you sure you want to discard all changes?')) {
-      setSelectedIPs([]);
-      setSavedDesign(null);
-      setProductForm({
-        title: '',
-        description: '',
-        price: '',
-        categories: [],
-        tags: []
-      });
-      setStep('catalog');
-      setSelectedBlank(null);
-      toast.info('Changes discarded');
-    }
-  };
-
-  // Filter catalog products
-  const filteredProducts = catalogProducts.filter(product => {
-    const matchesSearch = !searchQuery || 
-      product.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.type?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = !selectedCategory || 
-      product.allCategories?.some(c => c.toLowerCase().includes(selectedCategory.toLowerCase())) ||
-      product.mainCategory === selectedCategory ||
-      product.type === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  // Calculate total licensing cost
-  const totalLicensingCost = selectedIPs.reduce((sum, ip) => sum + (ip.licensingFee || 0), 0);
-
-  // Render catalog picker
-  const renderCatalogPicker = () => (
-    <div className="p-4 md:p-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Choose Your Product</h1>
-          <p className="text-muted-foreground mt-1">Select a blank product to start designing</p>
-        </div>
-        {!isConnected && (
-          <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
-            <Info className="w-3 h-3 mr-1" />
-            Connect wallet to save designs
-          </Badge>
-        )}
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search products..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant={selectedCategory ? 'outline' : 'default'}
-            size="sm"
-            onClick={() => setSelectedCategory('')}
-          >
-            All
-          </Button>
-          {categories.slice(0, 6).map(cat => (
-            <Button
-              key={cat}
-              variant={selectedCategory === cat ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setSelectedCategory(cat)}
-            >
-              {cat}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {loadingCatalog && (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-2 text-muted-foreground">Loading catalog...</span>
-        </div>
-      )}
-
-      {catalogError && (
-        <Card className="bg-destructive/10 border-destructive">
-          <CardContent className="p-6 text-center">
-            <AlertCircle className="h-8 w-8 mx-auto text-destructive mb-2" />
-            <p className="text-destructive">{catalogError}</p>
-            <Button variant="outline" className="mt-4" onClick={fetchCatalog}>
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {!loadingCatalog && !catalogError && (
-        <div className="grid gap-4 md:gap-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filteredProducts.map((product) => (
-            <Card
-              key={product.catalogProductId}
-              className="group cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-200 overflow-hidden"
-              onClick={() => handleSelectBlank(product)}
-            >
-              <div className="aspect-square relative bg-muted">
-                <img
-                  src={product.thumbnailUrl}
-                  alt={product.name}
-                  className="object-contain w-full h-full p-4 group-hover:scale-105 transition-transform"
-                />
-                <Badge className="absolute top-2 left-2 text-xs">
-                  {product.mainCategory}
-                </Badge>
-                {product.effectivePrice > 0 && (
-                  <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">
-                    ${product.effectivePrice?.toFixed(2)}
-                  </Badge>
-                )}
-              </div>
-              <CardContent className="p-3">
-                <h3 className="font-medium text-sm line-clamp-2">{product.name}</h3>
-                {product.variantCount > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {product.variantCount} variants
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {!loadingCatalog && !catalogError && filteredProducts.length === 0 && (
-        <div className="text-center py-12">
-          <Palette className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <p className="text-muted-foreground">No products found matching your search</p>
-        </div>
-      )}
-    </div>
-  );
-
-  // Render EDM design step with three-panel layout
-  const renderDesignStep = () => (
-    <div className="flex flex-col h-full">
-      {/* Header bar with actions */}
-      <div className="border-b bg-card px-4 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => {
-            if (pfDesignMakerRef.current) {
-              pfDesignMakerRef.current = null;
-            }
-            setStep('catalog');
-            setSelectedBlank(null);
-            setEdmNonce(null);
-            setEdmReady(false);
-            setSelectedIPs([]);
-          }}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Button>
-          {selectedBlank && (
-            <div className="hidden sm:flex items-center gap-2">
-              <span className="text-muted-foreground text-sm">Designing:</span>
-              <Badge variant="secondary">{selectedBlank.name}</Badge>
-            </div>
-          )}
-        </div>
-        
-        {/* Action buttons */}
-        <div className="flex items-center gap-2">
-          {!isConnected ? (
-            <Button variant="outline" size="sm" onClick={() => connect()}>
-              <Wallet className="h-4 w-4 mr-2" />
-              Connect to Save
-            </Button>
-          ) : (
-            <>
-              <Button variant="outline" size="sm" onClick={handleDiscardChanges}>
-                <RotateCcw className="h-4 w-4 mr-2" />
-                Discard
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowSaveAsIPDialog(true)}>
-                <FileDown className="h-4 w-4 mr-2" />
-                Save as IP
-              </Button>
-              <Button size="sm" onClick={() => setStep('metadata')}>
-                <Save className="h-4 w-4 mr-2" />
-                Save Design
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Three-panel layout */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left panel - IP Library */}
-        <div className="w-64 flex-shrink-0 hidden lg:block">
-          <IPLibraryPanel
-            onSelectIP={handleSelectIP}
-            selectedIPs={selectedIPs}
-            isConnected={isConnected}
-          />
-        </div>
-
-        {/* Center - EDM Editor */}
-        <div className="flex-1 relative bg-muted/30">
-          {edmLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-              <div className="text-center">
-                <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-                <p className="text-muted-foreground">Loading Design Maker...</p>
-              </div>
-            </div>
-          )}
-          
-          {edmError && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
-              <Card className="max-w-md bg-destructive/10 border-destructive">
-                <CardContent className="p-6 text-center">
-                  <AlertCircle className="h-12 w-12 mx-auto text-destructive mb-4" />
-                  <p className="text-destructive mb-4">{edmError}</p>
-                  <Button onClick={() => initializeEDM(externalProductId, selectedBlank?.catalogProductId)}>
-                    Retry
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-          
-          {/* EDM Container - centered and scaled */}
-          <div className="h-full flex items-center justify-center p-4">
-            <div 
-              id="edm-container" 
-              ref={edmContainerRef}
-              className="w-full max-w-4xl h-full max-h-[700px] bg-white rounded-lg shadow-lg overflow-hidden"
-              style={{ minHeight: '500px' }}
-            />
-          </div>
-
-          {/* Status badges */}
-          <div className="absolute top-4 right-4 flex gap-2">
-            {edmReady && (
-              <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
-                <CheckCircle className="w-3 h-3 mr-1" />
-                Designer Ready
-              </Badge>
-            )}
-          </div>
-        </div>
-
-        {/* Right panel - Design Properties */}
-        <div className="w-72 flex-shrink-0 hidden lg:block">
-          <DesignPropertiesPanel
-            selectedIPs={selectedIPs}
-            onRemoveIP={handleRemoveIP}
-            onUpdateIPQuantity={handleUpdateIPQuantity}
-            baseProductPrice={baseProductPrice}
-            adminMarkup={adminMarkup}
-            productName={selectedBlank?.name || 'Product'}
-          />
-        </div>
-      </div>
-
-      {/* Mobile: IP Usage summary bar */}
-      <div className="lg:hidden border-t bg-card p-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ImageIcon className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm">{selectedIPs.length} IP selected</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-green-600 font-medium">
-              +${totalLicensingCost.toFixed(2)} licensing
-            </span>
-            <Button size="sm" variant="outline">
-              <Eye className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  // Render metadata form
-  const renderMetadataForm = () => (
-    <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" onClick={() => setStep('design')}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Designer
-        </Button>
-      </div>
-
-      <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-foreground">Product Details</h1>
-        <p className="text-muted-foreground mt-1">Add information about your product</p>
-      </div>
-
-      {/* Cost summary card */}
-      {selectedIPs.length > 0 && (
-        <Card className="bg-blue-500/10 border-blue-500/30">
-          <CardContent className="p-4">
-            <h3 className="font-medium text-sm mb-2 flex items-center gap-2">
-              <DollarSign className="h-4 w-4" />
-              Cost Breakdown
-            </h3>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Base Product:</span>
-                <span>${baseProductPrice.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">IP Licensing ({selectedIPs.length}×):</span>
-                <span className="text-green-600">${totalLicensingCost.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between font-semibold pt-1 border-t">
-                <span>Total Production Cost:</span>
-                <span>${(baseProductPrice + totalLicensingCost).toFixed(2)}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardContent className="p-6 space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="title" className="flex items-center gap-2">
-              Product Title <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="title"
-              placeholder="e.g., Abstract Art Premium Tee"
-              value={productForm.title}
-              onChange={(e) => setProductForm(prev => ({ ...prev, title: e.target.value }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              placeholder="Describe your product..."
-              rows={3}
-              value={productForm.description}
-              onChange={(e) => setProductForm(prev => ({ ...prev, description: e.target.value }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="price" className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4" />
-              Selling Price <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-              <Input
-                id="price"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="29.99"
-                className="pl-8"
-                value={productForm.price}
-                onChange={(e) => setProductForm(prev => ({ ...prev, price: e.target.value }))}
-              />
-            </div>
-            {productForm.price && parseFloat(productForm.price) > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Your profit: ${(parseFloat(productForm.price) - baseProductPrice - totalLicensingCost).toFixed(2)} per sale
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2">
-              <Layers className="h-4 w-4" />
-              Categories <span className="text-xs text-muted-foreground">(max {MAX_CATEGORIES})</span>
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              {AVAILABLE_CATEGORIES.map(cat => (
-                <Badge
-                  key={cat}
-                  variant={productForm.categories.includes(cat) ? 'default' : 'outline'}
-                  className="cursor-pointer hover:bg-primary/80"
-                  onClick={() => handleCategoryToggle(cat)}
-                >
-                  {cat}
-                  {productForm.categories.includes(cat) && (
-                    <X className="h-3 w-3 ml-1" />
-                  )}
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2">
-              <Tag className="h-4 w-4" />
-              Tags <span className="text-xs text-muted-foreground">(unlimited)</span>
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                placeholder="Add a tag..."
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-              />
-              <Button type="button" variant="outline" onClick={handleAddTag}>
-                Add
-              </Button>
-            </div>
-            {productForm.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {productForm.tags.map(tag => (
-                  <Badge key={tag} variant="secondary" className="gap-1">
-                    #{tag}
-                    <X 
-                      className="h-3 w-3 cursor-pointer hover:text-destructive" 
-                      onClick={() => handleRemoveTag(tag)}
-                    />
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="flex justify-end gap-4">
-        <Button variant="outline" onClick={() => setStep('design')}>
-          Back to Designer
-        </Button>
-        <Button 
-          onClick={handleSaveProduct} 
-          disabled={saving || !productForm.title || !productForm.price}
-        >
-          {saving ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4 mr-2" />
-              {editProduct ? 'Update Product' : 'Create Product'}
-            </>
-          )}
-        </Button>
-      </div>
-
-      {!isConnected && (
-        <Card className="bg-yellow-500/10 border-yellow-500/30">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Wallet className="h-5 w-5 text-yellow-600" />
-              <div>
-                <p className="font-medium text-yellow-600">Wallet Connection Required</p>
-                <p className="text-sm text-muted-foreground">Connect your wallet to save products</p>
-              </div>
-            </div>
-            <Button onClick={() => connect()}>
-              Connect Wallet
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
-
-  // Auth prompt dialog
-  const renderAuthPrompt = () => (
-    <Dialog open={showAuthPrompt} onOpenChange={setShowAuthPrompt}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Connect Your Wallet</DialogTitle>
-          <DialogDescription>
-            You need to connect your wallet to save products and publish to your Aisle or the MetaWork Showroom.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-4">
-          <ul className="text-sm space-y-2">
-            <li className="flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-green-500" />
-              Save products to your account
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-green-500" />
-              Mint IP assets on Algorand
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-green-500" />
-              Publish to your Aisle storefront
-            </li>
-          </ul>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setShowAuthPrompt(false)}>
-            Continue Designing
-          </Button>
-          <Button onClick={handleConnectWallet}>
-            <Wallet className="h-4 w-4 mr-2" />
-            Connect Wallet
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-
-  // Save as IP dialog
-  const renderSaveAsIPDialog = () => (
-    <Dialog open={showSaveAsIPDialog} onOpenChange={setShowSaveAsIPDialog}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Save Design as IP Asset</DialogTitle>
-          <DialogDescription>
-            Save this design as an Unlisted IP. You can mint it later from My IP page to list it in the global library.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label>Design Name *</Label>
-            <Input
-              placeholder="e.g., Abstract Waves Pattern"
-              value={saveAsIPForm.name}
-              onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, name: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Description</Label>
-            <Textarea
-              placeholder="Describe your design..."
-              rows={2}
-              value={saveAsIPForm.description}
-              onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, description: e.target.value }))}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Category</Label>
-              <select
-                className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={saveAsIPForm.category}
-                onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, category: e.target.value }))}
-              >
-                <option value="artwork">Artwork</option>
-                <option value="pattern">Pattern</option>
-                <option value="logo">Logo</option>
-                <option value="illustration">Illustration</option>
-                <option value="typography">Typography</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label>Licensing Fee ($)</Label>
-              <Input
-                type="number"
-                step="0.25"
-                min="0.50"
-                value={saveAsIPForm.licensingFee}
-                onChange={(e) => setSaveAsIPForm(prev => ({ ...prev, licensingFee: e.target.value }))}
-              />
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setShowSaveAsIPDialog(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleSaveAsIP} disabled={savingAsIP || !saveAsIPForm.name}>
-            {savingAsIP ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Save as Unlisted IP
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  }, [step, externalProductId, selectedBlank, initializeEDM]);
 
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <Header title="Product Creator" />
-      
+    <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">
+      {/* --- TOP HEADER --- */}
+      <header className="h-16 border-b flex items-center justify-between px-6 bg-card z-50 shadow-sm relative">
+        <div className="flex items-center gap-6">
+          <Button variant="outline" size="sm" onClick={() => setStep('catalog')} className="gap-2 border-zinc-800 hover:bg-zinc-800">
+            <ArrowLeft className="h-4 w-4" /> Exit
+          </Button>
+          <div className="h-8 w-px bg-zinc-800 hidden md:block" />
+          <h1 className="text-sm font-bold uppercase tracking-tight">Metawork</h1>
+        </div>
+        <div className="hidden lg:flex items-center gap-8 text-white">
+            <div className={cn("flex items-center gap-2 text-xs font-semibold", step === 'catalog' ? "opacity-100" : "opacity-40")}>
+                <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]">1</span>
+                <span>Select Base</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground opacity-30" />
+            <div className={cn("flex items-center gap-2 text-xs font-semibold", step === 'design' ? "opacity-100" : "opacity-40")}>
+                <span className="w-6 h-6 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center text-[10px]">2</span>
+                <span>Design Studio</span>
+            </div>
+        </div>
+        <Badge className="bg-indigo-900/10 text-indigo-400 border-none uppercase text-[10px]">Sync Active</Badge>
+      </header>
+
+      {/* --- REFINED SUB-NAV --- */}
+      {step === 'catalog' && (
+        <nav className="bg-background border-b px-6 py-4 flex flex-col md:flex-row items-center gap-4 md:gap-10 z-40 overflow-visible no-scrollbar scrollbar-hide">
+          <div className="flex items-center gap-4 overflow-visible no-scrollbar scrollbar-hide">
+            <Button 
+                variant={selectedCategory === "All Products" ? "default" : "outline"} 
+                size="sm" 
+                onClick={() => { setSelectedCategory("All Products"); setSearchQuery(''); }}
+                className={cn("font-bold h-10 px-6 rounded-full border-zinc-800 transition-all", selectedCategory === "All Products" ? "bg-indigo-600 text-white border-none shadow-[0_0_15px_rgba(79,70,229,0.2)]" : "text-zinc-300 hover:bg-zinc-800")}
+            >
+              <Database className="mr-2 h-4 w-4" /> All Blanks
+            </Button>
+
+            <div className="flex items-center overflow-visible gap-1 no-scrollbar scrollbar-hide">
+                {Object.keys(TOP_LEVEL_GROUPS).map((group) => (
+                    <div key={group} className="relative group overflow-visible">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setSelectedCategory(group)}
+                            className={cn("text-xs font-bold h-10 px-4 rounded-full transition-colors", selectedCategory === group ? "bg-indigo-900/40 text-indigo-400" : "text-zinc-300 hover:bg-zinc-800")}
+                        >
+                            {group}
+                        </Button>
+                        <div className="absolute top-full left-0 mt-0 pt-2 hidden group-hover:block z-[100] min-w-[220px]">
+                            <div className="bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl p-2 no-scrollbar scrollbar-hide">
+                                {TOP_LEVEL_GROUPS[group].map(sub => (
+                                    <button 
+                                        key={sub} 
+                                        onClick={() => setSelectedCategory(sub)}
+                                        className={cn("w-full text-left px-4 py-2.5 text-xs rounded-xl flex items-center justify-between transition-colors", selectedCategory === sub ? "bg-indigo-900/40 text-indigo-400 font-bold" : "text-zinc-400 hover:bg-zinc-800 hover:text-white")}
+                                    >
+                                        {sub}
+                                        {selectedCategory === sub && <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]" />}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+          </div>
+
+          <div className="flex-1 w-full relative max-w-lg ml-auto">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Input placeholder="Search catalog intelligence..." className="pl-11 h-10 bg-zinc-900 border-zinc-800 rounded-full text-zinc-300 focus-visible:ring-indigo-500" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+          </div>
+        </nav>
+      )}
+
+      {/* --- MAIN GRID --- */}
       <div className="flex-1 overflow-hidden">
-        {loadingEditProduct && (
-          <div className="flex items-center justify-center h-full">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2">Loading product...</span>
-          </div>
-        )}
-        
-        {!loadingEditProduct && step === 'catalog' && (
-          <div className="h-full overflow-auto">
-            {renderCatalogPicker()}
-          </div>
-        )}
-        {!loadingEditProduct && step === 'design' && renderDesignStep()}
-        {!loadingEditProduct && step === 'metadata' && (
-          <div className="h-full overflow-auto">
-            {renderMetadataForm()}
-          </div>
+        {step === 'catalog' && (
+          <main className="h-full overflow-y-auto bg-black no-scrollbar scrollbar-hide scroll-smooth">
+            <div className="max-w-[1920px] mx-auto p-12 pt-8 text-white">
+              {loadingCatalog ? (
+                <div className="flex flex-col items-center justify-center p-40 gap-4"><Loader2 className="animate-spin h-10 w-10 text-indigo-500" /></div>
+              ) : (
+                <div className="space-y-12">
+                    <div className="flex items-baseline gap-4">
+                        <h2 className="text-4xl font-black tracking-tighter uppercase">{selectedCategory}</h2>
+                        <span className="text-zinc-600 font-bold text-sm">{filteredProducts.length} curated bases</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-x-6 gap-y-10">
+                        {filteredProducts.map(p => (<BlankProductCard key={p._id} product={p} onInspect={setInspectingProduct} onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} />))}
+                    </div>
+                </div>
+              )}
+            </div>
+          </main>
         )}
       </div>
 
-      {renderAuthPrompt()}
-      {renderSaveAsIPDialog()}
+{/* --- REARRANGED SPECS INSPECTOR --- */}
+{inspectingProduct && (
+  <Sheet open={!!inspectingProduct} onOpenChange={(open) => { if(!open) { setInspectingProduct(null); setSelectedColor(null); }}}>
+    <SheetContent side="right" className="w-full sm:max-w-[620px] overflow-y-auto bg-zinc-950 p-0 border-zinc-800 shadow-2xl text-white no-scrollbar scrollbar-hide flex flex-col">
+      
+      {/* 1. ACCESSIBILITY FIX: Visually Hidden Title */}
+      {/* This satisfies Radix/Shadcn requirements without showing text */}
+      <div className="sr-only">
+        <SheetTitle>{inspectingProduct.name} Details</SheetTitle>
+      </div>
+
+      {/* 2. HERO IMAGE (The "Hook") */}
+      <div className="aspect-[4/3] w-full bg-zinc-900 border-b border-zinc-800 relative shrink-0">
+        <img 
+          src={inspectingProduct.thumbnailUrl} 
+          alt={inspectingProduct.name}
+          className="object-contain w-full h-full mix-blend-lighten p-4" 
+        />
+        
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-zinc-950 to-transparent pointer-events-none" />
+        <div className="absolute bottom-4 left-1/2 -translate-y-1/2 flex flex-col items-center gap-1 opacity-50 animate-pulse">
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400">Specs Below</span>
+            <ChevronRight className="h-4 w-4 text-zinc-400 rotate-90" />
+        </div>
+      </div>
+      
+      {/* 3. METADATA STACK (The "Intelligence") */}
+      <div className="p-10 pt-8 space-y-12 flex-1">
+        
+        {/* PRIMARY HEADLINE: Print Method */}
+        <div className="flex items-center justify-between border-b border-zinc-900 pb-8">
+            <div className="space-y-1.5">
+                <p className="text-[10px] font-black uppercase text-indigo-500 tracking-[0.25em]">Production Strategy</p>
+                <h2 className="text-3xl font-black uppercase tracking-tighter text-white">
+                  {inspectingProduct.preferredTechnique}
+                </h2>
+            </div>
+            <Badge className="bg-indigo-600/10 text-indigo-400 border border-indigo-500/30 px-4 py-2 rounded-xl text-[10px] font-black uppercase">
+                Verified Base
+            </Badge>
+        </div>
+
+        {/* LOGISTICS SECTION: Dynamic Ships To Data */}
+        <div className="grid grid-cols-2 gap-6">
+            <div className="p-5 rounded-[2rem] bg-zinc-900/50 border border-zinc-800 flex items-start gap-4">
+                <Globe className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
+                <div className="overflow-hidden">
+                  <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Produced In</p>
+                  <div className="flex flex-wrap items-center gap-x-2 mt-1.5">
+                    {inspectingProduct.producedIn.split(/and|,|&/g).map((name, index) => {
+                      const cleanName = name.trim();
+                      const flagCode = inspectingProduct.originFlags?.[index];
+                      return (
+                        <div key={index} className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="text-sm font-bold">{cleanName}</span>
+                          {flagCode && (
+                            <img 
+                              src={`https://flagcdn.com/w20/${flagCode.toLowerCase()}.png`} 
+                              className="w-4 h-auto rounded-sm border border-white/10" 
+                              alt={flagCode} 
+                            />
+                          )}
+                          {index < inspectingProduct.producedIn.split(/and|,|&/g).length - 1 && (
+                            <span className="text-zinc-700">,</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+            </div>
+            <div className="p-5 rounded-[2rem] bg-zinc-900/50 border border-zinc-800 flex items-start gap-4">
+                <Truck className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Logistics</p>
+                  <p className="text-sm font-bold mt-1.5 tracking-tight uppercase">
+                    Ships to: {inspectingProduct.shipsTo || 'Global'}
+                  </p>
+                  <p className="text-[10px] text-zinc-600 font-bold mt-1 uppercase">ID: {inspectingProduct.catalogProductId}</p>
+                </div>
+            </div>
+        </div>
+
+        {/* VARIANTS & COLORS */}
+        <div className="space-y-6">
+          <h3 className="font-black text-xs uppercase tracking-widest text-zinc-500 flex items-center justify-between">
+            <div className="flex items-center gap-2"><Fingerprint className="h-4 w-4 text-indigo-500" /> Available Colors</div>
+            <span className="text-indigo-400 font-bold uppercase tracking-tight">
+              {selectedColor || inspectingProduct.availableColors?.[0]}
+            </span>
+          </h3>
+          <div className="flex flex-wrap gap-4">
+            {inspectingProduct.availableColors?.map((c) => {
+              const variant = inspectingProduct.variants?.find(v => v.colorKey === c.trim().toLowerCase() || v.color === c);
+              const isActive = (selectedColor || inspectingProduct.availableColors[0]) === c;
+              return (
+                <button 
+                  key={c} 
+                  onClick={() => setSelectedColor(c)} 
+                  className={cn(
+                    "w-14 h-14 rounded-full border-2 p-1.5 transition-all duration-300", 
+                    isActive ? 'border-indigo-600 scale-110 shadow-[0_0_20px_rgba(79,70,229,0.4)]' : 'border-transparent hover:scale-105'
+                  )}
+                >
+                  <div className="w-full h-full rounded-full border border-white/5 shadow-inner" style={{ backgroundColor: variant?.colorCode || c || '#333' }} />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-[2.5rem] border border-zinc-800 bg-zinc-900/30 overflow-hidden shadow-2xl">
+            <table className="w-full text-xs">
+              <thead className="bg-zinc-800/50 text-zinc-500 font-black uppercase">
+                <tr><th className="p-4 text-left">Size</th><th className="p-4 text-right">Production Cost</th></tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800">
+                {sortSizes(inspectingProduct.variants?.filter(v => v.color.toLowerCase() === (selectedColor || inspectingProduct.availableColors?.[0] || '').toLowerCase()).map(v => v.size))
+                  .map((sizeName) => {
+                    const v = inspectingProduct.variants.find(variant => 
+                      variant.size === sizeName && 
+                      variant.color.toLowerCase() === (selectedColor || inspectingProduct.availableColors?.[0] || '').toLowerCase()
+                    );
+                    return (
+                      <tr key={v?.variantId} className="hover:bg-zinc-800/30 transition-colors">
+                        <td className="p-4 font-bold text-white uppercase">{v?.size}</td>
+                        <td className="p-4 text-right font-black text-emerald-400 tracking-tighter text-sm">${v?.price?.toFixed(2)}</td>
+                      </tr>
+                    );
+                  })
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+{/* INTELLIGENCE: Restored clean disclaimer logic */}
+<div className="space-y-4 pb-12">
+  <h3 className="font-black text-xs uppercase tracking-widest text-zinc-500 flex items-center gap-2">Description</h3>
+  <div className="text-sm font-medium text-zinc-400 leading-relaxed bg-zinc-900/50 p-8 rounded-[2.5rem] border border-zinc-800 whitespace-pre-line italic">
+      {(() => {
+          const lines = inspectingProduct.description?.split('\n').filter(line => line.trim() !== '') || [];
+          return lines.map((line, i) => {
+              const trimmedLine = line.trim();
+              
+              // 1. Remove any leading bullets from the database string to prevent double bullets
+              const cleanText = trimmedLine.replace(/^•\s?•?\s?/, '');
+              
+              // 2. Identify headers: first line OR lines ending in a colon (specifically "Disclaimers:" or "Disclaimer:")
+              const isHeader = i === 0 || cleanText.endsWith(':') || cleanText.toLowerCase().includes('disclaimer');
+
+              if (isHeader) {
+                  return (
+                      <p key={i} className={cn(
+                        "font-bold text-zinc-200 not-italic", 
+                        i === 0 ? "mb-6" : "mt-8 mb-4 border-t border-zinc-800 pt-6"
+                      )}>
+                          {cleanText}
+                      </p>
+                  );
+              }
+
+              // 3. Standard list items get the styled indigo bullet
+              return (
+                  <div key={i} className="mb-3 last:mb-0 flex gap-3 ml-1">
+                      <span className="text-indigo-500 shrink-0 select-none">•</span>
+                      <span>{cleanText}</span>
+                  </div>
+              );
+          });
+      })()}
+  </div>
+</div>
+      </div>
+
+      {/* 4. STICKY ACTION BUTTON */}
+      <div className="p-8 sticky bottom-0 bg-zinc-950/90 backdrop-blur-xl border-t border-zinc-800 z-30">
+        <Button 
+            size="xl" 
+            className="w-full h-20 text-xl font-black bg-indigo-600 hover:bg-indigo-500 rounded-[2rem] uppercase tracking-tighter shadow-2xl shadow-indigo-600/30" 
+            onClick={() => { setSelectedBlank(inspectingProduct); setExternalProductId(uuidv4()); setStep('design'); setInspectingProduct(null); }}
+        >
+          Enter Design Studio
+        </Button>
+      </div>
+    </SheetContent>
+  </Sheet>
+)}
     </div>
+  );
+}
+
+export default function ProductCreatorPage() {
+  return (
+    <Suspense fallback={<div className="h-screen flex items-center justify-center bg-black text-white">Loading...</div>}>
+      <ProductCreatorInner />
+    </Suspense>
   );
 }

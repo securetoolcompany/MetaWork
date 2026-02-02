@@ -5,57 +5,55 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { verifyToken } from "@/lib/auth";
 import { uploadFileToPinata, uploadJsonToPinata, createARC3Metadata } from "@/lib/pinata";
 import { safeJson } from "@/lib/utils";
-import fs from "fs";
-import path from "path";
 import crypto from "crypto";
 
-const USDC_ASSET_ID = parseInt(process.env.USDC_ASSET_ID || "10458941");
-
-// --- HELPER: Safe Uint64 Encoding ---
-// Bypasses algosdk's strict type checking/BigInt issues by manually writing bytes.
+// --- HELPER: Safe Uint64 Encoding (Fixes BigInt Crash) ---
 function encodeUint64(num) {
-  const buf = Buffer.alloc(8);
-  const high = Math.floor(num / 0x100000000);
-  const low = num % 0x100000000;
-  buf.writeUInt32BE(high, 0);
-  buf.writeUInt32BE(low, 4);
-  return new Uint8Array(buf);
+  try {
+    const n = BigInt(Math.floor(Number(num) || 0));
+    const buf = Buffer.alloc(8);
+    buf.writeBigUInt64BE(n);
+    return new Uint8Array(buf);
+  } catch (e) {
+    console.error("Encoding Error:", e);
+    return new Uint8Array(8); 
+  }
 }
 
-function getPoolPrograms() {
-  const contractsDir = path.join(process.cwd(), "contracts");
-  return {
-    approvalTeal: fs.readFileSync(path.join(contractsDir, "revenue_pool_v2_approval.teal"), "utf8"),
-    clearTeal: fs.readFileSync(path.join(contractsDir, "revenue_pool_v2_clear.teal"), "utf8"),
-  };
+// --- HELPER: Encode Stakeholders for Smart Contract ---
+function encodeAllocations(stakeholders) {
+  const buffers = [];
+  for (const s of stakeholders) {
+    const addrStr = String(s.address).trim();
+    const addr = algosdk.decodeAddress(addrStr).publicKey;
+    const pct = Math.round(parseFloat(s.percentage) || 0);
+    buffers.push(addr);
+    buffers.push(encodeUint64(pct));
+  }
+  return Buffer.concat(buffers);
 }
 
-async function compileTeal(tealSource) {
-  const client = getAlgodClient();
-  const compiled = await client.compile(tealSource).do();
-  return new Uint8Array(Buffer.from(compiled.result, "base64"));
-}
-
+// =========================================================
+// POST: MINT IP NFT (Step 1)
+// =========================================================
 export async function POST(request) {
   try {
+    // 1. Auth & Input Parsing
     const authHeader = request.headers.get("authorization");
     const token = authHeader?.substring(7) || request.cookies.get("auth_token")?.value;
     if (!token) return NextResponse.json({ error: "Auth required" }, { status: 401 });
-    const decoded = verifyToken(token);
 
+    const decoded = verifyToken(token);
     const { db } = await connectToDatabase();
 
-    // --- WALLET SWITCH FIX ---
     const formData = await request.formData();
     const connectedWallet = formData.get("walletAddress"); 
-    let user = await db.collection("users").findOne({ id: decoded.userId });
 
+    let user = await db.collection("users").findOne({ id: decoded.userId });
     if (connectedWallet && user.walletAddress !== connectedWallet) {
       await db.collection("users").updateOne({ id: decoded.userId }, { $set: { walletAddress: connectedWallet } });
       user.walletAddress = connectedWallet;
     }
-
-    if (!user?.walletAddress) return NextResponse.json({ error: "Wallet required" }, { status: 400 });
 
     const name = formData.get("name");
     const description = formData.get("description");
@@ -64,47 +62,25 @@ export async function POST(request) {
 
     if (!name || !imageFile) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
-    // Parse stakeholders
     let stakeholders = [];
     try {
-      const raw = formData.get("stakeholders");
-      stakeholders = raw ? JSON.parse(raw) : [];
-      stakeholders = stakeholders.map(s => ({
-        ...s,
-        percentage: Math.max(0, parseFloat(s.percentage) || 0) 
-      }));
+      stakeholders = JSON.parse(formData.get("stakeholders") || "[]");
     } catch (e) {}
 
+    // Ensure Platform Wallet is included
     const platformWallet = process.env.METAWORK_PLATFORM_WALLET || "WNXGR6DCD4FWCK62JHWNI6OE37XMJGZFHO42FYFEGW5P3G4MYO4AJYJGTI";
-    if (stakeholders.length === 0) {
-      stakeholders = [
-        { address: user.walletAddress, percentage: 80, name: "Creator" },
-        { address: platformWallet, percentage: 20, name: "Platform" },
-      ];
-    } else {
-      const platformExists = stakeholders.some(s => s.address === platformWallet);
-      if (!platformExists) {
-        const total = stakeholders.reduce((sum, s) => sum + s.percentage, 0);
-        const platPct = Math.max(20, 100 - total);
-        if (platPct > 0) {
-           if (total + platPct > 100) {
-             const scale = (100 - platPct) / total;
-             stakeholders = stakeholders.map(s => ({...s, percentage: s.percentage * scale}));
-           }
-           stakeholders.push({ address: platformWallet, percentage: platPct, name: "Platform" });
-        }
-      }
+    const hasPlatform = stakeholders.some(s => s.address === platformWallet);
+    if (!hasPlatform) {
+       if (stakeholders.length === 1 && stakeholders[0].address === user.walletAddress) {
+           stakeholders[0].percentage = 80;
+       }
+       stakeholders.push({ address: platformWallet, percentage: 20, name: "Platform" });
     }
 
-    // Normalize to 100
-    const totalPct = stakeholders.reduce((sum, s) => sum + s.percentage, 0);
-    if (Math.abs(totalPct - 100) > 0.001) {
-      stakeholders[0].percentage += (100 - totalPct);
-    }
-
-    // IPFS
+    // 2. Upload to Pinata (IPFS)
     const imageBuf = Buffer.from(await imageFile.arrayBuffer());
     const imgRes = await uploadFileToPinata(imageBuf, name + "_img");
+
     const meta = createARC3Metadata({ 
         name, description, imageUrl: imgRes.ipfsUrl, category, 
         creator: user.walletAddress 
@@ -112,191 +88,165 @@ export async function POST(request) {
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
     const metadataHash = crypto.createHash("sha256").update(JSON.stringify(meta)).digest("base64");
 
-    // Deploy Txn
+    // 3. Prepare Database Record
     const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-    const { approvalTeal, clearTeal } = getPoolPrograms();
-    const [approval, clear] = await Promise.all([compileTeal(approvalTeal), compileTeal(clearTeal)]);
-    const params = await getTransactionParams();
 
-    const deployTxn = algosdk.makeApplicationCreateTxnFromObject({
-      sender: user.walletAddress,
-      suggestedParams: { ...params, fee: 2000, flatFee: true },
-      onComplete: algosdk.OnApplicationComplete.NoOpOC,
-      approvalProgram: approval,
-      clearProgram: clear,
-      numGlobalByteSlices: 2, numGlobalInts: 5, numLocalByteSlices: 0, numLocalInts: 1
+    // 4. Create NFT Mint Transaction
+    const params = await getTransactionParams();
+    const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
+      sender: String(user.walletAddress).trim(),
+      total: 1n,
+      decimals: 0,
+      defaultFrozen: false,
+      manager: user.walletAddress,
+      reserve: user.walletAddress,
+      unitName: "IPNFT",
+      assetName: name.substring(0, 32),
+      assetURL: metaRes.ipfsUrl,
+      assetMetadataHash: new Uint8Array(Buffer.from(metadataHash, 'base64')),
+      suggestedParams: params
     });
 
     const ipAsset = {
       id: ipAssetId, name, description, category,
       imageUrl: imgRes.ipfsUrl, metadataUrl: metaRes.ipfsUrl, metadataHash,
       ownerId: decoded.userId, ownerWallet: user.walletAddress,
-      stakeholders, status: "pending_pool_deploy", createdAt: new Date()
+      stakeholders, status: "pending_nft_mint", createdAt: new Date()
     };
     await db.collection("ip_assets").insertOne(ipAsset);
 
     return NextResponse.json(safeJson({
-      success: true, step: "deploy_pool", ipAssetId, ipAsset,
-      transaction: Buffer.from(algosdk.encodeUnsignedTransaction(deployTxn)).toString("base64")
+      success: true, 
+      step: "mint_nft", 
+      ipAssetId, 
+      transaction: Buffer.from(algosdk.encodeUnsignedTransaction(nftTxn)).toString("base64")
     }));
 
   } catch (e) {
+    console.error(e);
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
 
+// =========================================================
+// PUT: CONFIRM MINT & CREATE POOL (Step 2 & 3)
+// =========================================================
 export async function PUT(request) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const token = authHeader?.substring(7) || request.cookies.get("auth_token")?.value;
-    if (!token) return NextResponse.json({ error: "Auth required" }, { status: 401 });
-
     const { step, ipAssetId, signedTxn, signedTxns } = await request.json();
     const { db } = await connectToDatabase();
     const algodClient = getAlgodClient();
-    const suggestedParams = await getTransactionParams();
 
-    const decoded = verifyToken(token);
-    const ipAsset = await db.collection("ip_assets").findOne({ id: ipAssetId, ownerId: decoded.userId });
-    if (!ipAsset) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-    const creatorAddress = ipAsset.ownerWallet;
-
-    if (step === "confirm_deploy") {
+    // -----------------------------------------------------
+    // STEP A: Confirm NFT Mint -> Prepare Pool Creation
+    // -----------------------------------------------------
+    if (step === "confirm_nft") {
+      // 1. Submit the signed NFT Mint transaction
       const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
-      const confirmed = await waitForConfirmation(txid, 15);
+      const confirmed = await waitForConfirmation(txid, 10);
+      const nftAssetId = confirmed["asset-index"] ?? confirmed["created-asset-index"];
 
-      const rawAppId = confirmed["application-index"] ?? confirmed["created-application-index"] ?? confirmed.applicationIndex ?? confirmed.createdApplicationIndex;
-      const poolAppId = Number(rawAppId);
+      const poolAppId = parseInt(process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID || "0");
+      if (!poolAppId) throw new Error("Global Pool App ID not configured (check .env)");
 
-      // SAFETY CHECK
-      if (!poolAppId || isNaN(poolAppId)) {
-        console.error("Failed to get poolAppId", confirmed);
-        throw new Error("Failed to retrieve App ID from transaction confirmation.");
-      }
+      const ipAsset = await db.collection("ip_assets").findOne({ id: ipAssetId });
+      const creatorAddress = String(ipAsset.ownerWallet).trim();
 
-      await db.collection("ip_assets").updateOne(
-        { id: ipAssetId }, 
-        { $set: { revenuePoolAppId: poolAppId, revenuePoolAddress: algosdk.getApplicationAddress(poolAppId), status: "pending_pool_init" } }
-      );
+      // 2. Prepare "Safety Deposit" Transaction Group
+      // We send 0.5 ALGO to cover all possible storage costs + opt-ins.
+      // The contract calculates actual usage and refunds the rest.
+      const SAFE_MBR_AMOUNT = 500_000; // 0.5 ALGO
 
-      const stakeholders = ipAsset.stakeholders || [];
-      const txns = [];
-      const flatParams = { ...suggestedParams, flatFee: true };
+      const params = await getTransactionParams();
 
-      txns.push(algosdk.makePaymentTxnWithSuggestedParamsFromObject({
-        sender: creatorAddress, receiver: algosdk.getApplicationAddress(poolAppId), amount: 500000, 
-        suggestedParams: { ...flatParams, fee: 1000 }
-      }));
-      txns.push(algosdk.makeApplicationNoOpTxnFromObject({
-        sender: creatorAddress, appIndex: poolAppId,
-        appArgs: [new Uint8Array(Buffer.from("init")), new Uint8Array(Buffer.from(ipAssetId))],
-        suggestedParams: { ...flatParams, fee: 1000 }
-      }));
-      txns.push(algosdk.makeApplicationNoOpTxnFromObject({
-        sender: creatorAddress, appIndex: poolAppId,
-        appArgs: [new Uint8Array(Buffer.from("create_tokens")), new Uint8Array(Buffer.from(`${ipAsset.name} Rev`)), new Uint8Array(Buffer.from("REV"))],
-        suggestedParams: { ...flatParams, fee: 2000 }
-      }));
-
-      for (const s of stakeholders) {
-        // Safe conversion using custom helper
-        const val = parseFloat(s.percentage) || 0;
-        const basisPoints = Math.round(val * 100);
-
-        txns.push(algosdk.makeApplicationNoOpTxnFromObject({
-          sender: creatorAddress, appIndex: poolAppId,
-          appArgs: [
-            new Uint8Array(Buffer.from("set_stakeholder")), 
-            algosdk.decodeAddress(s.address).publicKey, 
-            encodeUint64(basisPoints) // Custom helper
-          ],
-          boxes: [{ appIndex: poolAppId, name: Buffer.concat([Buffer.from("stk_"), algosdk.decodeAddress(s.address).publicKey]) }],
-          suggestedParams: { ...flatParams, fee: 2000 }
-        }));
-      }
-      algosdk.assignGroupID(txns);
-
-      // Return poolAppId here too, just in case
-      return NextResponse.json(safeJson({
-        success: true, step: "init_pool",
-        poolAppId, 
-        transactions: txns.map(t => Buffer.from(algosdk.encodeUnsignedTransaction(t)).toString("base64")),
-        transactionCount: txns.length
-      }));
-    }
-
-    if (step === "confirm_init") {
-      const signedBytes = signedTxns.map(t => new Uint8Array(Buffer.from(t, "base64")));
-      const { txid } = await algodClient.sendRawTransaction(signedBytes).do();
-      await waitForConfirmation(txid, 15);
-
-      const poolAppId = Number(ipAsset.revenuePoolAppId);
-      let revenueTokenId = null;
-      for(let i=0; i<5; i++) {
-        try {
-          await new Promise(r => setTimeout(r, 1000));
-          const info = await algodClient.getApplicationByID(poolAppId).do();
-          const state = info.params?.["global-state"] || [];
-          const item = state.find(k => Buffer.from(k.key, "base64").toString() === "rev_token_id");
-          if(item?.value?.uint) { revenueTokenId = Number(item.value.uint); break; }
-        } catch(e) {}
-      }
-
-      if (revenueTokenId) {
-        await db.collection("ip_assets").updateOne({ id: ipAssetId }, { $set: { revenueTokenAssetId: revenueTokenId, status: "pending_nft_mint" } });
-      }
-
-      const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
-        sender: creatorAddress, total: 1, decimals: 0, defaultFrozen: false,
-        unitName: "IPNFT", assetName: ipAsset.name.substring(0,32), assetURL: ipAsset.metadataUrl,
-        suggestedParams: { ...suggestedParams, flatFee: true, fee: 1000 }
+      // Transaction 1: Safety Deposit Payment
+      const payTxn = algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+        sender: creatorAddress,
+        receiver: algosdk.getApplicationAddress(poolAppId),
+        amount: SAFE_MBR_AMOUNT,
+        suggestedParams: params
       });
 
+      // Construct box name with prefix "p_"
+      const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(ipAssetId)]));
+
+      // Transaction 2: Create Pool Call
+      const appTxn = algosdk.makeApplicationNoOpTxnFromObject({
+        sender: creatorAddress,
+        appIndex: poolAppId,
+        appArgs: [
+            new Uint8Array(Buffer.from("create_pool")),
+            new Uint8Array(Buffer.from(ipAssetId)),
+            encodeUint64(nftAssetId),
+            new Uint8Array(Buffer.from(`Rev ${ipAsset.name.substring(0,10)}`)),
+            new Uint8Array(Buffer.from("REV")),
+            new Uint8Array(encodeAllocations(ipAsset.stakeholders))
+        ],
+        boxes: [{ appIndex: poolAppId, name: boxName }],
+        // CRITICAL: Fee 3000 to cover:
+        // 1. This App Call (1000)
+        // 2. Inner Asset Create (1000)
+        // 3. Inner Refund Payment (1000)
+        suggestedParams: { ...params, fee: 3000, flatFee: true }
+      });
+
+      algosdk.assignGroupID([payTxn, appTxn]);
+
+      // Update DB status
+      await db.collection("ip_assets").updateOne(
+         { id: ipAssetId }, 
+         { $set: { nftAssetId: Number(nftAssetId), status: "pending_pool_create" } }
+      );
+
       return NextResponse.json(safeJson({
-        success: true, step: "mint_nft",
-        transaction: Buffer.from(algosdk.encodeUnsignedTransaction(nftTxn)).toString("base64")
+        success: true,
+        step: "create_pool",
+        transactions: [
+            Buffer.from(algosdk.encodeUnsignedTransaction(payTxn)).toString("base64"),
+            Buffer.from(algosdk.encodeUnsignedTransaction(appTxn)).toString("base64")
+        ]
       }));
     }
 
-    if (step === "confirm_nft") {
-      const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
-      const confirmed = await waitForConfirmation(txid, 15);
+    // -----------------------------------------------------
+    // STEP B: Confirm Pool Creation -> Finalize
+    // -----------------------------------------------------
+    if (step === "confirm_pool") {
+        // 1. Submit Group Transaction
+        const rawTxns = signedTxns.map(t => new Uint8Array(Buffer.from(t, "base64")));
+        const { txid } = await algodClient.sendRawTransaction(rawTxns).do();
+        await waitForConfirmation(txid, 10);
 
-      const rawAssetId = confirmed["asset-index"] ?? confirmed["created-asset-index"] ?? confirmed.assetIndex ?? confirmed.createdAssetIndex;
-      const nftAssetId = Number(rawAssetId);
+        const poolAppId = parseInt(process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID);
 
-      let revenueTokenId = ipAsset.revenueTokenAssetId;
-      if (!revenueTokenId && ipAsset.revenuePoolAppId) {
-        try {
-           const acct = await algodClient.accountInformation(algosdk.getApplicationAddress(Number(ipAsset.revenuePoolAppId))).do();
-           if (acct['created-assets']?.length) revenueTokenId = Number(acct['created-assets'][0].index);
-        } catch(e) {}
-      }
+        // 2. Read the new Box to get the Revenue Token ID
+        // This confirms everything worked on-chain.
+        const boxName = new Uint8Array(Buffer.concat([Buffer.from("p_"), Buffer.from(ipAssetId)]));
+        const boxVal = await algodClient.getApplicationBoxByName(poolAppId, boxName).do();
 
-      const update = { nftAssetId, status: "minted", mintedAt: new Date() };
-      if (revenueTokenId) { update.revenueTokenAssetId = revenueTokenId; update.revenueTokenId = revenueTokenId; }
+        const boxBytes = boxVal.value;
+        const view = new DataView(boxBytes.buffer);
+        // The first 8 bytes of the box are the Revenue Token Asset ID
+        const revenueTokenId = Number(BigInt(view.getBigUint64(0, false))); 
 
-      await db.collection("ip_assets").updateOne({ id: ipAssetId }, { $set: update });
+        // 3. Final DB Update
+        await db.collection("ip_assets").updateOne(
+            { id: ipAssetId },
+            { $set: { 
+                revenuePoolAppId: poolAppId,
+                revenuePoolAddress: algosdk.getApplicationAddress(poolAppId),
+                revenueTokenAssetId: revenueTokenId,
+                status: "active"
+            }}
+        );
 
-      // FIX: RETURN ALL IDs SO FRONTEND CAN REDIRECT
-      return NextResponse.json(safeJson({ 
-        success: true, 
-        step: "complete", 
-        nftAssetId,
-        revenuePoolAppId: ipAsset.revenuePoolAppId, // Required for redirect
-        poolAppId: ipAsset.revenuePoolAppId, // Alias
-        revenueTokenId,
-        ipAssetId
-      }));
+        return NextResponse.json(safeJson({ success: true, step: "complete", revenueTokenId }));
     }
 
     return NextResponse.json({ error: "Invalid step" }, { status: 400 });
 
   } catch (error) {
-    console.error("Mint V2 Error:", error);
-    let msg = error.message;
-    if (msg.includes("overspend")) msg = "Insufficient ALGO balance.";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("Mint Error:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

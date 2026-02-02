@@ -139,3 +139,13 @@ code {
     @apply bg-background text-foreground;
     }
 }
+
+/* Force Printful EDM iframe to fill its container */
+#edm-container iframe,
+#design-maker-embed {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  border: 0;
+  min-height: 600px;
+}

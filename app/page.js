@@ -1,7 +1,9 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -13,28 +15,13 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { ArrowUpRight, Upload, Palette } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import Header from '@/components/layout/Header';
 import { salesData } from '@/lib/mock-data';
 import OnboardingDialog from '@/components/onboarding/OnboardingDialog';
 
-export default function Dashboard() {
+function DashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showOnboarding, setShowOnboarding] = useState(false);
-
-  useEffect(() => {
-    // Check if user has seen onboarding
-    if (typeof window !== 'undefined') {
-      const hasSeenOnboarding = localStorage.getItem('onboarding_completed');
-      const skipStatus = localStorage.getItem('onboarding_skipped');
-      
-      // Don't show if permanently skipped or if they've completed any tutorial
-      if (skipStatus !== 'permanent' && !hasSeenOnboarding) {
-        // Show onboarding after a brief delay
-        setTimeout(() => setShowOnboarding(true), 1000);
-      }
-    }
-  }, []);
 
   const metrics = [
     {
@@ -65,7 +52,9 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col h-full">
-      <Header title="Dashboard" />
+      <div className="px-8 pt-8">
+        <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+      </div>
       
       <div className="flex-1 space-y-6 p-8">
         {/* Metrics Cards */}
@@ -157,5 +146,13 @@ export default function Dashboard() {
       {/* Onboarding Dialog */}
       <OnboardingDialog open={showOnboarding} onOpenChange={setShowOnboarding} />
     </div>
+  );
+}
+
+export default function Dashboard() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <DashboardContent />
+    </Suspense>
   );
 }

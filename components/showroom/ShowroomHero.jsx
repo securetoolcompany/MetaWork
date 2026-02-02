@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Users, Package, DollarSign, Loader2 } from 'lucide-react';
+import { Search, Users, Package, Sparkles, Loader2 } from 'lucide-react'; // Swapped DollarSign for Sparkles
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,7 +17,7 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
             Creator Showroom
           </h1>
           <p className="text-lg text-muted-foreground mb-6 max-w-2xl mx-auto">
-            Discover unique products from talented creators worldwide
+            Discover unique products, talented creators, and premium IP assets
           </p>
 
           <div className="max-w-2xl mx-auto mb-6">
@@ -25,7 +25,7 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search products or creators..."
+                placeholder="Search products, creators, or designs..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && onServerSearch && onServerSearch()}
@@ -36,7 +36,6 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
               )}
             </div>
             
-            {/* Server search button - appears when search term exists */}
             {searchQuery && searchQuery.trim() && onServerSearch && (
               <div className="mt-3">
                 <Button 
@@ -62,21 +61,27 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
             )}
           </div>
 
+          {/* STAT BOXES: Now mirroring the 3 Tabs */}
           <div className="grid grid-cols-3 gap-3 max-w-2xl mx-auto">
+            {/* Box 1: Creators */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Users className="w-5 h-5 mx-auto mb-1 text-blue-500" />
               <div className="text-xl font-bold">{stats?.totalCreators || 0}</div>
               <div className="text-xs text-muted-foreground">Creators</div>
             </Card>
+
+            {/* Box 2: Products */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Package className="w-5 h-5 mx-auto mb-1 text-purple-500" />
               <div className="text-xl font-bold">{stats?.totalProducts || 0}</div>
               <div className="text-xs text-muted-foreground">Products</div>
             </Card>
+
+            {/* Box 3: IP Assets (Mirrors the Sparkles Tab) */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
-              <DollarSign className="w-5 h-5 mx-auto mb-1 text-green-500" />
-              <div className="text-xl font-bold">{stats?.totalSales || 0}</div>
-              <div className="text-xs text-muted-foreground">Sales</div>
+              <Sparkles className="w-5 h-5 mx-auto mb-1 text-pink-500" />
+              <div className="text-xl font-bold">{stats?.totalIpAssets || 0}</div>
+              <div className="text-xs text-muted-foreground">IP Assets</div>
             </Card>
           </div>
         </div>

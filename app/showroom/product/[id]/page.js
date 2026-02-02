@@ -100,7 +100,11 @@ export default function ProductDetailPage() {
     }
   };
 
-  const averageRating = mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length;
+  // Simple derived value instead of useMemo
+  const uniqueSizes = (product.variants || [])
+    .map((v) => v.size)
+    .filter(Boolean)
+    .filter((value, index, self) => self.indexOf(value) === index);
 
   // Loading state
   if (loading) {
@@ -142,25 +146,29 @@ export default function ProductDetailPage() {
   const salesCount = product.salesCount || 0;
   const creatorSlug = creator?.username || creator?.id || 'unknown';
 
+  // Calculate average rating from reviews
+  const averageRating = mockReviews.length > 0 
+  ? mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length 
+  : 4.8;
+
   return (
     <div className="min-h-screen bg-background">
       <ShowroomNav />
 
       <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Breadcrumb */}
+        {/* Breadcrumb Navigation */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
-          <Link href="/showroom" className="hover:text-foreground">Showroom</Link>
-          <span>/</span>
-          <Link href="/showroom" className="hover:text-foreground">Products</Link>
+          <Link href="/showroom" className="hover:text-foreground">
+            Showroom
+          </Link>
           <span>/</span>
           <span className="text-foreground">{productName}</span>
         </div>
 
-        <div className="flex gap-8">
-          {/* Main Content */}
+        <div className="flex flex-col lg:flex-row gap-8">
           <div className="flex-1">
             <div className="grid md:grid-cols-2 gap-8 mb-12">
-              {/* Product Image */}
+              {/* Product Image Display */}
               <div className="space-y-4">
                 <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
                   {productImage ? (
@@ -194,7 +202,7 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {/* Product Info */}
+              {/* Product Information and Controls */}
               <div className="space-y-6">
                 <div>
                   <h1 className="text-3xl font-bold mb-2">{productName}</h1>
@@ -221,7 +229,7 @@ export default function ProductDetailPage() {
                   <span className="text-muted-foreground">{salesCount} sold</span>
                 </div>
 
-                {/* Price */}
+                {/* Price: Derived from Creator's DB entry */}
                 <div className="flex items-baseline gap-3">
                   <span className="text-4xl font-bold text-primary">${productPrice.toFixed(2)}</span>
                   <span className="text-xl text-muted-foreground line-through">${(productPrice * 1.3).toFixed(2)}</span>
@@ -230,61 +238,51 @@ export default function ProductDetailPage() {
 
                 <Separator />
 
-                {/* Size Selector */}
-                <div>
-                  <label className="block text-sm font-semibold mb-3">Size: {selectedSize}</label>
-                  <div className="flex flex-wrap gap-2">
-                    {productSizes.map((size) => (
-                      <Button
-                        key={size}
-                        variant={selectedSize === size ? 'default' : 'outline'}
-                        onClick={() => setSelectedSize(size)}
-                        className="w-16"
-                      >
-                        {size}
-                      </Button>
-                    ))}
+                {/* Size Selector: Populated from live Printful variants */}
+                {uniqueSizes.length > 0 && (
+                  <div>
+                    <label className="block text-sm font-semibold mb-3">
+                      Available Sizes
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {uniqueSizes.map((size) => (
+                        <Button
+                          key={size}
+                          variant={
+                            selectedSize === size ? 'default' : 'outline'
+                          }
+                          onClick={() => setSelectedSize(size)}
+                          className="min-w-[64px]"
+                        >
+                          {size}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Color Selector */}
+                {/* Quantity Control */}
                 <div>
-                  <label className="block text-sm font-semibold mb-3">Color: {selectedColor.name}</label>
-                  <div className="flex gap-2">
-                    {productColors.map((color) => (
-                      <button
-                        key={color.name}
-                        onClick={() => setSelectedColor(color)}
-                        className={`w-10 h-10 rounded-full border-2 ${
-                          selectedColor.name === color.name ? 'border-primary' : 'border-gray-300'
-                        } relative`}
-                        style={{ backgroundColor: color.hex }}
-                        title={color.name}
-                      >
-                        {selectedColor.name === color.name && (
-                          <Check className="w-5 h-5 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Quantity Selector */}
-                <div>
-                  <label className="block text-sm font-semibold mb-3">Quantity</label>
+                  <label className="block text-sm font-semibold mb-3">
+                    Quantity
+                  </label>
                   <div className="flex items-center gap-3">
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                      onClick={() =>
+                        setQuantity((q) => Math.max(1, q - 1))
+                      }
                     >
                       -
                     </Button>
-                    <span className="w-16 text-center font-semibold text-lg">{quantity}</span>
+                    <span className="w-12 text-center font-bold text-lg">
+                      {quantity}
+                    </span>
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => setQuantity(quantity + 1)}
+                      onClick={() => setQuantity((q) => q + 1)}
                     >
                       +
                     </Button>
@@ -293,10 +291,10 @@ export default function ProductDetailPage() {
 
                 <Separator />
 
-                {/* Action Buttons */}
+                {/* Main Actions */}
                 <div className="space-y-3">
                   <Button
-                    className="w-full text-lg py-6"
+                    className="w-full text-lg py-7 shadow-lg"
                     onClick={handleAddToCart}
                   >
                     <ShoppingCart className="w-5 h-5 mr-2" />
@@ -309,10 +307,23 @@ export default function ProductDetailPage() {
                       onClick={() => setIsFavorited(!isFavorited)}
                       className="gap-2"
                     >
-                      <Heart className={`w-5 h-5 ${isFavorited ? 'fill-red-500 text-red-500' : ''}`} />
+                      <Heart
+                        className={`w-5 h-5 ${
+                          isFavorited
+                            ? 'fill-red-500 text-red-500 border-none'
+                            : ''
+                        }`}
+                      />
                       {isFavorited ? 'Saved' : 'Save'}
                     </Button>
-                    <Button variant="outline" onClick={handleShare} className="gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        navigator.clipboard.writeText(window.location.href);
+                        toast.success('Link copied!');
+                      }}
+                      className="gap-2"
+                    >
                       <Share2 className="w-5 h-5" />
                       Share
                     </Button>
@@ -339,116 +350,43 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Product Details Tabs */}
-            <Tabs defaultValue="details" className="mb-12">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="details">Details</TabsTrigger>
-                <TabsTrigger value="reviews">Reviews ({mockReviews.length})</TabsTrigger>
-                <TabsTrigger value="shipping">Shipping</TabsTrigger>
+            {/* Information Tabs: Details and Shipping */}
+            <Tabs defaultValue="details">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="details">Product Specs</TabsTrigger>
+                <TabsTrigger value="shipping">Shipping & Returns</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="details" className="space-y-4 mt-6">
+              <TabsContent value="details" className="mt-6">
                 <Card className="p-6">
                   <h3 className="text-lg font-semibold mb-4">Product Description</h3>
                   <p className="text-muted-foreground mb-4">{productDescription}</p>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <h4 className="font-semibold mb-2">Features</h4>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
-                        <li>• Premium quality materials</li>
-                        <li>• Vibrant, fade-resistant colors</li>
-                        <li>• Comfortable fit</li>
-                        <li>• Machine washable</li>
-                      </ul>
+                      <span className="font-bold text-foreground block mb-1">
+                        Fulfillment
+                      </span>
+                      <span className="text-muted-foreground">
+                        Direct-to-Garment (DTG)
+                      </span>
                     </div>
                     <div>
-                      <h4 className="font-semibold mb-2">Specifications</h4>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
-                        <li>• Material: 100% Cotton</li>
-                        <li>• Weight: 180 GSM</li>
-                        <li>• Print: Direct-to-garment</li>
-                        <li>• Care: Machine wash cold</li>
-                      </ul>
+                      <span className="font-bold text-foreground block mb-1">
+                        Production
+                      </span>
+                      <span className="text-muted-foreground">
+                        On-demand (approx. 2-5 days)
+                      </span>
                     </div>
-                  </div>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="reviews" className="mt-6">
-                <Card className="p-6">
-                  <div className="flex items-start justify-between mb-6">
-                    <div>
-                      <h3 className="text-2xl font-bold mb-2">Customer Reviews</h3>
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star key={star} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                          ))}
-                        </div>
-                        <span className="font-semibold">{averageRating.toFixed(1)} out of 5</span>
-                      </div>
-                    </div>
-                    <Button>Write a Review</Button>
-                  </div>
-
-                  <div className="space-y-6">
-                    {mockReviews.map((review) => (
-                      <div key={review.id} className="border-b pb-6 last:border-0">
-                        <div className="flex items-start justify-between mb-2">
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-semibold">{review.author}</span>
-                              {review.verified && (
-                                <Badge variant="secondary" className="text-xs">
-                                  <Check className="w-3 h-3 mr-1" />
-                                  Verified Purchase
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="flex items-center gap-1">
-                                {[1, 2, 3, 4, 5].map((star) => (
-                                  <Star
-                                    key={star}
-                                    className={`w-4 h-4 ${
-                                      star <= review.rating
-                                        ? 'fill-yellow-400 text-yellow-400'
-                                        : 'text-gray-300'
-                                    }`}
-                                  />
-                                ))}
-                              </div>
-                              <span className="text-sm text-muted-foreground">{review.date}</span>
-                            </div>
-                          </div>
-                        </div>
-                        <p className="text-muted-foreground">{review.comment}</p>
-                      </div>
-                    ))}
                   </div>
                 </Card>
               </TabsContent>
 
               <TabsContent value="shipping" className="mt-6">
-                <Card className="p-6">
-                  <h3 className="text-lg font-semibold mb-4">Shipping Information</h3>
-                  <div className="space-y-4 text-muted-foreground">
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-2">Delivery Time</h4>
-                      <p>Standard Shipping: 5-7 business days</p>
-                      <p>Express Shipping: 2-3 business days</p>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-2">Shipping Cost</h4>
-                      <p>Free shipping on orders over $50</p>
-                      <p>Standard: $5.99 | Express: $12.99</p>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-2">Returns</h4>
-                      <p>30-day money-back guarantee</p>
-                      <p>Free returns on all orders</p>
-                    </div>
-                  </div>
+                <Card className="p-6 text-muted-foreground">
+                  Orders are typically fulfilled within 2-5 business days.
+                  Shipping rates and delivery estimates are calculated at
+                  checkout based on your location.
                 </Card>
               </TabsContent>
             </Tabs>

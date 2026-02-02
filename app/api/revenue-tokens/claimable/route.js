@@ -22,7 +22,7 @@ export async function GET(request) {
 
     const { db } = await connectToDatabase();
 
-    // 1. Fetch relevant IPs (Owner or Stakeholder)
+    // 1. Fetch relevant IPs
     const userRegex = new RegExp(`^${userAddress}$`, 'i');
     const ips = await db.collection('ip_assets').find({
       $and: [
@@ -37,6 +37,7 @@ export async function GET(request) {
     }).toArray();
 
     const algodClient = getLocalClient();
+    const currentPoolId = process.env.NEXT_PUBLIC_REVENUE_POOL_APP_ID; // ACTIVE POOL ID
 
     // 2. Fetch User's Wallet Assets
     let userAssets = [];
@@ -50,36 +51,13 @@ export async function GET(request) {
     const claimableTokens = [];
 
     for (const ip of ips) {
-      let revenueTokenId = Number(ip.revenueTokenAssetId || ip.revenueTokenId);
-
-      // --- SELF-HEALING LOGIC START ---
-      // Verify DB Token ID against Chain if pool exists
-      if (ip.revenuePoolAppId) {
-        try {
-           // If we don't have an ID, or if we have one but the user doesn't seem to have it...
-           // Let's check the TRUTH on the blockchain.
-           const userHasAsset = userAssets.some(a => Number(a['asset-id']) === revenueTokenId);
-
-           if (!revenueTokenId || !userHasAsset) {
-             const appInfo = await algodClient.getApplicationByID(Number(ip.revenuePoolAppId)).do();
-             const globalState = appInfo.params?.['global-state'] || [];
-             const idItem = globalState.find(k => Buffer.from(k.key, 'base64').toString() === 'rev_token_id');
-
-             if (idItem?.value?.uint) {
-               const realId = Number(idItem.value.uint);
-
-               // If DB is wrong, update it!
-               if (realId !== revenueTokenId) {
-                 console.log(`[Auto-Fix] IP ${ip.name}: Updating Token ID ${revenueTokenId} -> ${realId}`);
-                 await db.collection('ip_assets').updateOne({ _id: ip._id }, { $set: { revenueTokenAssetId: realId, revenueTokenId: realId } });
-                 revenueTokenId = realId; // Use the real ID for the rest of this request
-               }
-             }
-           }
-        } catch (e) { console.error(`Self-heal failed for ${ip.name}:`, e.message); }
+      // FILTER: FLUSH OUT LEGACY MINTS
+      // If the IP's pool ID doesn't match the current active Global Pool, skip it.
+      if (currentPoolId && String(ip.revenuePoolAppId) !== String(currentPoolId)) {
+        continue; 
       }
-      // --- SELF-HEALING LOGIC END ---
 
+      let revenueTokenId = Number(ip.revenueTokenAssetId || ip.revenueTokenId);
       if (!revenueTokenId) continue;
 
       const stakeholder = ip.stakeholders?.find(s => 
@@ -94,19 +72,9 @@ export async function GET(request) {
 
       const existingBalance = userAsset ? Number(userAsset.amount) : 0;
 
-      // Calculate Claimable (Basis Points Logic: Percentage * 100 * 10000 Scale)
-      // Standard: 100 Tokens = 100,000,000 micro-units
-      // Allocation: (Percentage / 100) * 100,000,000
-      // Since percentage is stored as 0-100 float:
-      const totalSupplyMicro = 100000000; // 100 Tokens * 10^6
-      const allocatedMicro = Math.floor((Number(stakeholder.percentage) / 100) * totalSupplyMicro);
-
-      const claimableAmount = Math.max(0, allocatedMicro - existingBalance);
-
-      // Format for UI (Display as "Tokens", not micro-units)
-      const displayClaimable = (claimableAmount / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
-      const displayAllocated = (allocatedMicro / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
-      const displayBalance = (existingBalance / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 });
+      // Standard: 100 Tokens Total.
+      const allocated = Math.floor(Number(stakeholder.percentage)); // 80% = 80 tokens
+      const claimableAmount = Math.max(0, allocated - existingBalance);
 
       claimableTokens.push({
         ipId: ip.id,
@@ -115,10 +83,10 @@ export async function GET(request) {
         revenueTokenId,
         revenuePoolAppId: Number(ip.revenuePoolAppId),
         stakeholderPercentage: Number(stakeholder.percentage),
-        allocatedTokens: displayAllocated,
-        existingBalance: displayBalance,
-        claimableAmount: displayClaimable, // String for UI
-        rawClaimable: claimableAmount,     // Number for Logic
+        allocatedTokens: allocated.toString(),
+        existingBalance: existingBalance.toString(),
+        claimableAmount: claimableAmount.toString(),
+        rawClaimable: claimableAmount,
         hasOptedIn,
         needsOptIn: !hasOptedIn
       });
@@ -126,8 +94,7 @@ export async function GET(request) {
 
     return NextResponse.json(safeJson({
       success: true,
-      items: claimableTokens,
-      claimableTokens // Legacy support
+      items: claimableTokens
     }));
 
   } catch (error) {
@@ -140,25 +107,24 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const { userAddress, revenueTokenId } = body;
-
-    if (!userAddress || !revenueTokenId) return NextResponse.json({ error: 'Missing requirements' }, { status: 400 });
+    if (!userAddress || !revenueTokenId) return NextResponse.json({ error: 'Missing reqs' }, { status: 400 });
 
     const algodClient = getLocalClient();
-    const suggestedParams = await algodClient.getTransactionParams().do();
+    const params = await algodClient.getTransactionParams().do();
 
     const optInTxn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
       sender: userAddress,
       receiver: userAddress,
       amount: 0,
       assetIndex: Number(revenueTokenId),
-      suggestedParams
+      suggestedParams: params
     });
 
-    const txnBase64 = Buffer.from(algosdk.encodeUnsignedTransaction(optInTxn)).toString('base64');
-    return NextResponse.json(safeJson({ success: true, transaction: txnBase64 }));
-
+    return NextResponse.json(safeJson({ 
+        success: true, 
+        transaction: Buffer.from(algosdk.encodeUnsignedTransaction(optInTxn)).toString('base64') 
+    }));
   } catch (error) {
-    console.error('POST Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

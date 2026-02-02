@@ -19,7 +19,6 @@ import {
   MousePointerClick,
   ArrowUpRight
 } from 'lucide-react';
-import Header from '@/components/layout/Header';
 import EarningsChart from '@/components/earnings/EarningsChart';
 import RevenueBreakdown from '@/components/earnings/RevenueBreakdown';
 import TopProducts from '@/components/earnings/TopProducts';
@@ -86,8 +85,7 @@ export default function EnhancedEarningsPage() {
 
   return (
     <div className="flex-1 flex flex-col min-h-screen">
-      <Header title="Earnings & Analytics" />
-
+      
       <div className="flex-1 p-4 md:p-8">
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Header */}

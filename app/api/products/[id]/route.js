@@ -76,13 +76,22 @@ export async function GET(request, { params }) {
     
     console.log(`🔍 Looking up product: ${id}`);
     
-    // First try finding by id field
-    let product = await db.collection('products').findOne({ id: id });
+    // Try multiple lookup strategies
+    let product = null;
     
-    // If not found and ID is valid ObjectId, try _id
+    // Strategy 1: Try by id field
+    product = await db.collection('products').findOne({ id: id });
+    
+    // Strategy 2: Try by _id if it's a valid ObjectId
     if (!product && isValidObjectId(id)) {
       console.log(`  → Trying ObjectId lookup for: ${id}`);
       product = await db.collection('products').findOne({ _id: new ObjectId(id) });
+    }
+    
+    // Strategy 3: Try by legacyProductId (WordPress products)
+    if (!product) {
+      console.log(`  → Trying legacyProductId lookup for: ${id}`);
+      product = await db.collection('products').findOne({ legacyProductId: id });
     }
     
     if (!product) {
@@ -123,30 +132,34 @@ export async function GET(request, { params }) {
       }
     }
 
-    // Fetch related products (same category or by same creator)
+    // Fetch related products - ONLY from same creator
     const productIdForExclusion = product.id || product._id?.toString();
-    const relatedProducts = await db.collection('products')
-      .find({
-        $and: [
-          { 
-            $or: [
-              { id: { $ne: productIdForExclusion } },
-              { _id: { $ne: product._id } }
-            ]
-          },
-          {
-            $or: [
-              { userId: creatorId },
-              { creatorId: creatorId },
-              { categories: { $in: product.categories || [] } }
-            ]
-          }
-        ],
-        isPublic: true,
-        status: { $in: ['active', 'live'] }
-      })
-      .limit(4)
-      .toArray();
+    let relatedProducts = [];
+    
+    if (creatorId) {
+      relatedProducts = await db.collection('products')
+        .find({
+          // Exclude current product
+          $and: [
+            { 
+              $or: [
+                { id: { $ne: productIdForExclusion } },
+                { _id: { $ne: product._id } }
+              ]
+            },
+            // Only same creator
+            {
+              $or: [
+                { userId: creatorId },
+                { creatorId: creatorId }
+              ]
+            }
+          ],
+          isVisible: true,
+        })
+        .limit(4)
+        .toArray();
+    }
 
     return NextResponse.json({
       success: true,

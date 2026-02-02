@@ -1,7 +1,21 @@
+/** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
   images: {
     unoptimized: true,
+    remotePatterns: [
+      // ... existing patterns
+      {
+        protocol: 'https',
+        hostname: 'files.cdn.printful.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.printful.com',
+        pathname: '/**',
+      },
+    ],
     remotePatterns: [
       {
         protocol: 'https',
@@ -25,25 +39,8 @@ const nextConfig = {
       },
     ],
   },
-  experimental: {
-    // Remove if not using Server Components
-    serverComponentsExternalPackages: ['mongodb'],
-  },
-  webpack(config, { dev }) {
-    if (dev) {
-      // Reduce CPU/memory from file watching
-      config.watchOptions = {
-        poll: 2000, // check every 2 seconds
-        aggregateTimeout: 300, // wait before rebuilding
-        ignored: ['**/node_modules'],
-      };
-    }
-    return config;
-  },
-  onDemandEntries: {
-    maxInactiveAge: 10000,
-    pagesBufferLength: 2,
-  },
+  serverExternalPackages: ['mongodb'],  // Moved from experimental
+  turbopack: {},  // Enables Turbopack cleanly
   async headers() {
     return [
       {
@@ -60,4 +57,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+export default nextConfig;

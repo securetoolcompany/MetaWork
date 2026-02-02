@@ -1,14 +1,15 @@
 'use client';
 
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
-import Sidebar from '@/components/layout/Sidebar';
+import Sidebar from '@/components/layout/Sidebar.jsx';
+import Header from '@/components/layout/Header.jsx';
+import MobileSidebar from '@/components/layout/MobileSidebar.jsx';
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
-
-const inter = Inter({ subsets: ['latin'] });
+import { ProductDialogProvider } from '@/app/providers/ProductDialogProvider';
+import { useEffect } from 'react';
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
@@ -17,31 +18,39 @@ export default function RootLayout({ children }) {
   const isLogin = pathname?.startsWith('/login');
   const isPublicProfile = pathname?.startsWith('/profile/') && !pathname?.includes('/edit');
 
+  // Initialize database indexes on first load
+  useEffect(() => {
+    fetch('/api/init').catch(console.error);
+  }, []);
+
   return (
-    <html lang="en" className="dark">
-      <body className={inter.className}>
+    <html lang="en" className="dark" dir="ltr">
+      <body className={"font-sans"}>
         <AuthProvider>
           <WalletProvider>
-            {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
-              // Public layout - no sidebar
-              <>
-                {children}
-                <Toaster position="top-right" duration={8000} closeButton richColors />
-              </>
-            ) : (
-              // App layout - with sidebar
-              <div className="flex h-screen bg-background">
-                <Sidebar />
-                <main className="flex-1 overflow-auto">
+            <ProductDialogProvider>
+              {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
+                <>
+                  <Header />
                   {children}
-                </main>
-                <Toaster position="top-right" duration={8000} closeButton richColors />
-              </div>
-            )}
+                  <Toaster position="top-right" duration={8000} closeButton richColors />
+                </>
+              ) : (
+                <div className="flex h-screen bg-background text-foreground">
+                  <Sidebar />
+                  <div className="flex-1 flex flex-col overflow-hidden">
+                    <Header />
+                    <main className="flex-1 overflow-auto bg-slate-900/50">
+                      {children}
+                    </main>
+                  </div>
+                  <Toaster position="top-right" duration={8000} closeButton richColors />
+                </div>
+              )}
+            </ProductDialogProvider>
           </WalletProvider>
         </AuthProvider>
       </body>
     </html>
   );
 }
-

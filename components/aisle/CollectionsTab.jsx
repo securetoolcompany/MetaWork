@@ -1,14 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, GripVertical, MoreVertical, Trash2, Copy, ChevronDown, ChevronUp, X, Loader2, Database, Cloud } from 'lucide-react';
-import { userProducts } from '@/lib/mock-data';
+import { Plus, GripVertical, MoreVertical, Trash2, Copy, ChevronDown, ChevronUp, X, Loader2, Cloud } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -46,11 +45,7 @@ function useCollectionsSync(enableSync = false) {
     
     try {
       setLoading(true);
-      const response = await fetch('/api/collections', {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
+      const response = await fetch('/api/collections');
       
       if (response.ok) {
         const data = await response.json();
@@ -69,11 +64,8 @@ function useCollectionsSync(enableSync = false) {
     if (!enableSync) return;
     
     try {
-      const response = await fetch('/api/metawork/products/create-from-edm', {
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
-      });
+      // Use the clean products API
+      const response = await fetch('/api/products');
       
       if (response.ok) {
         const data = await response.json();
@@ -84,45 +76,33 @@ function useCollectionsSync(enableSync = false) {
     }
   }, [enableSync]);
 
-  // Create collection in MongoDB
+  // Create collection
   const createCollection = useCallback(async (collectionData) => {
     if (!enableSync) return null;
-    
     try {
       const response = await fetch('/api/collections', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(collectionData)
       });
-      
       if (response.ok) {
         const data = await response.json();
         setMongoCollections(prev => [...prev, data.collection]);
         return data.collection;
       }
-    } catch (error) {
-      console.error('Failed to create collection:', error);
-    }
+    } catch (error) { console.error(error); }
     return null;
   }, [enableSync]);
 
-  // Update collection in MongoDB
+  // Update collection
   const updateCollection = useCallback(async (collectionData) => {
     if (!enableSync) return null;
-    
     try {
       const response = await fetch('/api/collections', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(collectionData)
       });
-      
       if (response.ok) {
         const data = await response.json();
         setMongoCollections(prev => 
@@ -130,31 +110,22 @@ function useCollectionsSync(enableSync = false) {
         );
         return data.collection;
       }
-    } catch (error) {
-      console.error('Failed to update collection:', error);
-    }
+    } catch (error) { console.error(error); }
     return null;
   }, [enableSync]);
 
-  // Delete collection from MongoDB
+  // Delete collection
   const deleteCollection = useCallback(async (collectionId) => {
     if (!enableSync) return false;
-    
     try {
       const response = await fetch(`/api/collections?id=${collectionId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
-        }
+        method: 'DELETE'
       });
-      
       if (response.ok) {
         setMongoCollections(prev => prev.filter(c => c.id !== collectionId));
         return true;
       }
-    } catch (error) {
-      console.error('Failed to delete collection:', error);
-    }
+    } catch (error) { console.error(error); }
     return false;
   }, [enableSync]);
 
@@ -170,9 +141,7 @@ function useCollectionsSync(enableSync = false) {
     synced,
     createCollection,
     updateCollection,
-    deleteCollection,
-    refreshCollections: fetchCollections,
-    refreshProducts: fetchProducts
+    deleteCollection
   };
 }
 
@@ -213,30 +182,21 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
               <Badge variant="secondary">{collectionProducts.length} products</Badge>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleExpanded(collection.id)}
-              >
+              <Button variant="ghost" size="sm" onClick={() => toggleExpanded(collection.id)}>
                 {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" data-tutorial={index === 0 ? "collection-actions" : undefined}>
+                  <Button variant="ghost" size="sm">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => handleDuplicateCollection(collection)}>
-                    <Copy className="mr-2 h-4 w-4" />
-                    Duplicate Collection
+                    <Copy className="mr-2 h-4 w-4" /> Duplicate
                   </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    className="text-destructive"
-                    onClick={() => handleDeleteCollection(collection.id)}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete Collection
+                  <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteCollection(collection.id)}>
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -245,7 +205,6 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
         </CardHeader>
         {isExpanded && (
           <CardContent className="space-y-4">
-            {/* Collection Settings */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Products Per Row</Label>
@@ -272,8 +231,6 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
                 />
               </div>
             </div>
-
-            {/* Products in Collection */}
             <div className="space-y-2">
               <Label>Products ({collectionProducts.length})</Label>
               {collectionProducts.length > 0 ? (
@@ -282,7 +239,7 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
                     <div key={product.id} className="relative group">
                       <img
                         src={product.imageUrl || product.thumbnailUrl || '/placeholder.png'}
-                        alt={product.name || product.title}
+                        alt={product.name}
                         className="w-full aspect-square object-cover rounded-lg border border-border"
                       />
                       <Button
@@ -296,7 +253,7 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
                       >
                         <X className="h-3 w-3" />
                       </Button>
-                      <div className="text-xs mt-1 truncate">{product.name || product.title}</div>
+                      <div className="text-xs mt-1 truncate">{product.name}</div>
                     </div>
                   ))}
                 </div>
@@ -306,16 +263,8 @@ function SortableCollectionCard({ collection, index, isExpanded, toggleExpanded,
                 </div>
               )}
             </div>
-
-            {/* Add Products Button */}
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => setAddProductsDialog(collection.id)}
-              data-tutorial="add-products"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add Products
+            <Button variant="outline" className="w-full" onClick={() => setAddProductsDialog(collection.id)}>
+              <Plus className="mr-2 h-4 w-4" /> Add Products
             </Button>
           </CardContent>
         )}
@@ -330,7 +279,7 @@ export default function CollectionsTab({
   tutorialActive = false, 
   tutorialStep = 0, 
   onTutorialAdvance = null,
-  enableMongoSync = false  // Enable MongoDB backend sync
+  enableMongoSync = false 
 }) {
   const [expandedCollections, setExpandedCollections] = useState(new Set([]));
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -351,72 +300,45 @@ export default function CollectionsTab({
     deleteCollection: deleteMongoCollection
   } = useCollectionsSync(enableMongoSync);
 
-  // Use MongoDB collections if synced, otherwise fall back to settings
-  const collections = enableMongoSync && synced ? mongoCollections : (settings?.collections || []);
-  
-  // Combine mock products with MongoDB products
-  const allProducts = enableMongoSync ? [...userProducts, ...mongoProducts] : userProducts;
-  
-  // Setup drag sensors
+  // LOGIC FIX: If sync is enabled, use ONLY mongo data.
+  const collections = enableMongoSync ? mongoCollections : (settings?.collections || []);
+  const allProducts = enableMongoSync ? mongoProducts : []; 
+
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // Auto-advance tutorial when dialog opens on step 2
-  useEffect(() => {
-    if (tutorialActive && tutorialStep === 2 && createDialogOpen && onTutorialAdvance) {
-      setTimeout(() => {
-        onTutorialAdvance();
-      }, 300);
-    }
-  }, [createDialogOpen, tutorialActive, tutorialStep, onTutorialAdvance]);
-  
   const handleDialogOpenChange = (open) => {
-    if (tutorialActive && tutorialStep >= 2 && tutorialStep <= 5) {
-      return;
-    }
+    if (tutorialActive && tutorialStep >= 2 && tutorialStep <= 5) return;
     setCreateDialogOpen(open);
   };
 
   const toggleExpanded = (collectionId) => {
     setExpandedCollections(prev => {
       const next = new Set(prev);
-      if (next.has(collectionId)) {
-        next.delete(collectionId);
-      } else {
-        next.add(collectionId);
-      }
+      if (next.has(collectionId)) next.delete(collectionId);
+      else next.add(collectionId);
       return next;
     });
   };
 
   const handleCreateCollection = async () => {
     setSaving(true);
-    
     try {
       if (enableMongoSync) {
-        // Create in MongoDB
         const created = await createMongoCollection({
           name: newCollection.name,
           description: newCollection.description,
           columns: newCollection.columns,
           productIds: []
         });
-        
         if (created) {
-          toast.success('Collection created and synced!');
-        } else {
-          throw new Error('Failed to create collection');
+          // Update parent state so Preview updates immediately
+          updateSettings('collections', [...collections, created]);
+          toast.success('Collection created!');
         }
       } else {
-        // Local only (original behavior)
         const newCol = {
           id: Date.now(),
           name: newCollection.name,
@@ -428,11 +350,9 @@ export default function CollectionsTab({
         updateSettings('collections', [...collections, newCol]);
         toast.success('Collection created!');
       }
-      
       setNewCollection({ name: '', description: '', columns: 3 });
       setCreateDialogOpen(false);
     } catch (error) {
-      console.error('Create collection error:', error);
       toast.error('Failed to create collection');
     } finally {
       setSaving(false);
@@ -443,13 +363,12 @@ export default function CollectionsTab({
     if (enableMongoSync) {
       const success = await deleteMongoCollection(collectionId);
       if (success) {
+        // Update parent state
+        updateSettings('collections', collections.filter(c => c.id !== collectionId));
         toast.success('Collection deleted');
-      } else {
-        toast.error('Failed to delete collection');
       }
     } else {
       updateSettings('collections', collections.filter(c => c.id !== collectionId));
-      toast.success('Collection deleted');
     }
   };
 
@@ -461,20 +380,14 @@ export default function CollectionsTab({
         columns: collection.columns,
         productIds: collection.productIds || []
       });
-      
       if (created) {
+        // Update parent state
+        updateSettings('collections', [...collections, created]);
         toast.success('Collection duplicated');
-      } else {
-        toast.error('Failed to duplicate collection');
       }
     } else {
-      const duplicate = {
-        ...collection,
-        id: Date.now(),
-        name: `${collection.name} (Copy)`
-      };
+      const duplicate = { ...collection, id: Date.now(), name: `${collection.name} (Copy)` };
       updateSettings('collections', [...collections, duplicate]);
-      toast.success('Collection duplicated');
     }
   };
 
@@ -486,24 +399,20 @@ export default function CollectionsTab({
       const updatedProductIds = [...new Set([...(collection.productIds || []), ...selectedProducts])];
       
       if (enableMongoSync) {
-        const updated = await updateMongoCollection({
-          id: addProductsDialog,
-          productIds: updatedProductIds
-        });
-        
+        const updated = await updateMongoCollection({ id: addProductsDialog, productIds: updatedProductIds });
         if (updated) {
+          // Update parent state for immediate preview refresh
+          const updatedCollections = collections.map(c => 
+            c.id === addProductsDialog ? updated : c
+          );
+          updateSettings('collections', updatedCollections);
           toast.success(`${selectedProducts.length} product(s) added`);
-        } else {
-          toast.error('Failed to add products');
         }
       } else {
         const updatedCollections = collections.map(c => 
-          c.id === addProductsDialog
-            ? { ...c, productIds: updatedProductIds }
-            : c
+          c.id === addProductsDialog ? { ...c, productIds: updatedProductIds } : c
         );
         updateSettings('collections', updatedCollections);
-        toast.success(`${selectedProducts.length} product(s) added`);
       }
       
       setAddProductsDialog(null);
@@ -513,10 +422,14 @@ export default function CollectionsTab({
 
   const updateCollectionField = async (collectionId, field, value) => {
     if (enableMongoSync) {
-      await updateMongoCollection({
-        id: collectionId,
-        [field]: value
-      });
+      const updated = await updateMongoCollection({ id: collectionId, [field]: value });
+      if (updated) {
+        // Update parent state
+        const updatedCollections = collections.map(c => 
+          c.id === collectionId ? updated : c
+        );
+        updateSettings('collections', updatedCollections);
+      }
     } else {
       const updatedCollections = collections.map(c => 
         c.id === collectionId ? { ...c, [field]: value } : c
@@ -525,59 +438,48 @@ export default function CollectionsTab({
     }
   };
 
-  const handleDragStart = (event) => {
-    setActiveId(event.active.id);
-  };
-
+  const handleDragStart = (event) => setActiveId(event.active.id);
+  
   const handleDragEnd = (event) => {
     const { active, over } = event;
-
     if (over && active.id !== over.id) {
       const oldIndex = collections.findIndex(c => c.id === active.id);
       const newIndex = collections.findIndex(c => c.id === over.id);
-
-      const reorderedCollections = arrayMove(collections, oldIndex, newIndex);
       
-      if (!enableMongoSync) {
-        updateSettings('collections', reorderedCollections);
-      }
-      // Note: For MongoDB sync, we'd need to update ordering in the backend
-      toast.success('Collections reordered');
+      const newOrder = arrayMove(collections, oldIndex, newIndex);
+      
+      // Update parent state for display
+      updateSettings('collections', newOrder);
+      
+      // Note: MongoDB reordering would typically require a separate API endpoint
+      // for bulk update of order indices, not implemented in this snippet.
+      toast.success('Collections reordered (Display only)');
     }
-
     setActiveId(null);
   };
-
-  const handleDragCancel = () => {
-    setActiveId(null);
-  };
+  
+  const handleDragCancel = () => setActiveId(null);
 
   const activeCollection = collections.find(c => c.id === activeId);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-foreground">Organize Your Products</h3>
             {enableMongoSync && synced && (
               <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
-                <Cloud className="h-3 w-3 mr-1" />
-                Synced
+                <Cloud className="h-3 w-3 mr-1" /> Synced
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">Create collections to group related products • Drag to reorder</p>
+          <p className="text-sm text-muted-foreground">Create collections to group related products</p>
         </div>
         <Dialog open={createDialogOpen} onOpenChange={handleDialogOpenChange}>
           <DialogTrigger asChild>
-            <Button data-tutorial="create-collection" disabled={mongoLoading}>
-              {mongoLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="mr-2 h-4 w-4" />
-              )}
+            <Button disabled={mongoLoading}>
+              {mongoLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Create Collection
             </Button>
           </DialogTrigger>
@@ -587,7 +489,7 @@ export default function CollectionsTab({
               <DialogDescription>Group your products into organized collections</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <div className="space-y-2" data-tutorial="collection-name">
+              <div className="space-y-2">
                 <Label>Collection Name *</Label>
                 <Input
                   value={newCollection.name}
@@ -595,18 +497,16 @@ export default function CollectionsTab({
                   placeholder="e.g., Summer Drop, Best Sellers"
                 />
               </div>
-              <div className="space-y-2" data-tutorial="collection-description">
+              <div className="space-y-2">
                 <Label>Description (Optional)</Label>
                 <Textarea
                   value={newCollection.description}
                   onChange={(e) => setNewCollection({ ...newCollection, description: e.target.value })}
-                  placeholder="Brief description of this collection"
+                  placeholder="Brief description"
                   maxLength={100}
-                  rows={3}
                 />
-                <p className="text-xs text-muted-foreground text-right">{newCollection.description.length}/100</p>
               </div>
-              <div className="space-y-2" data-tutorial="products-per-row">
+              <div className="space-y-2">
                 <Label>Products Per Row</Label>
                 <div className="flex gap-2">
                   {[2, 3, 4].map(num => (
@@ -625,51 +525,27 @@ export default function CollectionsTab({
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setCreateDialogOpen(false)} className="flex-1">Cancel</Button>
               <Button onClick={handleCreateCollection} disabled={!newCollection.name || saving} className="flex-1">
-                {saving ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  'Create Collection'
-                )}
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Create'}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Loading state */}
-      {mongoLoading && (
+      {mongoLoading ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
           <span className="text-muted-foreground">Loading collections...</span>
         </div>
-      )}
-
-      {/* Collections List */}
-      {!mongoLoading && collections.length === 0 ? (
+      ) : collections.length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center">
-            <div className="text-muted-foreground space-y-2">
-              <p className="text-lg font-medium">No collections yet</p>
-              <p className="text-sm">Create your first collection to organize your products</p>
-              <div className="flex flex-wrap gap-2 justify-center mt-4">
-                <Badge variant="outline">New Arrivals</Badge>
-                <Badge variant="outline">Best Sellers</Badge>
-                <Badge variant="outline">Limited Editions</Badge>
-              </div>
-            </div>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <p className="text-lg font-medium">No collections yet</p>
+            <p className="text-sm">Create your first collection to organize your products</p>
           </CardContent>
         </Card>
-      ) : !mongoLoading && (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
           <SortableContext items={collections.map(c => c.id)} strategy={verticalListSortingStrategy}>
             <div className="space-y-4">
               {collections.map((collection, index) => (
@@ -707,58 +583,54 @@ export default function CollectionsTab({
       <Dialog open={addProductsDialog !== null} onOpenChange={(open) => !open && setAddProductsDialog(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Add Products to Collection</DialogTitle>
+            <DialogTitle>Add Products</DialogTitle>
             <DialogDescription>Select products to add to this collection</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-3 max-h-96 overflow-auto py-4">
-            {allProducts.map(product => {
-              const isSelected = selectedProducts.includes(product.id);
-              const collection = collections.find(c => c.id === addProductsDialog);
-              const alreadyInCollection = collection?.productIds?.includes(product.id);
-              
-              return (
-                <button
-                  key={product.id}
-                  disabled={alreadyInCollection}
-                  onClick={() => {
-                    if (isSelected) {
-                      setSelectedProducts(selectedProducts.filter(id => id !== product.id));
-                    } else {
-                      setSelectedProducts([...selectedProducts, product.id]);
-                    }
-                  }}
-                  className={`relative rounded-lg border-2 transition-all ${
-                    alreadyInCollection
-                      ? 'border-muted opacity-50 cursor-not-allowed'
-                      : isSelected
-                      ? 'border-primary ring-2 ring-primary'
-                      : 'border-border hover:border-primary'
-                  }`}
-                >
-                  <img 
-                    src={product.imageUrl || product.thumbnailUrl || '/placeholder.png'} 
-                    alt={product.name || product.title} 
-                    className="w-full aspect-square object-cover rounded-t-md" 
-                  />
-                  <div className="p-2 text-left">
-                    <div className="text-xs font-medium truncate">{product.name || product.title}</div>
-                    <div className="text-xs text-muted-foreground">${product.price}</div>
-                  </div>
-                  {alreadyInCollection && (
-                    <div className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded">
-                      Added
+            {allProducts.length === 0 ? (
+               <div className="col-span-3 text-center py-8 text-muted-foreground">
+                 <p>No products found.</p>
+                 <Button variant="link" onClick={() => window.open('/product/creator', '_blank')}>Create Products</Button>
+               </div>
+            ) : (
+              allProducts.map(product => {
+                const isSelected = selectedProducts.includes(product.id);
+                const collection = collections.find(c => c.id === addProductsDialog);
+                const alreadyInCollection = collection?.productIds?.includes(product.id);
+                return (
+                  <button
+                    key={product.id}
+                    disabled={alreadyInCollection}
+                    onClick={() => {
+                      if (isSelected) setSelectedProducts(selectedProducts.filter(id => id !== product.id));
+                      else setSelectedProducts([...selectedProducts, product.id]);
+                    }}
+                    className={`relative rounded-lg border-2 transition-all ${
+                      alreadyInCollection ? 'border-muted opacity-50 cursor-not-allowed' :
+                      isSelected ? 'border-primary ring-2 ring-primary' : 'border-border hover:border-primary'
+                    }`}
+                  >
+                    <img 
+                      src={product.imageUrl} 
+                      alt={product.name} 
+                      className="w-full aspect-square object-cover rounded-t-md" 
+                    />
+                    <div className="p-2 text-left">
+                      <div className="text-xs font-medium truncate">{product.name}</div>
+                      <div className="text-xs text-muted-foreground">${product.price}</div>
                     </div>
-                  )}
-                  {isSelected && !alreadyInCollection && (
-                    <div className="absolute top-2 right-2">
-                      <div className="h-5 w-5 rounded-full bg-primary flex items-center justify-center">
+                    {alreadyInCollection && (
+                      <div className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded">Added</div>
+                    )}
+                    {isSelected && !alreadyInCollection && (
+                      <div className="absolute top-2 right-2 h-5 w-5 rounded-full bg-primary flex items-center justify-center">
                         <Checkbox checked className="h-4 w-4" />
                       </div>
-                    </div>
-                  )}
-                </button>
-              );
-            })}
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setAddProductsDialog(null)} className="flex-1">Cancel</Button>
