@@ -1,4 +1,10 @@
+'use client';
+
+import { useProductDialog } from '@/app/providers/ProductDialogProvider';
+
 export default function ShopByProduct({ items }) {
+  const { openProduct } = useProductDialog();
+  
   // Filter out products that don't have a valid image source
   const visibleItems = items?.filter(product => product.isVisible === true) || [];
 
@@ -13,7 +19,11 @@ export default function ShopByProduct({ items }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {visibleItems.map((product) => (
-        <div key={product.id || product._id} className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all">
+        <div 
+          key={product.id || product._id} 
+          onClick={() => openProduct(product.id || product._id)}
+          className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all cursor-pointer"
+        >
           <div className="aspect-[4/5] bg-gray-900 relative">
             <img 
               // Priority: Primary Thumbnail > First Mockup in Array > Legacy Image
