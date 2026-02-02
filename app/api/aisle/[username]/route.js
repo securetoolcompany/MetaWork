@@ -29,15 +29,19 @@ export async function GET(request, { params }) {
       }, { status: 404 });
     }
     
-    // 2. Fetch Creator's Products using the user's id field
-    const products = await db.collection('products')
-      .find({ 
-        userId: creator.id,
-        status: { $in: ['active', 'live'] }
-      })
-      .toArray();
-    
-    console.log('📦 Found products:', products.length);
+// 2. Fetch Creator's Products using MongoDB _id (not custom id field)
+const creatorObjectId = creator._id.toString();
+console.log('🔍 Looking for products with userId:', creatorObjectId);
+
+const products = await db.collection('products')
+  .find({ 
+    userId: creatorObjectId,  // ← Use _id, not custom id field
+    status: { $in: ['active', 'live'] }
+  })
+  .toArray();
+
+console.log(`📦 Found ${products.length} products for ${creator.username}`);
+
     
     // 3. Fetch Creator's IP Assets using username
     const ipAssets = await db.collection('ip_assets')
@@ -78,19 +82,19 @@ export async function GET(request, { params }) {
         tagline: creator.bio ? creator.bio.substring(0, 100) : ''
       },
       products: products.map(p => ({
-        id: p.id,
-        title: p.title,
-        description: p.description,
-        price: p.price,
-        imageUrl: p.imageUrl || p.thumbnailUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
-        thumbnailUrl: p.thumbnailUrl || p.imageUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
-        status: p.status,
-        isPublic: p.isPublic,
-        salesCount: p.salesCount || 0,
-        catalogProductName: p.catalogProductName,
-        baseProduct: p.baseProduct,
-        createdAt: p.createdAt
-      })),
+  id: p._id.toString(),  // ← Use _id as id for frontend
+  _id: p._id.toString(), // ← Keep _id for compatibility
+  title: p.title,
+  description: p.description,
+  price: p.price,
+  imageUrl: p.imageUrl || p.thumbnailUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+  thumbnailUrl: p.thumbnailUrl || p.imageUrl || 'https://placehold.co/600x600/1a1a2e/e94560?text=Product',
+  status: p.status,
+  isPublic: p.isPublic,
+  salesCount: p.sales || p.salesCount || 0,
+  categories: p.categories || [],
+  createdAt: p.createdAt
+})),
       ipAssets: ipAssets.map(asset => ({
         _id: asset._id.toString(),
         title: asset.title,
