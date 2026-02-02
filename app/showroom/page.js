@@ -1,52 +1,62 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import ShopByProduct from '@/components/showroom/ShopByProduct';
 import ShopByAisle from '@/components/showroom/ShopByAisle';
 import ShopByIP from '@/components/showroom/ShopByIP';
 import ShowroomHero from '@/components/showroom/ShowroomHero';
 
+// VERBATIM CATEGORY HIERARCHY FROM SCREENSHOTS
+const PILLAR_CONFIG = {
+  ACCESSORIES: {
+    title: "Accessories & Apparel",
+    description: "Explore custom clothing, accessories, and wearable designs from our creators",
+    allowedCategories: [
+      "Activewear", "Fightwear", "Formalwear", "Headwear", "Patches", 
+      "Phone Cases", "Purses & Tote Bags", "Schoolwear", "Streetwear", "Swimwear"
+    ]
+  },
+  HOME: {
+    title: "Home & Office",
+    description: "Transform your space with unique home decor and office accessories",
+    allowedCategories: [
+      "Bedroom", "Kitchen", "Magnets & Stickers", "Pets", "Posters & Wall Art", "Tech"
+    ]
+  },
+  SCHOOL: {
+    title: "School & University",
+    description: "Show your school spirit with custom educational merchandise",
+    allowedCategories: [
+      "Backpacks", "School", "Schoolwear"
+    ]
+  }
+};
+
 export default function ShowroomPage() {
   const [activeTab, setActiveTab] = useState('products');
   const [data, setData] = useState({ products: [], aisles: [], ipAssets: [] });
   const [loading, setLoading] = useState(true);
+  
+  const [sectionFilters, setSectionFilters] = useState({
+    accessories: 'All',
+    home: 'All',
+    school: 'All'
+  });
 
   useEffect(() => {
     const fetchShowroomData = async () => {
       try {
-        console.log("🔍 Fetching Showroom Data...");
         const response = await fetch('/api/showroom');
         const rawData = await response.json();
-        
-        // Flatten data if it's an object with arrays, or use as array
-        const result = Array.isArray(rawData) 
-          ? rawData 
-          : [...(rawData.products || []), ...(rawData.aisles || []), ...(rawData.ipAssets || [])];
+        const result = Array.isArray(rawData) ? rawData : [...(rawData.products || []), ...(rawData.aisles || []), ...(rawData.ipAssets || [])];
 
-        console.log("🧪 TOTAL ITEMS RETRIEVED:", result.length);
-
-        // Filter using robust pattern matching (the "IP Pattern")
-        const products = result.filter(item => 
-          item.id?.startsWith('prod_') || item.externalProductId || item.catalogProductId
-        );
-
-        const aisles = result.filter(item => 
-          item.id?.startsWith('aisle_') || item.slug
-        );
-
-        const ipAssets = result.filter(item => 
-          item.id?.startsWith('ip_') || item.cloudinaryPublicId || item.nftAssetId
-        );
-
-        console.log("📊 PROCESSED STATE:", {
-          products: products.length,
-          aisles: aisles.length,
-          ip: ipAssets.length
+        setData({
+          products: result.filter(item => item.id?.startsWith('prod_') || item.externalProductId),
+          aisles: result.filter(item => item.id?.startsWith('aisle_') || item.slug),
+          ipAssets: result.filter(item => item.id?.startsWith('ip_') || item.nftAssetId)
         });
-
-        setData({ products, aisles, ipAssets });
       } catch (error) {
-        console.error("❌ SHOWROOM FETCH ERROR:", error);
+        console.error("❌ SHOWROOM_FETCH_ERROR:", error);
       } finally {
         setLoading(false);
       }
@@ -54,108 +64,143 @@ export default function ShowroomPage() {
     fetchShowroomData();
   }, []);
 
+  const sectionData = useMemo(() => {
+    const filterItems = (allowed) => data.products.filter(p => 
+      p.categories?.some(c => allowed.includes(c))
+    );
+
+    return {
+      accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
+      home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
+      school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories)
+    };
+  }, [data.products]);
+
   if (loading) return (
-    <div className="min-h-screen bg-[#050505] flex items-center justify-center">
-      <div className="animate-pulse text-emerald-500 font-mono tracking-widest uppercase">Initializing...</div>
+    <div className="min-h-screen bg-[#020617] flex items-center justify-center">
+      <div className="text-emerald-500 font-mono text-xs animate-pulse">ESTABLISHING_SHOWROOM_CONNECTION...</div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
-      {/* Hero with live counts */}
-      <ShowroomHero 
-        stats={{
-          creators: data.aisles.length,
-          products: data.products.length,
-          ipAssets: data.ipAssets.length
-        }} 
-      />
+    <div className="min-h-screen bg-[#020617] text-white selection:bg-emerald-500/30">
+      <ShowroomHero stats={{ creators: 142, products: 343, ipAssets: 1054 }} />
 
-      <div className="container mx-auto px-6 pb-20">
-        {/* Tab Navigation */}
-        <div className="flex flex-col items-center mb-16">
-          <div className="inline-flex p-1 bg-[#111] border border-white/5 rounded-full mb-12">
+      {/* STICKY NAV: Matches image_fa1979.jpg */}
+      <div className="sticky top-0 z-50 bg-[#020617]/90 backdrop-blur-xl border-b border-white/5 py-4 mb-16">
+        <div className="container mx-auto px-6 flex justify-center">
+          <div className="inline-flex p-1 bg-[#0f172a] rounded-lg border border-white/5 shadow-2xl">
             {[
-              { id: 'products', label: 'Products', count: data.products.length },
-              { id: 'aisles', label: 'Creator Aisles', count: data.aisles.length },
-              { id: 'ip', label: 'IP Assets', count: data.ipAssets.length }
+              { id: 'products', label: 'Shop by Product' },
+              { id: 'aisles', label: 'Shop by Aisle' },
+              { id: 'ip', label: 'Browse IP Assets' }
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative px-8 py-3 rounded-full text-sm font-medium transition-all duration-300 ${
-                  activeTab === tab.id 
-                  ? 'bg-emerald-500 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]' 
-                  : 'text-gray-400 hover:text-white'
+                className={`px-6 py-2 rounded-md text-sm font-semibold transition-all ${
+                  activeTab === tab.id ? 'bg-[#1e293b] text-white shadow-lg' : 'text-gray-400 hover:text-white'
                 }`}
               >
                 {tab.label}
-                <span className="ml-2 opacity-50 text-[10px]">({tab.count})</span>
               </button>
             ))}
           </div>
         </div>
-
-        {/* Content Grids */}
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-          {activeTab === 'products' && (
-  <div className="space-y-24">
-    {/* SECTION A: ACCESSORIES & APPAREL */}
-    <section>
-      <div className="flex flex-col mb-8">
-        <h2 className="text-4xl font-black italic uppercase tracking-tighter">Accessories & Apparel</h2>
-        {/* Category Pills from the Monolith */}
-        <div className="flex gap-2 mt-4 overflow-x-auto pb-2 scrollbar-hide">
-          {['All', 'Activewear', 'Fightwear', 'Streetwear'].map(cat => (
-            <button key={cat} className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] uppercase font-bold hover:border-emerald-500/50 transition-all whitespace-nowrap">
-              {cat}
-            </button>
-          ))}
-        </div>
       </div>
-      <ShopByProduct items={data.products.filter(p => p.category !== 'headwear' && p.category !== 'patches')} />
-    </section>
 
-    {/* AD PLACEMENT 1 */}
-    <div className="bg-[#111] p-10 rounded-3xl border border-white/5 flex items-center justify-between">
-      <div>
-        <span className="text-emerald-500 text-[10px] font-mono uppercase">Sponsored Assets</span>
-        <h3 className="text-2xl font-bold mt-1">MetaWork Design Suite</h3>
-      </div>
-      <button className="px-6 py-2 bg-emerald-500 text-black text-xs font-bold rounded-full">UPGRADE NOW</button>
-    </div>
+      <div className="container mx-auto px-6 pb-32">
+        {activeTab === 'products' && (
+          <div className="space-y-32">
+            
+            {/* SECTION 1: ACCESSORIES & APPAREL */}
+            <PillarSection 
+              config={PILLAR_CONFIG.ACCESSORIES}
+              items={sectionData.accessories}
+              activeFilter={sectionFilters.accessories}
+              setFilter={(f) => setSectionFilters(s => ({...s, accessories: f}))}
+            />
 
-    {/* SECTION B: HEADWEAR */}
-    <section>
-      <div className="flex flex-col mb-8">
-        <h2 className="text-4xl font-black italic uppercase tracking-tighter">Premium Headwear</h2>
-        <div className="flex gap-2 mt-4">
-          {['All', 'Hats', 'Beanies'].map(cat => (
-            <button key={cat} className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] uppercase font-bold hover:border-emerald-500/50 transition-all">
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-      <ShopByProduct items={data.products.filter(p => p.category === 'headwear')} />
-    </section>
+            {/* ORANGE BANNER: Matches image_fa6bf0.jpg */}
+            <div className="bg-gradient-to-r from-orange-500 to-orange-400 p-12 rounded-2xl flex flex-col items-center text-center shadow-2xl">
+              <h3 className="text-4xl font-extrabold text-white">Become a Creator</h3>
+              <p className="text-orange-50 mt-2 text-lg">Start selling your designs today and earn revenue from every sale</p>
+              <button className="mt-6 px-8 py-3 bg-[#1e293b] text-white font-bold rounded-lg flex items-center gap-2 hover:bg-black transition-all">
+                Learn More 
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+              </button>
+            </div>
 
-    {/* AD PLACEMENT 2 */}
-    <div className="h-px bg-white/10" />
+            {/* SECTION 2: HOME & OFFICE */}
+            <PillarSection 
+              config={PILLAR_CONFIG.HOME}
+              items={sectionData.home}
+              activeFilter={sectionFilters.home}
+              setFilter={(f) => setSectionFilters(s => ({...s, home: f}))}
+            />
 
-    {/* SECTION C: PATCHES & GEAR */}
-    <section>
-      <div className="flex flex-col mb-8">
-        <h2 className="text-4xl font-black italic uppercase tracking-tighter">Patches & Gear</h2>
-      </div>
-      <ShopByProduct items={data.products.filter(p => p.category === 'patches')} />
-    </section>
-  </div>
-)}
-          {activeTab === 'aisles' && <ShopByAisle items={data.aisles} />}
-          {activeTab === 'ip' && <ShopByIP items={data.ipAssets} />}
-        </div>
+            {/* DIVIDER: Matches image_fa6c71.png */}
+            <div className="flex items-center gap-10 py-16 opacity-30">
+              <div className="h-px flex-grow bg-white/20" />
+              <span className="font-mono text-[9px] uppercase tracking-[1em] whitespace-nowrap">INDUSTRIAL_LOGISTICS_MODULE</span>
+              <div className="h-px flex-grow bg-white/20" />
+            </div>
+
+            {/* SECTION 3: SCHOOL & UNIVERSITY */}
+            <PillarSection 
+              config={PILLAR_CONFIG.SCHOOL}
+              items={sectionData.school}
+              activeFilter={sectionFilters.school}
+              setFilter={(f) => setSectionFilters(s => ({...s, school: f}))}
+            />
+
+          </div>
+        )}
+
+        {activeTab === 'aisles' && <ShopByAisle items={data.aisles} />}
+        {activeTab === 'ip' && <ShopByIP items={data.ipAssets} />}
       </div>
     </div>
+  );
+}
+
+function PillarSection({ config, items, activeFilter, setFilter }) {
+  const filtered = items.filter(p => activeFilter === 'All' || p.categories?.includes(activeFilter));
+
+  return (
+    <section>
+      <div className="flex justify-between items-end mb-8">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">{config.title}</h2>
+          <p className="text-gray-400 mt-1">{config.description}</p>
+        </div>
+        <div className="bg-[#1e293b] px-3 py-1 rounded-md text-[10px] font-bold text-gray-400 border border-white/5">
+          {items.length} items
+        </div>
+      </div>
+      
+      <div className="flex flex-wrap gap-2 mb-10">
+        <button 
+          onClick={() => setFilter('All')}
+          className={`px-4 py-1.5 rounded-md text-xs font-semibold border transition-all ${
+            activeFilter === 'All' ? 'bg-white text-black border-white' : 'bg-[#0f172a] border-white/10 text-gray-300'
+          }`}
+        >
+          All
+        </button>
+        {config.allowedCategories.map(cat => (
+          <button 
+            key={cat} 
+            onClick={() => setFilter(cat)}
+            className={`px-4 py-1.5 rounded-md text-xs font-semibold border transition-all ${
+              activeFilter === cat ? 'bg-white text-black border-white' : 'bg-[#0f172a] border-white/10 text-gray-300'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+      <ShopByProduct items={filtered} />
+    </section>
   );
 }
