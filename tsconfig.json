@@ -37,7 +37,7 @@
     ".next/dev/types/**/*.ts",
     "**/*.js",
     "**/*.jsx"
-  ],
+, "categoryExtractor.cjs"  ],
   "exclude": [
     "node_modules"
   ]

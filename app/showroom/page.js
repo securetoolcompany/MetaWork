@@ -6,30 +6,108 @@ import ShopByAisle from '@/components/showroom/ShopByAisle';
 import ShopByIP from '@/components/showroom/ShopByIP';
 import ShowroomHero from '@/components/showroom/ShowroomHero';
 
-// VERBATIM CATEGORY HIERARCHY FROM SCREENSHOTS
+// ============================================================================
+// CATEGORY FILTERING & NORMALIZATION
+// ============================================================================
+
+// Helper to check if a category should be ignored
+const isIgnoredCategory = (cat) => {
+  if (!cat) return true;
+  if (cat.includes('MFG')) return true;
+  return false;
+};
+
+
+// Map WordPress category names to standardized names
+const CATEGORY_MAPPING = {
+  'Cups & Mugs': 'Drinkware',
+  // All other categories use their original names
+};
+
+// Normalize product categories
+function normalizeCategories(product) {
+  if (!product.categories || !Array.isArray(product.categories)) {
+    return [];
+  }
+  
+  return product.categories
+    .filter(cat => !isIgnoredCategory(cat))
+    .map(cat => CATEGORY_MAPPING[cat] || cat)
+    .filter(Boolean);
+}
+
+// ============================================================================
+// PILLAR CONFIGURATION - Three Main Categories
+// ============================================================================
+
 const PILLAR_CONFIG = {
   ACCESSORIES: {
     title: "Accessories & Apparel",
     description: "Explore custom clothing, accessories, and wearable designs from our creators",
     allowedCategories: [
-      "Activewear", "Fightwear", "Formalwear", "Headwear", "Patches", 
-      "Phone Cases", "Purses & Tote Bags", "Schoolwear", "Streetwear", "Swimwear"
+      'Accessories',
+      'Activewear',
+      'Backpacks',
+      'Clothing',
+      'Combat Sports',
+      'Dresses, Skirts & Blouses',
+      'Embroidered Patches',
+      'Fightwear',
+      'Fitness & Sports',
+      'Formalwear',
+      'Gym Bags',
+      'Gymwear',
+      'Headwear',
+      'Hoodies',
+      'Jersey',
+      'Pants and Shorts',
+      'Patches',
+      'Phone Cases',
+      'Purses & Tote Bags',
+      'Rash Guards',
+      'Schoolwear',
+      'Shirts',
+      'Shoes',
+      'Sleepwear',
+      'Streetwear',
+      'Swimwear'
     ]
   },
   HOME: {
     title: "Home & Office",
     description: "Transform your space with unique home decor and office accessories",
     allowedCategories: [
-      "Bedroom", "Kitchen", "Magnets & Stickers", "Pets", "Posters & Wall Art", "Tech"
+      'Bathroom',
+      'Bedroom',
+      'Blankets',
+      'Computers',
+      'Drinkware',
+      'Home Decor',
+      'Kitchen',
+      'Magnets & Stickers',
+      'Office',
+      'Pets',
+      'Pillows & Cases',
+      'Posters & Wall Art',
+      'Sitting Room',
+      'Tech'
     ]
   },
   SCHOOL: {
     title: "School & University",
     description: "Show your school spirit with custom educational merchandise",
     allowedCategories: [
-      "Backpacks", "School", "Schoolwear"
+      'Backpacks',
+      'School',
+      'Schoolwear'
     ]
   }
+};
+
+// Special categories that don't fit the main three pillars
+const SPECIAL_CATEGORIES = {
+  marketplace: ['Cash Outs', 'Creator Marketplace'],
+  supplements: ['Supplements']
 };
 
 export default function ShowroomPage() {
@@ -44,37 +122,83 @@ export default function ShowroomPage() {
   });
 
   useEffect(() => {
-    const fetchShowroomData = async () => {
-      try {
-        const response = await fetch('/api/showroom');
-        const rawData = await response.json();
-        const result = Array.isArray(rawData) ? rawData : [...(rawData.products || []), ...(rawData.aisles || []), ...(rawData.ipAssets || [])];
+  const fetchShowroomData = async () => {
+    try {
+      const response = await fetch('/api/showroom');
+      const rawData = await response.json();
+      
+      console.log('📦 Raw API response:', rawData);
+      console.log('📦 Is array?:', Array.isArray(rawData));
+      
+      // API returns a flat array, not an object
+      const allItems = Array.isArray(rawData) ? rawData : [];
+      
+      console.log('📦 Total items:', allItems.length);
+      console.log('📦 First item:', allItems[0]);
 
-        setData({
-          products: result.filter(item => item.id?.startsWith('prod_') || item.externalProductId),
-          aisles: result.filter(item => item.id?.startsWith('aisle_') || item.slug),
-          ipAssets: result.filter(item => item.id?.startsWith('ip_') || item.nftAssetId)
-        });
-      } catch (error) {
-        console.error("❌ SHOWROOM_FETCH_ERROR:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchShowroomData();
-  }, []);
+      setData({
+        products: allItems.filter(item => 
+          item.id?.startsWith('prod_') || 
+          item.externalProductId || 
+          item.legacyProductId ||
+          item.source === 'wp_export'
+        ),
+        aisles: allItems.filter(item => 
+          item.id?.startsWith('aisle_') || 
+          (item.slug && !item.legacyProductId)
+        ),
+        ipAssets: allItems.filter(item => 
+          item.id?.startsWith('ip_') || 
+          item.nftAssetId
+        )
+      });
+      
+      console.log('✅ Products filtered and loaded');
+      
+    } catch (error) {
+      console.error("❌ SHOWROOM_FETCH_ERROR:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  fetchShowroomData();
+}, []);
 
-  const sectionData = useMemo(() => {
-    const filterItems = (allowed) => data.products.filter(p => 
-      p.categories?.some(c => allowed.includes(c))
-    );
 
-    return {
-      accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
-      home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
-      school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories)
-    };
-  }, [data.products]);
+const sectionData = useMemo(() => {
+  console.log('🔄 sectionData recalculating with', data.products.length, 'products');
+  
+  const filterItems = (allowed) => data.products.filter(p => {
+    const normalized = normalizeCategories(p);
+    
+    // Log first 3 products to see what's happening
+    if (data.products.indexOf(p) < 3) {
+      console.log('Product:', p.title);
+      console.log('  Raw categories:', p.categories);
+      console.log('  Normalized:', normalized);
+      console.log('  Allowed:', allowed);
+      console.log('  Match?:', normalized.some(c => allowed.includes(c)));
+    }
+    
+    return normalized.some(c => allowed.includes(c));
+  });
+
+  const result = {
+    accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
+    home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
+    school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories)
+  };
+
+  console.log('✅ Filtered results:', {
+    accessories: result.accessories.length,
+    home: result.home.length,
+    school: result.school.length
+  });
+
+  return result;
+}, [data.products]);
+
+
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center">
@@ -86,7 +210,7 @@ export default function ShowroomPage() {
     <div className="min-h-screen bg-[#020617] text-white selection:bg-emerald-500/30">
       <ShowroomHero stats={{ creators: 142, products: 343, ipAssets: 1054 }} />
 
-      {/* STICKY NAV: Matches image_fa1979.jpg */}
+      {/* STICKY NAV */}
       <div className="sticky top-0 z-50 bg-[#020617]/90 backdrop-blur-xl border-b border-white/5 py-4 mb-16">
         <div className="container mx-auto px-6 flex justify-center">
           <div className="inline-flex p-1 bg-[#0f172a] rounded-lg border border-white/5 shadow-2xl">
@@ -121,7 +245,7 @@ export default function ShowroomPage() {
               setFilter={(f) => setSectionFilters(s => ({...s, accessories: f}))}
             />
 
-            {/* ORANGE BANNER: Matches image_fa6bf0.jpg */}
+            {/* ORANGE BANNER */}
             <div className="bg-gradient-to-r from-orange-500 to-orange-400 p-12 rounded-2xl flex flex-col items-center text-center shadow-2xl">
               <h3 className="text-4xl font-extrabold text-white">Become a Creator</h3>
               <p className="text-orange-50 mt-2 text-lg">Start selling your designs today and earn revenue from every sale</p>
@@ -139,7 +263,7 @@ export default function ShowroomPage() {
               setFilter={(f) => setSectionFilters(s => ({...s, home: f}))}
             />
 
-            {/* DIVIDER: Matches image_fa6c71.png */}
+            {/* DIVIDER */}
             <div className="flex items-center gap-10 py-16 opacity-30">
               <div className="h-px flex-grow bg-white/20" />
               <span className="font-mono text-[9px] uppercase tracking-[1em] whitespace-nowrap">INDUSTRIAL_LOGISTICS_MODULE</span>
@@ -165,9 +289,37 @@ export default function ShowroomPage() {
 }
 
 function PillarSection({ config, items, activeFilter, setFilter }) {
-  const filtered = items.filter(p => activeFilter === 'All' || p.categories?.includes(activeFilter));
+  console.log('🎯 PillarSection render:', {
+    title: config.title,
+    activeFilter,
+    totalItems: items.length
+  });
+  
+  const filtered = items.filter(p => {
+    if (activeFilter === 'All') return true;
+    const normalized = normalizeCategories(p);
+    
+    // Debug combat sports specifically
+    if (activeFilter === 'Combat Sports') {
+      console.log('Combat Sports filter:', {
+        product: p.title,
+        categories: p.categories,
+        normalized,
+        includes: normalized.includes(activeFilter)
+      });
+    }
+    
+    return normalized.includes(activeFilter);
+  });
+
+  console.log('🎯 After filter:', {
+    activeFilter,
+    filteredCount: filtered.length
+  });
 
   return (
+    // ... rest of component
+
     <section>
       <div className="flex justify-between items-end mb-8">
         <div>
@@ -200,7 +352,7 @@ function PillarSection({ config, items, activeFilter, setFilter }) {
           </button>
         ))}
       </div>
-      <ShopByProduct items={filtered} />
+      <ShopByProduct key={activeFilter} items={filtered} />
     </section>
   );
 }
