@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Wallet, Store, LogIn } from 'lucide-react';
 import { toast } from 'sonner';
 import MobileSidebar from './MobileSidebar';
+import CartButton from '@/components/cart/CartButton';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,6 +56,9 @@ export default function Header({ title }) {
             <span className="hidden md:inline">Showroom</span>
           </Button>
         </Link>
+        
+        {/* Cart Button - NEW */}
+        <CartButton />
         
         {/* Debug info - remove after fixing */}
         <div className="text-xs text-muted-foreground hidden md:block">
