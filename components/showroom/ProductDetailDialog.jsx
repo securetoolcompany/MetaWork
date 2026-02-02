@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { toast } from 'sonner';
 
 export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const [product, setProduct] = useState(null);
+  const [creator, setCreator] = useState(null);
   const [loading, setLoading] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [selectedColor, setSelectedColor] = useState(null);
@@ -34,6 +36,12 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   useEffect(() => {
     if (open && productId) {
       fetchProductDetails();
+    } else {
+      // Reset state when dialog closes
+      setProduct(null);
+      setCreator(null);
+      setCurrentMockupIndex(0);
+      setQuantity(1);
     }
   }, [open, productId]);
 
@@ -42,19 +50,26 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
     try {
       const response = await fetch(`/api/products/${productId}`);
       const data = await response.json();
-      setProduct(data);
       
-      // Set default selections
-      if (data.variants?.length > 0) {
-        const firstVariant = data.variants[0];
-        setSelectedVariant(firstVariant);
-        setSelectedColor(firstVariant.color);
-        setSelectedSize(firstVariant.size);
+      if (data.success && data.product) {
+        setProduct(data.product);
+        setCreator(data.creator);
+        
+        // Set default selections
+        if (data.product.variants?.length > 0) {
+          const firstVariant = data.product.variants[0];
+          setSelectedVariant(firstVariant);
+          setSelectedColor(firstVariant.color);
+          setSelectedSize(firstVariant.size);
+        }
+        
+        setCurrentMockupIndex(0);
+      } else {
+        toast.error('Product not found');
       }
-      
-      setCurrentMockupIndex(0);
     } catch (error) {
       console.error('Error fetching product:', error);
+      toast.error('Failed to load product details');
     } finally {
       setLoading(false);
     }
@@ -63,7 +78,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const handleColorChange = (color) => {
     setSelectedColor(color);
     // Find matching variant
-    const variant = product.variants.find(
+    const variant = product.variants?.find(
       v => v.color === color && v.size === selectedSize
     );
     if (variant) setSelectedVariant(variant);
@@ -72,7 +87,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
   const handleSizeChange = (size) => {
     setSelectedSize(size);
     // Find matching variant
-    const variant = product.variants.find(
+    const variant = product.variants?.find(
       v => v.color === selectedColor && v.size === size
     );
     if (variant) setSelectedVariant(variant);
@@ -80,39 +95,51 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
 
   const handleAddToCart = async () => {
     try {
-      await fetch('/api/cart/add', {
+      const response = await fetch('/api/cart/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productId: product._id,
+          productId: product.id || product._id,
           variantId: selectedVariant?._id,
           quantity,
         }),
       });
-      // Show success notification
-      alert('Added to cart!');
+      
+      if (response.ok) {
+        toast.success(`Added ${product.name || product.title} to cart!`);
+      } else {
+        toast.error('Failed to add to cart');
+      }
     } catch (error) {
       console.error('Error adding to cart:', error);
+      toast.error('Failed to add to cart');
     }
   };
 
   const nextMockup = () => {
-    if (product?.mockups) {
+    const images = product?.images || product?.mockupImages || [];
+    if (images.length > 0) {
       setCurrentMockupIndex((prev) => 
-        prev === product.mockups.length - 1 ? 0 : prev + 1
+        prev === images.length - 1 ? 0 : prev + 1
       );
     }
   };
 
   const prevMockup = () => {
-    if (product?.mockups) {
+    const images = product?.images || product?.mockupImages || [];
+    if (images.length > 0) {
       setCurrentMockupIndex((prev) => 
-        prev === 0 ? product.mockups.length - 1 : prev - 1
+        prev === 0 ? images.length - 1 : prev - 1
       );
     }
   };
 
   if (!open) return null;
+
+  const displayImages = product?.images || product?.mockupImages || [];
+  const productName = product?.name || product?.title || 'Product';
+  const productPrice = selectedVariant?.price || product?.price || 0;
+  const productDescription = product?.description || '';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -127,15 +154,15 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
             <div className="space-y-4">
               {/* Main Mockup Display */}
               <div className="relative aspect-square bg-gray-100 rounded-lg overflow-hidden">
-                {product.mockups && product.mockups.length > 0 ? (
+                {displayImages.length > 0 ? (
                   <>
                     <Image
-                      src={product.mockups[currentMockupIndex].url}
-                      alt={product.name}
+                      src={displayImages[currentMockupIndex]}
+                      alt={productName}
                       fill
                       className="object-cover"
                     />
-                    {product.mockups.length > 1 && (
+                    {displayImages.length > 1 && (
                       <>
                         <button
                           onClick={prevMockup}
@@ -152,6 +179,13 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
                       </>
                     )}
                   </>
+                ) : product.imageUrl ? (
+                  <Image
+                    src={product.imageUrl}
+                    alt={productName}
+                    fill
+                    className="object-cover"
+                  />
                 ) : (
                   <div className="flex items-center justify-center h-full text-gray-400">
                     No image available
@@ -160,9 +194,9 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
               </div>
 
               {/* Thumbnail Strip */}
-              {product.mockups && product.mockups.length > 1 && (
+              {displayImages.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto">
-                  {product.mockups.map((mockup, idx) => (
+                  {displayImages.map((image, idx) => (
                     <button
                       key={idx}
                       onClick={() => setCurrentMockupIndex(idx)}
@@ -173,7 +207,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
                       }`}
                     >
                       <Image
-                        src={mockup.url}
+                        src={image}
                         alt={`View ${idx + 1}`}
                         fill
                         className="object-cover"
@@ -190,14 +224,14 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
               <div>
                 <DialogHeader>
                   <DialogTitle className="text-3xl font-bold">
-                    {product.name}
+                    {productName}
                   </DialogTitle>
                 </DialogHeader>
                 
                 {/* Price & Rating */}
                 <div className="flex items-center gap-4 mt-2">
                   <span className="text-3xl font-bold text-primary">
-                    ${selectedVariant?.price || product.basePrice}
+                    ${productPrice.toFixed(2)}
                   </span>
                   {product.rating && (
                     <div className="flex items-center gap-1">
@@ -211,44 +245,46 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
                 </div>
 
                 {/* Creator Info */}
-                <div className="flex items-center gap-3 mt-4 p-3 bg-gray-50 rounded-lg">
-                  <Avatar className="h-10 w-10">
-                    <AvatarImage src={product.creator?.avatar} />
-                    <AvatarFallback>
-                      {product.creator?.name?.[0] || 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <div className="font-medium">{product.creator?.name}</div>
-                    <div className="text-sm text-gray-500">
-                      {product.creator?.title || 'Creator'}
+                {creator && (
+                  <div className="flex items-center gap-3 mt-4 p-3 bg-gray-50 rounded-lg">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={creator.avatar} />
+                      <AvatarFallback>
+                        {creator.name?.[0] || creator.username?.[0] || 'U'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="font-medium">{creator.name || creator.username}</div>
+                      <div className="text-sm text-gray-500">
+                        @{creator.username}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Link href={`/${creator.username}`}>
+                        <Button variant="outline" size="sm">
+                          <ExternalLink className="w-4 h-4 mr-1" />
+                          Profile
+                        </Button>
+                      </Link>
+                      <Link href={`/aisle/${creator.username}`}>
+                        <Button variant="outline" size="sm">
+                          <MapPin className="w-4 h-4 mr-1" />
+                          Aisle
+                        </Button>
+                      </Link>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Link href={`/${product.creator?.username}`}>
-                      <Button variant="outline" size="sm">
-                        <ExternalLink className="w-4 h-4 mr-1" />
-                        Profile
-                      </Button>
-                    </Link>
-                    <Link href={`/${product.creator?.username}/aisle`}>
-                      <Button variant="outline" size="sm">
-                        <MapPin className="w-4 h-4 mr-1" />
-                        Aisle
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+                )}
               </div>
 
               <Separator />
 
               {/* Description */}
-              {product.description && (
+              {productDescription && (
                 <div>
                   <h3 className="font-semibold mb-2">Description</h3>
                   <p className="text-gray-700 text-sm leading-relaxed">
-                    {product.description}
+                    {productDescription}
                   </p>
                 </div>
               )}
@@ -339,12 +375,12 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
               {/* Add to Cart Button */}
               <Button
                 onClick={handleAddToCart}
-                disabled={!selectedVariant || selectedVariant.stock === 0}
+                disabled={selectedVariant && selectedVariant.stock === 0}
                 className="w-full py-6 text-lg"
                 size="lg"
               >
                 <ShoppingCart className="w-5 h-5 mr-2" />
-                Add to Cart - ${((selectedVariant?.price || product.basePrice) * quantity).toFixed(2)}
+                Add to Cart - ${(productPrice * quantity).toFixed(2)}
               </Button>
 
               {/* Reviews Section */}
