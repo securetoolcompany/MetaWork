@@ -8,6 +8,7 @@ import MobileSidebar from '@/components/layout/MobileSidebar.jsx';
 import { usePathname } from 'next/navigation';
 import { AuthProvider } from '@/lib/AuthContext';
 import { WalletProvider } from '@/lib/WalletContext';
+import { ProductDialogProvider } from '@/app/providers/ProductDialogProvider';
 import { useEffect } from 'react';
 
 export default function RootLayout({ children }) {
@@ -27,24 +28,26 @@ export default function RootLayout({ children }) {
       <body className={"font-sans"}>
         <AuthProvider>
           <WalletProvider>
-            {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
-              <>
-                <Header />
-                {children}
-                <Toaster position="top-right" duration={8000} closeButton richColors />
-              </>
-            ) : (
-              <div className="flex h-screen bg-background text-foreground">
-                <Sidebar />
-                <div className="flex-1 flex flex-col overflow-hidden">
+            <ProductDialogProvider>
+              {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
+                <>
                   <Header />
-                  <main className="flex-1 overflow-auto bg-slate-900/50">
-                    {children}
-                  </main>
+                  {children}
+                  <Toaster position="top-right" duration={8000} closeButton richColors />
+                </>
+              ) : (
+                <div className="flex h-screen bg-background text-foreground">
+                  <Sidebar />
+                  <div className="flex-1 flex flex-col overflow-hidden">
+                    <Header />
+                    <main className="flex-1 overflow-auto bg-slate-900/50">
+                      {children}
+                    </main>
+                  </div>
+                  <Toaster position="top-right" duration={8000} closeButton richColors />
                 </div>
-                <Toaster position="top-right" duration={8000} closeButton richColors />
-              </div>
-            )}
+              )}
+            </ProductDialogProvider>
           </WalletProvider>
         </AuthProvider>
       </body>
