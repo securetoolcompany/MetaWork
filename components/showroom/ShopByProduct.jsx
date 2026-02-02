@@ -21,7 +21,7 @@ export default function ShopByProduct({ items }) {
       {visibleItems.map((product) => (
         <div 
           key={product.id || product._id} 
-          onClick={() => openProduct(product.id || product._id)}
+onClick={() => openProduct(product.id || product._id?.toString())}
           className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all cursor-pointer"
         >
           <div className="aspect-[4/5] bg-gray-900 relative">
