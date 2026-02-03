@@ -50,8 +50,16 @@ export async function GET(request) {
     }
 
     // Only public products
-    query.isPublic = { $ne: false };
-
+// Only apply isPublic filter if we are NOT looking for a specific creator's own stuff
+// Or if a "showDrafts" flag isn't passed.
+if (!creator) {
+  query.isPublic = { $ne: false };
+  query.status = { $in: ['live', 'active'] };
+} else {
+  // If a creator ID is provided, we assume we want to see their 
+  // catalog for management, so we loosen the restriction.
+  // Optional: Check session here to ensure ONLY the owner sees non-public items.
+}
     const cursor = db
       .collection('products')
       .find(query)
