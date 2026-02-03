@@ -5,7 +5,6 @@ import { verifyToken } from '@/lib/auth';
 // GET - Load user's aisle settings
 export async function GET(request) {
   try {
-    // Auth check
     const token = request.cookies.get('auth_token')?.value;
     if (!token) {
       return NextResponse.json({ 
@@ -17,13 +16,13 @@ export async function GET(request) {
     const decoded = verifyToken(token);
     const { db } = await connectToDatabase();
     
-    // Get user with their settings
+    // FIX: Use _id instead of id
     const user = await db.collection('users').findOne(
-      { id: decoded.userId },
+      { _id: decoded.userId },
       { 
         projection: { 
           aisleSettings: 1, 
-          name: 1, 
+          'profile.displayName': 1,
           username: 1,
           collections: 1
         } 
@@ -37,7 +36,6 @@ export async function GET(request) {
       }, { status: 404 });
     }
 
-    // Get user's products and IP assets
     const products = await db.collection('products')
       .find({ creatorId: decoded.userId })
       .toArray();
@@ -53,7 +51,7 @@ export async function GET(request) {
       products: products,
       ipAssets: ipAssets,
       user: {
-        name: user.name,
+        name: user.profile?.displayName,
         username: user.username
       }
     });
@@ -69,7 +67,6 @@ export async function GET(request) {
 // POST - Save user's aisle settings
 export async function POST(request) {
   try {
-    // Auth check
     const token = request.cookies.get('auth_token')?.value;
     if (!token) {
       return NextResponse.json({ 
@@ -79,13 +76,19 @@ export async function POST(request) {
     }
     
     const decoded = verifyToken(token);
+    
+    // DEBUG LOGS - RIGHT HERE!
+    console.log('🔍 Decoded token:', decoded);
+    console.log('🔍 User ID:', decoded?.userId);
+    
     const { aisleSettings, collections } = await request.json();
+    console.log('🔍 Received data:', { aisleSettings, collections });
     
     const { db } = await connectToDatabase();
     
-    // Update aisleSettings and collections for the user
+    // FIX: Use _id instead of id
     const result = await db.collection('users').updateOne(
-      { id: decoded.userId },
+      { _id: decoded.userId },
       { 
         $set: { 
           aisleSettings: aisleSettings,
@@ -94,6 +97,8 @@ export async function POST(request) {
         }
       }
     );
+    
+    console.log('🔍 Update result:', result);
     
     if (result.matchedCount === 0) {
       return NextResponse.json({ 
@@ -108,7 +113,7 @@ export async function POST(request) {
       collections: collections 
     });
   } catch (error) {
-    console.error('Aisle Settings POST Error:', error);
+    console.error('❌ Aisle Settings POST Error:', error);
     return NextResponse.json({ 
       success: false, 
       error: 'Server Error' 
@@ -116,7 +121,6 @@ export async function POST(request) {
   }
 }
 
-// PUT - Alternative save method (same as POST)
 export async function PUT(request) {
   return POST(request);
 }

@@ -50,63 +50,79 @@ export default function PublicAislePage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await fetch(`/api/aisle/${username}`);
-        if (!res.ok) throw new Error('Failed to load aisle');
-        const data = await res.json();
-        
-        if (data.success) {
-          const mergedCreator = {
-            ...data.creator,
-            banner: data.creator.banner || data.creator.bannerUrl || data.creator.headerImage,
-            avatar: data.creator.avatar || data.creator.avatarUrl || data.creator.profilePicture,
-            aisleSettings: {
-              theme: 'dark-professional',
-              accentColor: '#3b82f6',
-              headerStyle: 'full-banner',
-              tipJarEnabled: true,
-              showSalesCounter: true,
-              defaultSort: 'newest',
-              productsPerRow: 4,
-              cardStyle: 'modern',
-              allowReviews: true,
-              adSettings: {
-                header: false,
-                sidebar: true,
-                footer: false
-              },
-              ...data.creator.aisleSettings
+  const fetchData = async () => {
+    try {
+      const res = await fetch(`/api/aisle/${username}`);
+      if (!res.ok) throw new Error('Failed to load aisle');
+      const data = await res.json();
+      console.log('Aisle data', data);
+
+      if (data.success) {
+        const isOwner = data.isOwner;
+
+        const mergedCreator = {
+          ...data.creator,
+          banner:
+            data.creator.banner ||
+            data.creator.bannerUrl ||
+            data.creator.headerImage,
+          avatar:
+            data.creator.avatar ||
+            data.creator.avatarUrl ||
+            data.creator.profilePicture,
+          aisleSettings: {
+            theme: 'dark-professional',
+            accentColor: '#3b82f6',
+            headerStyle: 'full-banner',
+            tipJarEnabled: true,
+            showSalesCounter: true,
+            defaultSort: 'newest',
+            productsPerRow: 4,
+            cardStyle: 'modern',
+            allowReviews: true,
+            adSettings: {
+              header: false,
+              sidebar: true,
+              footer: false,
             },
-            collections: data.creator.collections || []
-          };
-          
-          setCreator(mergedCreator);
-          
-          const liveProducts = (data.products || [])
-            .filter(p => (p.status === 'live' || p.status === 'active') && p.isPublic !== false)
-            .map(p => ({
-              ...p,
-              name: p.name || p.title || p.productName || 'Untitled Product'
-            }));
-          
-          setProducts(liveProducts);
-          setCollections(data.collections || []);
-          setIpAssets(data.ipAssets || []); // NEW
-          
-          const defaultSort = mergedCreator.aisleSettings?.defaultSort || 'newest';
-          setSortedProducts(sortProducts(liveProducts, defaultSort));
-        }
-      } catch (error) {
-        console.error(error);
-        toast.error('Failed to load aisle');
-      } finally {
-        setLoading(false);
+            ...data.creator.aisleSettings,
+          },
+          collections: data.creator.collections || [],
+          isOwner, // keep this
+        };
+
+        setCreator(mergedCreator);
+
+        const liveProducts = (data.products || [])
+          .filter(
+            (p) =>
+              (p.status === 'live' || p.status === 'active') &&
+              p.isPublic !== false
+          )
+          .map((p) => ({
+            ...p,
+            name: p.name || p.title || p.productName || 'Untitled Product',
+          }));
+
+        setProducts(liveProducts);
+        setCollections(data.collections || []);
+        setIpAssets(data.ipAssets || []);
+
+        const defaultSort =
+          mergedCreator.aisleSettings?.defaultSort || 'newest';
+        setSortedProducts(sortProducts(liveProducts, defaultSort));
       }
-    };
-    
-    if (username) fetchData();
-  }, [username]);
+    } catch (error) {
+      console.error(error);
+      toast.error('Failed to load aisle');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (username) fetchData();
+}, [username]);
+
 
   const sortProducts = (products, sortType) => {
     const sorted = [...products];
@@ -154,6 +170,7 @@ export default function PublicAislePage() {
   }
 
   const settings = creator.aisleSettings || {};
+  const isOwner = creator.isOwner;
   const productCollections = creator.collections || [];
   const adSettings = settings.adSettings || {};
   
@@ -166,6 +183,8 @@ export default function PublicAislePage() {
   };
 
   const themeClass = themeClasses[settings.theme] || themeClasses['default'];
+
+console.log('Creator before header:', creator);
 
   return (
     <div className={`min-h-screen ${themeClass}`}>
