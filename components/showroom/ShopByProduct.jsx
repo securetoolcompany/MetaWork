@@ -96,6 +96,18 @@ export default function ShopByProduct({ items }) {
                   {product.catalogProductName?.split('|')[0] || 'Apparel'}
                 </span>
               </div>
+                <div className="mt-3">
+    <div className="mt-3">
+<div
+  className="w-full text-[18px] font-bold py-2 rounded-md bg-emerald-500 text-white text-center"
+>
+  Details &amp; Ordering
+</div>
+</div>
+
+
+  </div>
+
             </div>
           </div>
         ))}
