@@ -183,6 +183,7 @@ const sectionData = useMemo(() => {
     return normalized.some(c => allowed.includes(c));
   });
 
+
   const result = {
     accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
     home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
@@ -198,6 +199,26 @@ const sectionData = useMemo(() => {
   return result;
 }, [data.products]);
 
+const stats = useMemo(() => {
+  // Creators from products (Mongo userId/creatorId)
+  const productCreators = data.products
+    .map((p) => p.creatorId || p.userId) // both exist on products[cite:3]
+    .filter(Boolean);
+
+  // Creators from IP assets (auth/user IDs)
+  const ipCreators = data.ipAssets
+    .map((ip) => ip.ownerId) // e.g. "user_41yb0vevet6_..."[cite:3]
+    .filter(Boolean);
+
+  // Unique set across both sources
+  const uniqueCreators = new Set([...productCreators, ...ipCreators]);
+
+  return {
+    totalCreators: uniqueCreators.size,
+    totalProducts: data.products.length,
+    totalIpAssets: data.ipAssets.length,
+  };
+}, [data.products, data.ipAssets]);
 
 
   if (loading) return (
@@ -208,11 +229,17 @@ const sectionData = useMemo(() => {
 
   return (
     <div className="min-h-screen bg-[#020617] text-white selection:bg-emerald-500/30">
-      <ShowroomHero stats={{ creators: 142, products: 343, ipAssets: 1054 }} />
+<ShowroomHero
+  stats={stats}
+  // plus your existing props if you add search later:
+  // searchQuery={searchQuery}
+  // setSearchQuery={setSearchQuery}
+  // onServerSearch={handleSearch}
+  // isSearching={isSearching}
+ />
 
       {/* STICKY NAV */}
-      <div className="sticky top-0 z-50 bg-[#020617]/90 backdrop-blur-xl border-b border-white/5 py-4 mb-16">
-        <div className="container mx-auto px-6 flex justify-center">
+<div className="sticky top-16 z-30 bg-background">        <div className="container mx-auto px-6 flex justify-center">
           <div className="inline-flex p-1 bg-[#0f172a] rounded-lg border border-white/5 shadow-2xl">
             {[
               { id: 'products', label: 'Shop by Product' },

@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, User, ShoppingCart } from 'lucide-react';
-import { useCart } from '@/lib/CartContext';
-import CartSidebar from './CartSidebar';
+import { useCart } from '@/contexts/CartContext';
+import { useState } from 'react';
+import CartDrawer from '@/components/cart/CartDrawer';
 
 export default function ShowroomNav() {
-  const { getCartCount, setIsOpen } = useCart();
-  const cartCount = getCartCount();
+const { cart } = useCart();
+const [drawerOpen, setDrawerOpen] = useState(false);
+const cartCount = cart?.itemCount || 0;
 
   return (
     <>
@@ -28,7 +30,7 @@ export default function ShowroomNav() {
                 variant="ghost" 
                 size="sm" 
                 className="gap-2 relative"
-                onClick={() => setIsOpen(true)}
+                onClick={() => setDrawerOpen(true)}
               >
                 <ShoppingCart className="w-4 h-4" />
                 <span className="hidden md:inline">Cart</span>
@@ -48,7 +50,7 @@ export default function ShowroomNav() {
           </div>
         </div>
       </nav>
-      <CartSidebar />
+      <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </>
   );
 }
