@@ -188,17 +188,7 @@ console.log('Creator before header:', creator);
 
   return (
     <div className={`min-h-screen ${themeClass}`}>
-      {/* Share Button */}
-      <Button
-        onClick={handleShare}
-        className="fixed top-20 right-4 z-50 gap-2"
-        style={{ backgroundColor: settings.accentColor }}
-      >
-        <Share2 className="w-4 h-4" />
-        Share
-      </Button>
-
-      {/* Header */}
+       {/* Header */}
       <AisleHeader creator={creator} settings={settings} />
 
       {/* Main Content */}
