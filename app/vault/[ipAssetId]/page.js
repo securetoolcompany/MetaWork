@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
 import { toast } from 'sonner';
+import IPDetailsConsumerView from '@/components/product-creator/IPDetailsView';
+
 import {
   ArrowLeft,
   Shield,
@@ -34,9 +36,11 @@ import {
   VaultStatusDisplay
 } from '@/components/vault';
 
-export default function VaultPage({ params: paramsPromise }) {
-  const params = use(paramsPromise); // Properly unwrap the promise
-  const ipAssetId = params.ipAssetId;
+export default function VaultPage({ params }) {
+  const { activeAddress } = useWallet();
+  const unwrappedParams = use(params);
+  const ipAssetId = unwrappedParams.ipAssetId;
+  const [asset, setAsset] = useState(null);
   
   const { user, isAuthenticated } = useAuth();
   const { accountAddress, isConnected, connect, signTransactionGroup } = useWallet();
@@ -70,22 +74,23 @@ export default function VaultPage({ params: paramsPromise }) {
     try {
       // Fetch IP asset
       const ipResponse = await fetch(`/api/ip/${ipAssetId}`);
-     const ipData = await ipResponse.json();
-if (ipData.ipAsset) {
-  setIpAsset(ipData.ipAsset); // Use the correct key from your API
-}
-      
-      // Fetch vault if exists
+      const ipData = await ipResponse.json();
+      if (ipData.success) {
+        setIpAsset(ipData.ipAsset);
+      }
+
+      // Fetch vault separately so a 404 doesn't crash the page
       const vaultResponse = await fetch(`/api/vault?ipAssetId=${ipAssetId}`);
       if (vaultResponse.ok) {
         const vaultData = await vaultResponse.json();
         setVault(vaultData.vault);
+      } else {
+        setVault(null);
       }
     } catch (error) {
-      console.error('Error fetching data:', error);
-      toast.error('Failed to load vault data');
+      console.error('Fetch error:', error);
     } finally {
-      setIsLoading(false);
+      setIsLoading(false); // Ensure loading stops no matter what
     }
   };
   
@@ -249,7 +254,17 @@ if (ipData.ipAsset) {
   
   // Check if IP is minted
 const isMinted = (ipAsset.status === 'active' || ipAsset.status === 'minted') && ipAsset.revenueTokenAssetId;  
-  return (
+const isOwner = isConnected && (accountAddress === ipAsset.ownerWallet || user?.id === ipAsset.ownerId);
+if (!isOwner) {
+    return (
+      <div className="min-h-screen bg-background">
+        {/* Renders the Consumer 'Design with this' Card from GitHub */}
+        <IPDetailsConsumerView ip={ipAsset} onBack={() => window.history.back()} />
+      </div>
+    );
+  }
+
+return (
     <div className="p-4 md:p-8 space-y-6">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}

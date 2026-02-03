@@ -1,64 +1,55 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
+import { ObjectId } from 'mongodb';
 
 // Get single IP asset details
 export async function GET(request, { params }) {
   try {
+    const { id } = await params; 
+    const { db } = await connectToDatabase();
+
+    // 1. PUBLIC FETCH: Query 'ip_assets' by the custom ID string
+    // This allows guests/incognito to see the asset
+    const ipAsset = await db.collection('ip_assets').findOne({ id: id });
+
+    if (!ipAsset) {
+      return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
+    }
+
+    // 2. OPTIONAL AUTH: Check if the visitor is the owner (for metadata/stats)
     const authHeader = request.headers.get('authorization');
     const cookieToken = request.cookies.get('auth_token')?.value;
     const token = authHeader?.substring(7) || cookieToken;
     
-    if (!token) {
-      return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
-    }
-    
-    const decoded = verifyToken(token);
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-    
-const { id } = await params; // Keep the 'await' if using Next.js 15+
-    const { db } = await connectToDatabase();
-
-    // Flexible query to find by String ID, Mongo Object ID, or Numeric Asset ID
-    const query = {
-      $and: [
-        { ownerId: decoded.userId }, // Security: ensure user owns the asset
-        {
-          $or: [
-            { id: id },
-            { revenueTokenAssetId: !isNaN(id) ? Number(id) : null }
-          ].filter(q => q.revenueTokenAssetId !== null || q.id)
+    let isOwner = false;
+    if (token) {
+      try {
+        const decoded = verifyToken(token);
+        if (decoded?.userId === ipAsset.ownerId) {
+          isOwner = true;
         }
-      ]
-    };
-
-    const ipAsset = await db.collection("ip_assets").findOne(query);
-    
-    if (!ipAsset) {
-      return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
+      } catch (e) {
+        // Token invalid or expired, proceed as guest
+      }
     }
-    
-    // Get ownership history
-    const ownershipHistory = await db.collection('ip_ownership_history')
-      .find({ ipAssetId: id })
-      .sort({ timestamp: -1 })
-      .toArray();
-    
-    // Get products using this IP
-    const products = await db.collection('products')
-      .find({ ipAssetId: id })
-      .toArray();
-    
+
+    // 3. FETCH RELATED DATA (History and Products)
+    const [ownershipHistory, products] = await Promise.all([
+      db.collection('ip_ownership_history').find({ ipAssetId: id }).sort({ timestamp: -1 }).toArray(),
+      db.collection('products').find({ ipAssetId: id }).toArray()
+    ]);
+
     return NextResponse.json({
-      ipAsset,
+      success: true,
+      ipAsset: ipAsset,
       ownershipHistory,
-      products
+      products,
+      isOwner
     });
+
   } catch (error) {
-    console.error('Get IP asset error:', error);
-    return NextResponse.json({ error: 'Failed to fetch IP asset' }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
