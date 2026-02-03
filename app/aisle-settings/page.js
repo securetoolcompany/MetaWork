@@ -603,96 +603,136 @@ window.open(`/aisle/${settings.slug || 'preview'}`, '_blank');  };
         </TabsContent>
 
         {/* COLLECTIONS TAB */}
-        <TabsContent value="collections" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Collections</CardTitle>
-                  <CardDescription>Group products or IP assets together</CardDescription>
+<TabsContent value="collections" className="space-y-6">
+  <Card>
+    <CardHeader>
+      <div className="flex items-center justify-between">
+        <div>
+          <CardTitle>Collections</CardTitle>
+          <CardDescription>Group products or IP assets together</CardDescription>
+        </div>
+        <Button onClick={createCollection}>
+          <Plus className="w-4 h-4 mr-2" />
+          New Collection
+        </Button>
+      </div>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      {collections.map(collection => (
+        <Card key={collection.id}>
+          <CardContent className="pt-6 space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1 space-y-4">
+                <Input
+                  value={collection.name}
+                  onChange={(e) => updateCollection(collection.id, { name: e.target.value })}
+                  placeholder="Collection name"
+                  className="font-semibold"
+                />
+                
+                <Textarea
+                  value={collection.description}
+                  onChange={(e) => updateCollection(collection.id, { description: e.target.value })}
+                  placeholder="Collection description"
+                  rows={2}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Type</Label>
+                    <Select
+                      value={collection.type}
+                      onValueChange={(value) => updateCollection(collection.id, { type: value, itemIds: [] })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="products">Products</SelectItem>
+                        <SelectItem value="ip-assets">IP Assets</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label>Publish Date (Optional)</Label>
+                    <Input
+                      type="datetime-local"
+                      value={collection.publishDate}
+                      onChange={(e) => updateCollection(collection.id, { publishDate: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <Button onClick={createCollection}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  New Collection
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {collections.map(collection => (
-                <Card key={collection.id}>
-                  <CardContent className="pt-6 space-y-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 space-y-4">
-                        <Input
-                          value={collection.name}
-                          onChange={(e) => updateCollection(collection.id, { name: e.target.value })}
-                          placeholder="Collection name"
-                          className="font-semibold"
-                        />
+
+                <div>
+                  <Label>Items ({collection.itemIds.length})</Label>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Select {collection.type === 'products' ? 'products' : 'IP assets'} for this collection
+                  </p>
+                  
+                  <div className="border rounded-lg p-3 max-h-60 overflow-y-auto space-y-2">
+                    {(collection.type === 'products' ? products : ipAssets).length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        No {collection.type === 'products' ? 'products' : 'IP assets'} available. Create some first!
+                      </p>
+                    ) : (
+                      (collection.type === 'products' ? products : ipAssets).map(item => {
+                        const itemId = item.id || item._id?.toString();
+                        const isSelected = collection.itemIds.includes(itemId);
                         
-                        <Textarea
-                          value={collection.description}
-                          onChange={(e) => updateCollection(collection.id, { description: e.target.value })}
-                          placeholder="Collection description"
-                          rows={2}
-                        />
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <Label>Type</Label>
-                            <Select
-                              value={collection.type}
-                              onValueChange={(value) => updateCollection(collection.id, { type: value, itemIds: [] })}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="products">Products</SelectItem>
-                                <SelectItem value="ip-assets">IP Assets</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div>
-                            <Label>Publish Date (Optional)</Label>
-                            <Input
-                              type="datetime-local"
-                              value={collection.publishDate}
-                              onChange={(e) => updateCollection(collection.id, { publishDate: e.target.value })}
+                        return (
+                          <div 
+                            key={itemId}
+                            className="flex items-center gap-2 p-2 hover:bg-accent rounded-md cursor-pointer"
+                            onClick={() => {
+                              const newItemIds = isSelected
+                                ? collection.itemIds.filter(id => id !== itemId)
+                                : [...collection.itemIds, itemId];
+                              updateCollection(collection.id, { itemIds: newItemIds });
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {}}
+                              className="w-4 h-4"
                             />
+                            <span className="flex-1 text-sm">
+                              {item.name || item.title || 'Untitled'}
+                            </span>
                           </div>
-                        </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {collection.itemIds.length} items selected
+                  </p>
+                </div>
+              </div>
 
-                        <div>
-                          <Label>Items ({collection.itemIds.length})</Label>
-                          <p className="text-xs text-muted-foreground mb-2">
-                            Select {collection.type === 'products' ? 'products' : 'IP assets'} for this collection
-                          </p>
-                          {/* Multi-select would go here */}
-                        </div>
-                      </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => deleteCollection(collection.id)}
+              >
+                <Trash2 className="w-4 h-4 text-destructive" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
 
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteCollection(collection.id)}
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+      {collections.length === 0 && (
+        <p className="text-center text-muted-foreground py-8">
+          No collections yet. Click &quot;New Collection&quot; to get started.
+        </p>
+      )}
+    </CardContent>
+  </Card>
+</TabsContent>
 
-              {collections.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">
-                  No collections yet. Click "New Collection" to get started.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* APPEARANCE TAB */}
         <TabsContent value="appearance" className="space-y-6">
