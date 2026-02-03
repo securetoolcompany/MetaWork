@@ -14,6 +14,39 @@ import { Loader2, Upload, Eye, Save, Plus, Trash2, GripVertical, X } from 'lucid
 import Image from 'next/image';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 
+const StrictModeDroppable = ({ 
+  children, 
+  isDropDisabled = false, 
+  isCombineEnabled = false, 
+  ignoreContainerClipping = false,
+  ...props 
+}) => {
+  const [enabled, setEnabled] = useState(false);
+  
+  useEffect(() => {
+    const animation = requestAnimationFrame(() => setEnabled(true));
+    return () => {
+      cancelAnimationFrame(animation);
+      setEnabled(false);
+    };
+  }, []);
+
+  if (!enabled) {
+    return null;
+  }
+
+  return (
+    <Droppable 
+      {...props} 
+      isDropDisabled={isDropDisabled} 
+      isCombineEnabled={isCombineEnabled} 
+      ignoreContainerClipping={ignoreContainerClipping}
+    >
+      {children}
+    </Droppable>
+  );
+};
+
 export default function AisleSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -96,9 +129,16 @@ export default function AisleSettingsPage() {
   const [ipAssets, setIpAssets] = useState([]);
   const [previewMode, setPreviewMode] = useState(false);
 
+const [enabled, setEnabled] = useState(false);
+
   useEffect(() => {
     fetchSettings();
     fetchUserData();
+    
+    // This solves the Invariant failed error by delaying 
+    // dnd initialization until the component is mounted.
+    const animation = requestAnimationFrame(() => setEnabled(true));
+    return () => cancelAnimationFrame(animation);
   }, []);
 
 const fetchSettings = async () => {
@@ -121,21 +161,26 @@ const fetchSettings = async () => {
 };
 
 
-  const fetchUserData = async () => {
-    try {
-      const [productsRes, ipAssetsRes] = await Promise.all([
-  fetch('/api/products'),
-  fetch('/api/ip-assets')
-]);
-      const productsData = await productsRes.json();
-      const ipAssetsData = await ipAssetsRes.json();
-      
-      setProducts(productsData.products || []);
-      setIpAssets(ipAssetsData.ipAssets || []);
-    } catch (error) {
-      console.error('Failed to load user data:', error);
-    }
-  };
+const fetchUserData = async () => {
+  try {
+    // We pass the creator ID to the list route
+    // Replace 'my-user-id' with your actual state or session variable
+    const creatorId = settings.userId || "cherechydraws"; 
+    
+    const [productsRes, ipAssetsRes] = await Promise.all([
+      fetch(`/api/products?creator=${creatorId}&limit=100`), 
+      fetch(`/api/ip-assets?creator=${creatorId}&limit=100`)
+    ]);
+
+    const productsData = await productsRes.json();
+    const ipAssetsData = await ipAssetsRes.json();
+    
+    setProducts(productsData.products || []);
+    setIpAssets(ipAssetsData.ipAssets || []);
+  } catch (error) {
+    console.error('Failed to load owned data:', error);
+  }
+};
 
   const handleSave = async () => {
     setSaving(true);
@@ -158,6 +203,21 @@ const res = await fetch('/api/aisle-settings', {        method: 'PUT',
     } finally {
       setSaving(false);
     }
+  };
+
+  const onDragEnd = (result) => {
+    if (!result.destination) return;
+
+    const items = Array.from(settings.sections);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+
+    setSettings({
+      ...settings,
+      sections: items
+    });
+    
+    toast.success("Layout updated locally. Save to apply changes.");
   };
 
   const handleImageUpload = async (file, field) => {
@@ -202,15 +262,15 @@ const res = await fetch('/api/aisle-settings', {        method: 'PUT',
     setCollections(prev => prev.filter(col => col.id !== id));
   };
 
-  const addSection = (type) => {
+const addSection = () => {
     const newSection = {
       id: Date.now().toString(),
-      type: type,
-      title: type === 'products' ? 'New Product Section' : 'New IP Asset Section',
+      type: 'products', // Internal data model
+      title: 'New Section',
       description: '',
       enabled: true,
-      items: [],
-      displayType: 'all',
+      displayType: 'all-products', // The key for our new logic
+      category: null,
       collectionId: null
     };
     setSettings(prev => ({
@@ -418,14 +478,15 @@ window.open(`/aisle/${settings.slug || 'preview'}`, '_blank');  };
           </Card>
         </TabsContent>
 
-        {/* LAYOUT TAB */}
+{/* LAYOUT TAB */}
         <TabsContent value="layout" className="space-y-6">
+          {/* Featured Spotlight Card */}
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle>Featured Spotlight</CardTitle>
-                  <CardDescription>Highlight one product or IP asset at the top</CardDescription>
+                  <CardDescription>Highlight one top-tier item at the very top of your aisle</CardDescription>
                 </div>
                 <Switch
                   checked={settings.featuredSpotlight.enabled}
@@ -438,170 +499,194 @@ window.open(`/aisle/${settings.slug || 'preview'}`, '_blank');  };
             </CardHeader>
             {settings.featuredSpotlight.enabled && (
               <CardContent className="space-y-4">
-                <div>
-                  <Label>Spotlight Type</Label>
-                  <Select
-                    value={settings.featuredSpotlight.type}
-                    onValueChange={(value) => setSettings({
-                      ...settings,
-                      featuredSpotlight: { ...settings.featuredSpotlight, type: value, itemId: null }
-                    })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="product">Product</SelectItem>
-                      <SelectItem value="ip-asset">IP Asset</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label>Select Item</Label>
-                  <Select
-                    value={settings.featuredSpotlight.itemId || ''}
-                    onValueChange={(value) => setSettings({
-                      ...settings,
-                      featuredSpotlight: { ...settings.featuredSpotlight, itemId: value }
-                    })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose an item" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(settings.featuredSpotlight.type === 'product' ? products : ipAssets).map(item => (
-                        <SelectItem key={item.id || item._id} value={item.id || item._id}>
-                          {item.name || item.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Spotlight Type</Label>
+                    <Select
+                      value={settings.featuredSpotlight.type}
+                      onValueChange={(value) => setSettings({
+                        ...settings,
+                        featuredSpotlight: { ...settings.featuredSpotlight, type: value, itemId: null }
+                      })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="product">Product</SelectItem>
+                        <SelectItem value="ip-asset">IP Asset</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Select Item</Label>
+                    <Select
+                      value={settings.featuredSpotlight.itemId || ''}
+                      onValueChange={(value) => setSettings({
+                        ...settings,
+                        featuredSpotlight: { ...settings.featuredSpotlight, itemId: value }
+                      })}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Choose an item" /></SelectTrigger>
+                      <SelectContent>
+                        {(settings.featuredSpotlight.type === 'product' ? products : ipAssets).map(item => (
+                          <SelectItem key={item.id || item._id} value={item.id || item._id}>
+                            {item.name || item.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </CardContent>
             )}
           </Card>
 
+          {/* Dynamic Aisle Sections */}
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Aisle Sections</CardTitle>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => addSection('products')}>
-                    <Plus className="w-4 h-4 mr-1" /> Products Section
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => addSection('ip-assets')}>
-                    <Plus className="w-4 h-4 mr-1" /> IP Assets Section
-                  </Button>
+                <div>
+                  <CardTitle>Aisle Sections</CardTitle>
+                  <CardDescription>Drag handles to reorder your page layout</CardDescription>
                 </div>
+                <Button size="sm" onClick={() => addSection('products')}>
+                  <Plus className="w-4 h-4 mr-1" /> Add New Section
+                </Button>
               </div>
-              <CardDescription>Organize your aisle into custom sections</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {settings.sections.map((section, index) => (
-                <Card key={section.id}>
-                  <CardContent className="pt-6 space-y-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2">
-                        <GripVertical className="w-5 h-5 text-muted-foreground cursor-move" />
-                        <div className="flex-1">
-                          <Input
-                            value={section.title}
-                            onChange={(e) => updateSection(section.id, { title: e.target.value })}
-                            placeholder="Section title"
-                            className="font-semibold"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={section.enabled}
-                          onCheckedChange={(checked) => updateSection(section.id, { enabled: checked })}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => deleteSection(section.id)}
-                        >
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
-                      </div>
+              {enabled && (
+              <DragDropContext onDragEnd={onDragEnd}>
+                <StrictModeDroppable droppableId="sections">
+                  {(provided) => (
+                    <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-4">
+                      {settings.sections.map((section, index) => (
+                        <Draggable key={section.id} draggableId={section.id} index={index}>
+                          {(provided) => (
+                            <div ref={provided.innerRef} {...provided.draggableProps} className="mb-4">
+                              <Card className="bg-slate-900/50 border-slate-800">
+                                <CardContent className="pt-6 space-y-4">
+                                  {/* Section Header Controls */}
+                                  <div className="flex items-start justify-between">
+                                    <div className="flex items-center gap-2 flex-1">
+                                      <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing p-1">
+                                        <GripVertical className="w-5 h-5 text-muted-foreground" />
+                                      </div>
+                                      <div className="flex-1">
+                                        <Input
+                                          value={section.title}
+                                          onChange={(e) => updateSection(section.id, { title: e.target.value })}
+                                          placeholder="Section Title (e.g. Combat Sports)"
+                                          className="font-semibold bg-background"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 ml-4">
+                                      <Switch
+                                        checked={section.enabled}
+                                        onCheckedChange={(checked) => updateSection(section.id, { enabled: checked })}
+                                      />
+                                      <Button variant="ghost" size="sm" onClick={() => deleteSection(section.id)}>
+                                        <Trash2 className="w-4 h-4 text-destructive" />
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  <Textarea
+                                    value={section.description}
+                                    onChange={(e) => updateSection(section.id, { description: e.target.value })}
+                                    placeholder="Optional subtitle for this section..."
+                                    rows={1}
+                                  />
+
+                                  {/* Selection Logic */}
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div className="space-y-2">
+    <Label>Content Type</Label>
+    <Select
+      value={section.displayType}
+      onValueChange={(val) => updateSection(section.id, { 
+        displayType: val, 
+        category: null, 
+        collectionId: null,
+        // Sync the internal type based on the selection
+        type: val.includes('ip-assets') ? 'ip-assets' : 'products'
+      })}
+    >
+      <SelectTrigger className="bg-background">
+        <SelectValue placeholder="Select source..." />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all-products">All My Products</SelectItem>
+        <SelectItem value="all-ip-assets">All My IP Assets</SelectItem>
+        <SelectItem value="category">Specific Category</SelectItem>
+        <SelectItem value="collection">Hand-Picked Collection</SelectItem>
+      </SelectContent>
+    </Select>
+  </div>
+
+  {/* DYNAMIC CATEGORY SELECTOR */}
+  {section.displayType === 'category' && (
+    <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+      <Label>Select Category</Label>
+      <Select
+        value={section.category || ''}
+        onValueChange={(val) => updateSection(section.id, { category: val, title: val })}
+      >
+        <SelectTrigger className="bg-background">
+          <SelectValue placeholder="Choose category..." />
+        </SelectTrigger>
+        <SelectContent>
+          {[...new Set(
+            (section.type === 'products' ? products : ipAssets)
+              .flatMap(item => Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []))
+              .filter(Boolean)
+          )].sort().map(cat => (
+            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )}
+
+  {/* COLLECTION SELECTOR (Keep your existing one, but add the Plus button) */}
+  {section.displayType === 'collection' && (
+    <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+      <Label>Select Collection</Label>
+      <div className="flex gap-2">
+        <Select
+          value={section.collectionId || ''}
+          onValueChange={(val) => updateSection(section.id, { collectionId: val })}
+        >
+          <SelectTrigger className="flex-1"><SelectValue placeholder="Choose group..." /></SelectTrigger>
+          <SelectContent>
+            {collections.map(col => (
+              <SelectItem key={col.id} value={col.id}>{col.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button variant="outline" size="icon" onClick={() => { createCollection(); setActiveTab('collections'); }}>
+          <Plus className="w-4 h-4" />
+        </Button>
+      </div>
+    </div>
+  )}
+</div>
+                                </CardContent>
+                              </Card>
+                            </div>
+                          )}
+                        </Draggable>
+                      ))}
+                      {provided.placeholder}
                     </div>
-
-                    <Textarea
-                      value={section.description}
-                      onChange={(e) => updateSection(section.id, { description: e.target.value })}
-                      placeholder="Section description (optional)"
-                      rows={2}
-                    />
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Display Type</Label>
-                        <Select
-                          value={section.displayType}
-                          onValueChange={(value) => updateSection(section.id, { displayType: value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Items</SelectItem>
-                            <SelectItem value="collection">From Collection</SelectItem>
-                            <SelectItem value="selected">Selected Items</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      {section.displayType === 'collection' && (
-                        <div>
-                          <Label>Collection</Label>
-                          <Select
-                            value={section.collectionId || ''}
-                            onValueChange={(value) => updateSection(section.id, { collectionId: value })}
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choose collection" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {collections
-                                .filter(col => col.type === section.type)
-                                .map(col => (
-                                  <SelectItem key={col.id} value={col.id}>
-                                    {col.name}
-                                  </SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                    </div>
-
-                    {section.displayType === 'selected' && (
-                      <div>
-                        <Label>Select Items</Label>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Choose which {section.type === 'products' ? 'products' : 'IP assets'} to display
-                        </p>
-                        {/* Multi-select component would go here */}
-                        <p className="text-sm text-muted-foreground italic">
-                          {section.items.length} items selected
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-
-              {settings.sections.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">
-                  No sections yet. Click the buttons above to add sections.
-                </p>
+                  )}
+                </StrictModeDroppable>
+              </DragDropContext>
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
+        </TabsContent>        
+        
         {/* COLLECTIONS TAB */}
 <TabsContent value="collections" className="space-y-6">
   <Card>

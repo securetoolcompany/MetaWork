@@ -186,10 +186,15 @@ export default function PublicAislePage() {
 
 console.log('Creator before header:', creator);
 
-  return (
+return (
     <div className={`min-h-screen ${themeClass}`}>
-       {/* Header */}
-      <AisleHeader creator={creator} settings={settings} />
+      {/* Header */}
+      <AisleHeader 
+        creator={creator} 
+        settings={settings} 
+        products={products} 
+        collections={collections} 
+      />
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
@@ -205,72 +210,92 @@ console.log('Creator before header:', creator);
 
           {/* Main Column */}
           <div className="flex-1">
-            {/* IP Assets Section - SHOWS FIRST */}
-            <AisleIPAssetsSection
-              ipAssets={ipAssets}
-              accentColor={settings.accentColor}
-              productsPerRow={settings.productsPerRow}
-            />
+            {/* IP Assets Section - Added ID for sharing */}
+            <div id="ip-assets" className="scroll-mt-24">
+              <AisleIPAssetsSection
+                ipAssets={ipAssets}
+                accentColor={settings.accentColor}
+                productsPerRow={settings.productsPerRow}
+              />
+            </div>
 
             {/* Product Collections */}
             {productCollections.length > 0 ? (
               productCollections.map((collection) => {
                 const collectionProducts = products.filter(p =>
                   collection.productIds?.includes(p.id) ||
-                  collection.productIds?.includes(p._id?.toString())
+                  collection.productIds?.includes(p._id?.toString()) ||
+                  collection.itemIds?.includes(p._id?.toString()) // Support itemIds from Atlas
                 );
                 
                 if (collectionProducts.length === 0) return null;
                 
-                return (
-                  <AisleCollectionGrid
-                    key={collection.id}
-                    collection={collection}
-                    products={collectionProducts}
-                    settings={settings}
-                  />
-                );
+                {/* Inside the productCollections.map loop in PublicAislePage */}
+return (
+  <section 
+    key={collection.id} 
+    id={collection.id} 
+    className="scroll-mt-24 mb-12"
+  >
+    {/* Dynamic Title and Description from Atlas */}
+    <div className="mb-6">
+      <h2 className="text-3xl font-bold text-white mb-2">
+        {collection.name}
+      </h2>
+      {collection.description && (
+        <p className="text-slate-400 text-lg max-w-2xl">
+          {collection.description}
+        </p>
+      )}
+    </div>
+
+    <AisleCollectionGrid
+      collection={collection}
+      products={collectionProducts}
+      settings={settings}
+    />
+  </section>
+);
               })
             ) : (
-/* Fallback: All Products */
-<section className="mb-12">
-  <div className="flex items-center justify-between mb-6">
-    <h2 className="text-2xl font-bold">
-      All Products 
-      <span className="text-gray-400 ml-2">({products.length})</span>
-    </h2>
-    <select
-      className="px-3 py-2 rounded-md border bg-gray-800 text-white"
-      defaultValue={settings.defaultSort}
-      onChange={(e) => setSortedProducts(sortProducts(products, e.target.value))}
-    >
-      <option value="newest">Newest</option>
-      <option value="best-selling">Best Selling</option>
-      <option value="price-low">Price: Low to High</option>
-      <option value="price-high">Price: High to Low</option>
-    </select>
-  </div>
-  
-  {products.length === 0 ? (
-    <p className="text-gray-400 text-center py-12">
-      No products available yet.
-    </p>
-  ) : (
-    <div 
-      className="grid gap-6"
-      style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}
-    >
-      {sortedProducts.map((product) => (
-        <AisleProductCard
-          key={product._id}
-          product={product}
-          settings={settings}
-        />
-      ))}
-    </div>
-  )}
-</section>
-)}
+              /* Fallback: All Products - Added ID for sharing */
+              <section id="all-products" className="scroll-mt-24 mb-12">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold">
+                    All Products 
+                    <span className="text-gray-400 ml-2">({products.length})</span>
+                  </h2>
+                  {/* ... rest of your fallback code ... */}
+                  <select
+                    className="px-3 py-2 rounded-md border bg-gray-800 text-white"
+                    defaultValue={settings.defaultSort}
+                    onChange={(e) => setSortedProducts(sortProducts(products, e.target.value))}
+                  >
+                    <option value="newest">Newest</option>
+                    <option value="best-selling">Best Selling</option>
+                    <option value="price-low">Price: Low to High</option>
+                    <option value="price-high">Price: High to Low</option>
+                  </select>
+                </div>
+                
+                {products.length === 0 ? (
+                  <p className="text-gray-400 text-center py-12">No products available yet.</p>
+                ) : (
+                  <div 
+                    className="grid gap-6"
+                    style={{ gridTemplateColumns: `repeat(${settings.productsPerRow || 4}, minmax(0, 1fr))` }}
+                  >
+                    {sortedProducts.map((product) => (
+                      <AisleProductCard
+                        key={product._id}
+                        product={product}
+                        settings={settings}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Inline Tip Jar when sidebar disabled */}
             {settings.tipJarEnabled && !adSettings.sidebar && (
