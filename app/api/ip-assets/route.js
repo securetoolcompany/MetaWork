@@ -20,7 +20,7 @@ export async function GET(request) {
     }
     
     // Only show active/unminted assets (not already tokenized)
-    query.status = { $in: ['unminted', 'active'] };
+    query.status = { $in: ['unminted', 'active', 'pending_pool_create', 'minted'] };
     
     const ipAssets = await db.collection('ip_assets')
       .find(query)
@@ -31,7 +31,9 @@ export async function GET(request) {
       success: true, 
       ipAssets: ipAssets.map(asset => ({
         ...asset,
-        _id: asset._id.toString()
+        id: asset._id.toString(),
+        _id: asset._id.toString(),
+        revenueTokenAssetId: asset.revenueTokenAssetId || null
       }))
     });
   } catch (error) {

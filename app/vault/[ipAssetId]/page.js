@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { use, useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,8 +34,8 @@ import {
   VaultStatusDisplay
 } from '@/components/vault';
 
-export default function VaultPage() {
-  const params = useParams();
+export default function VaultPage({ params: paramsPromise }) {
+  const params = use(paramsPromise); // Properly unwrap the promise
   const ipAssetId = params.ipAssetId;
   
   const { user, isAuthenticated } = useAuth();
@@ -70,10 +70,10 @@ export default function VaultPage() {
     try {
       // Fetch IP asset
       const ipResponse = await fetch(`/api/ip/${ipAssetId}`);
-      if (ipResponse.ok) {
-        const ipData = await ipResponse.json();
-        setIpAsset(ipData.ip);
-      }
+     const ipData = await ipResponse.json();
+if (ipData.ipAsset) {
+  setIpAsset(ipData.ipAsset); // Use the correct key from your API
+}
       
       // Fetch vault if exists
       const vaultResponse = await fetch(`/api/vault?ipAssetId=${ipAssetId}`);
@@ -248,8 +248,7 @@ export default function VaultPage() {
   }
   
   // Check if IP is minted
-  const isMinted = ipAsset.status === 'minted' && ipAsset.revenueTokenAssetId;
-  
+const isMinted = (ipAsset.status === 'active' || ipAsset.status === 'minted') && ipAsset.revenueTokenAssetId;  
   return (
     <div className="p-4 md:p-8 space-y-6">
       <div className="max-w-4xl mx-auto space-y-6">

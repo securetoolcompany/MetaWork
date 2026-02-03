@@ -103,27 +103,27 @@ function MyIPPage() {
     if (isAuthenticated) fetchIPAssets();
   }, [isAuthenticated, fetchIPAssets]);
 
-  // --- 2. WALLET BALANCE CHECK ---
-  const checkWalletBalance = useCallback(async () => {
-    if (!accountAddress) return;
-    try {
-      const algod = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
-      const acct = await algod.accountInformation(accountAddress).do();
-      const balanceAlgo = acct.amount / 1000000;
-      const minBalance = acct['min-balance'] / 1000000;
-      const available = balanceAlgo - minBalance;
+// --- 2. WALLET BALANCE CHECK ---
+const checkWalletBalance = useCallback(async () => {
+  if (!accountAddress) return;
+  try {
+    const algod = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
+    const acct = await algod.accountInformation(accountAddress).do();
+    const balanceAlgo = Number(acct.amount) / 1000000;
+    const minBalance = Number(acct['min-balance'] || acct.minBalance || 0) / 1000000;
+    const available = balanceAlgo - minBalance;
 
-      // Need ~0.8 ALGO for Mint (0.1 NFT + 0.1 OptIn + 0.5 MBR + Fees)
-      setWalletBalance({
-        total: balanceAlgo,
-        available: available,
-        availableFormatted: available.toFixed(2),
-        isEnough: available > 0.8
-      });
-    } catch (e) {
-      console.error('Balance check failed:', e);
-    }
-  }, [accountAddress]);
+    // Need ~0.8 ALGO for Mint (0.1 NFT + 0.1 OptIn + 0.5 MBR + Fees)
+    setWalletBalance({
+      total: balanceAlgo,
+      available: available,
+      availableFormatted: available.toFixed(2),
+      isEnough: available > 0.8
+    });
+  } catch (e) {
+    console.error('Balance check failed:', e);
+  }
+}, [accountAddress]);
 
   useEffect(() => {
     if (showCreateDialog) checkWalletBalance();
@@ -163,124 +163,120 @@ function MyIPPage() {
     ]);
   };
 
-  // --- 4. MINTING LOGIC (GLOBAL POOL V2) ---
-  const handleCreateIP = async (e) => {
+  // --- 4. MINTING LOGIC ---
+const handleCreateIP = async (e) => {
     e.preventDefault();
     if (!isConnected) return toast.error('Please connect your wallet');
-    if (walletBalance && !walletBalance.isEnough)
-      return toast.error('Insufficient ALGO balance');
+    if (walletBalance && !walletBalance.isEnough) return toast.error('Insufficient ALGO balance');
 
-    // Step 1 Validation
     if (mintStep === 1) {
-      if (!formData.image || !formData.name || !formData.category)
-        return toast.error('Missing required fields');
-      // Set default stakeholder if empty
+      if (!formData.image || !formData.name || !formData.category) return toast.error('Missing required fields');
       if (stakeholders[0] && !stakeholders[0].address) {
-        setStakeholders([
-          { address: accountAddress, allocationType: 2, allocationValue: 80 },
-          ...stakeholders.slice(1)
-        ]);
+        setStakeholders([{ address: accountAddress, allocationType: 2, allocationValue: 80 }, ...stakeholders.slice(1)]);
       }
       return setMintStep(2);
     }
 
-    // Step 2 Validation & Preparation
     const validStakeholders = stakeholders
       .filter((s) => s.address && s.allocationValue > 0)
-      .map((s) => ({
-        address: s.address,
-        percentage: s.allocationValue,
-        name: 'Stakeholder'
-      }));
+      .map((s) => ({ address: s.address, percentage: s.allocationValue, name: 'Stakeholder' }));
 
-    // Check Total %
-    const totalAllocated = validStakeholders.reduce(
-      (sum, s) => sum + Number(s.percentage),
-      0
-    );
-    // Platform takes 20%, so users can allocate up to 80%
-    if (totalAllocated > 80)
-      return toast.error(
-        'Total allocation cannot exceed 80% (Platform takes 20%)'
-      );
+    const totalAllocated = validStakeholders.reduce((sum, s) => sum + Number(s.percentage), 0);
+    if (totalAllocated > 80) return toast.error('Total allocation cannot exceed 80%');
 
     setIsCreating(true);
     const authHeaders = getAuthHeader();
 
     try {
-      // --- A. Upload to Pinata & Create DB Record ---
-      toast.loading('Step 1/3: Uploading & Preparing...', { id: 'mint' });
-      const form = new FormData();
-      Object.entries(formData).forEach(([k, v]) => form.append(k, v));
-      form.append('stakeholders', JSON.stringify(validStakeholders));
-      form.append('walletAddress', accountAddress);
+      // --- STAGE A: IPFS UPLOAD ---
+      toast.loading('Step 1/3: Pinning image to IPFS...', { id: 'mint' });
+      const imageFolder = new FormData();
+      imageFolder.append('file', formData.image);
+
+      const pinataRes = await fetch('/api/ipfs/upload', {
+        method: 'POST',
+        body: imageFolder,
+        headers: authHeaders
+      });
+
+      if (!pinataRes.ok) throw new Error('Failed to upload image to IPFS');
+      const { ipfsHash } = await pinataRes.json();
+      const imageCid = `ipfs://${ipfsHash}`;
+
+// --- STAGE B: DATABASE & NFT PREP ---
+      toast.loading('Step 2/3: Preparing Minting Transaction...', { id: 'mint' });
+      
+      const mintPayload = {
+        name: formData.name,
+        description: formData.description,
+        category: formData.category,
+        image: imageCid,
+        stakeholders: validStakeholders, // Correctly uses the filtered array from line 203
+        walletAddress: accountAddress
+      };
 
       const res1 = await fetch('/api/ip/mint-v2', {
         method: 'POST',
-        body: form,
-        headers: authHeaders
+        headers: { 
+          'Content-Type': 'application/json', 
+          ...authHeaders 
+        },
+        body: JSON.stringify(mintPayload)
       });
-      if (!res1.ok) throw new Error((await res1.json()).error);
+
+      // 1. Parse the JSON exactly ONCE
       const data1 = await res1.json();
 
-      // --- B. Sign NFT Mint Transaction ---
+      // 2. Check if the response was successful
+      if (!res1.ok) {
+        throw new Error(data1.error || 'Failed to prepare minting');
+      }
+      
+      // Now data1 is safe to use for the next steps...
+
+      // --- STAGE C: SIGNING NFT ---
       toast.loading('Step 2/3: Sign NFT Creation...', { id: 'mint' });
       const signedNft = await signTransactionGroup([
         new Uint8Array(Buffer.from(data1.transaction, 'base64'))
       ]);
       if (!signedNft?.length) throw new Error('NFT signing cancelled');
 
-      // --- C. Confirm NFT & Create Pool Box ---
+      // --- STAGE D: POOL CREATION ---
       toast.loading('Step 3/3: Creating Revenue Pool...', { id: 'mint' });
-
-      // 1. Send signed NFT txn to backend to confirm and prepare Pool Txns
       const res2 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify(
-          {
-            step: 'confirm_nft',
-            ipAssetId: data1.ipAssetId,
-            signedTxn: Buffer.from(signedNft[0]).toString('base64')
-          },
-          bigintReplacer
-        )
+        body: JSON.stringify({
+          step: 'confirm_nft',
+          ipAssetId: data1.ipAssetId,
+          signedTxn: Buffer.from(signedNft[0]).toString('base64')
+        }, bigintReplacer)
       });
 
       if (!res2.ok) throw new Error((await res2.json()).error);
       const data2 = await res2.json();
 
-      // 2. Sign the Pool Creation Transactions
-      const poolTxns = data2.transactions.map(
-        (t) => new Uint8Array(Buffer.from(t, 'base64'))
-      );
+      const poolTxns = data2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
       const signedPool = await signTransactionGroup(poolTxns);
       if (!signedPool?.length) throw new Error('Pool signing cancelled');
 
-      // 3. Finalize
       const res3 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify(
-          {
-            step: 'confirm_pool',
-            ipAssetId: data1.ipAssetId,
-            signedTxns: signedPool.map((t) =>
-              Buffer.from(t).toString('base64')
-            )
-          },
-          bigintReplacer
-        )
+        body: JSON.stringify({
+          step: 'confirm_pool',
+          ipAssetId: data1.ipAssetId,
+          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64'))
+        }, bigintReplacer)
       });
 
       if (!res3.ok) throw new Error((await res3.json()).error);
 
       toast.success('Minted Successfully! 🎉', { id: 'mint' });
-
-      // Reset & Refresh
       resetCreateForm();
       setShowCreateDialog(false);
       fetchIPAssets();
+
     } catch (error) {
       console.error(error);
       toast.error(error.message || 'Mint failed', { id: 'mint' });
@@ -310,23 +306,32 @@ function MyIPPage() {
   };
 
   // --- 5. RENDER ---
-  if (!isAuthenticated) {
+  // 1. Handle Loading State first
+  if (isLoading || (typeof loading !== 'undefined' && loading)) {
     return (
-      <div className="flex flex-col h-screen">
-        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-          <div className="bg-muted p-4 rounded-full">
-            <Wallet className="w-8 h-8 text-muted-foreground" />
-          </div>
-          <h2 className="text-xl font-bold">Please Sign In</h2>
-          <p className="text-muted-foreground">
-            You need to be signed in to manage your Intellectual Property.
-          </p>
-          <Button onClick={() => router.push('/login')}>Sign In</Button>
-        </div>
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
+  // 2. Handle Unauthenticated State
+  if (!isAuthenticated) {
+    return (
+      <div className="flex flex-col h-screen items-center justify-center p-8 text-center space-y-4">
+        <div className="bg-muted p-4 rounded-full">
+          <Wallet className="w-8 h-8 text-muted-foreground" />
+        </div>
+        <h2 className="text-xl font-bold">Please Sign In</h2>
+        <p className="text-muted-foreground">
+          You need to be signed in to manage your Intellectual Property.
+        </p>
+        <Button onClick={() => router.push('/login')}>Sign In</Button>
+      </div>
+    );
+  }
+
+  // 3. Main Dashboard Render (Authenticated)
   return (
     <div className="flex flex-col h-full bg-background min-h-screen">
       <div className="flex-1 p-4 md:p-8 space-y-6 overflow-auto">
@@ -347,6 +352,7 @@ function MyIPPage() {
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              {/* ... Dialog Content remains the same ... */}
               <DialogHeader>
                 <DialogTitle>
                   {mintStep === 1
@@ -593,14 +599,35 @@ function MyIPPage() {
               <Card 
   key={ip.id} 
   className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted cursor-pointer"
-  onClick={() => router.push(`/vault/${ip.id}`)}
+  // Use the Blockchain Asset ID (revenueTokenAssetId) instead of the Mongo ID
+onClick={() => {
+    // Priority: 1. Blockchain ID (Number), 2. Internal ID (String)
+    const identifier = ip.revenueTokenAssetId || ip.id;
+    
+    if (!identifier) {
+      return toast.error("Asset not ready for viewing");
+    }
+    
+    router.push(`/vault/${identifier}`);
+  }}
 >
   <div className="aspect-square relative bg-muted overflow-hidden">
-    <img 
-      src={ip.imageUrl} 
-      className="w-full h-full object-cover transition-transform group-hover:scale-105" 
-      alt={ip.name} 
-    />
+<img 
+  src={(() => {
+    const url = ip.imageUrl || "";
+    // If it's already a full URL, just return it
+    if (url.startsWith('http')) return url;
+    // Otherwise, treat it as a CID and prepend your dedicated gateway
+    const cid = url.replace("ipfs://", "");
+    return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`;
+  })()} 
+  alt={ip.name || "Asset"} 
+  onLoad={(e) => {
+    e.currentTarget.classList.remove('opacity-0'); 
+    e.currentTarget.classList.add('opacity-100');
+  }}
+  className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
+/>
     <div className="absolute top-2 right-2 flex gap-1">
       {getStatusBadge(ip)}
     </div>
@@ -627,9 +654,16 @@ function MyIPPage() {
         variant="outline" 
         className="flex-1"
         onClick={(e) => {
-          e.stopPropagation();
-          router.push(`/vault/${ip.id}`);
-        }}
+  e.stopPropagation();
+  // Try the blockchain ID first, then fall back to the MongoDB ID
+  const identifier = ip.revenueTokenAssetId || ip.id || ip._id;
+  
+  if (!identifier) {
+    return toast.error("Asset identifier not found");
+  }
+  
+  router.push(`/vault/${identifier}`);
+}}
       >
         View Details
       </Button>

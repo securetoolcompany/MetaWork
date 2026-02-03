@@ -18,13 +18,23 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
     
-    const { id } = params;
+const { id } = await params; // Keep the 'await' if using Next.js 15+
     const { db } = await connectToDatabase();
-    
-    const ipAsset = await db.collection('ip_assets').findOne({
-      id,
-      ownerId: decoded.userId
-    });
+
+    // Flexible query to find by String ID, Mongo Object ID, or Numeric Asset ID
+    const query = {
+      $and: [
+        { ownerId: decoded.userId }, // Security: ensure user owns the asset
+        {
+          $or: [
+            { id: id },
+            { revenueTokenAssetId: !isNaN(id) ? Number(id) : null }
+          ].filter(q => q.revenueTokenAssetId !== null || q.id)
+        }
+      ]
+    };
+
+    const ipAsset = await db.collection("ip_assets").findOne(query);
     
     if (!ipAsset) {
       return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
