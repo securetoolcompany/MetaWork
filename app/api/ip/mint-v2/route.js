@@ -38,51 +38,45 @@ function encodeAllocations(stakeholders) {
 // =========================================================
 export async function POST(request) {
   try {
-    // 1. Auth & Input Parsing
     const authHeader = request.headers.get("authorization");
     const token = authHeader?.substring(7) || request.cookies.get("auth_token")?.value;
     if (!token) return NextResponse.json({ error: "Auth required" }, { status: 401 });
 
     const decoded = verifyToken(token);
     const { db } = await connectToDatabase();
+    const body = await request.json();
 
-const body = await request.json();
-
-    // Destructure everything from the JSON body sent by the frontend
     const { 
       name, 
       description, 
       category, 
-      image: imageCid, // This is the 'ipfs://...' string from Step 1
+      image: imageCid, 
       walletAddress: connectedWallet,
       stakeholders: incomingStakeholders 
     } = body;
 
     let user = await db.collection("users").findOne({ id: decoded.userId });
     
-    // Update wallet if it changed
     if (connectedWallet && user.walletAddress !== connectedWallet) {
       await db.collection("users").updateOne({ id: decoded.userId }, { $set: { walletAddress: connectedWallet } });
       user.walletAddress = connectedWallet;
     }
 
-if (!name || !imageCid) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+    if (!name || !imageCid) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
+    // 1. Sanitize Stakeholders (Platform 20% Fee)
     let finalStakeholders = incomingStakeholders || [];
-
-    // Ensure Platform Wallet is included (20% fee)
-    const platformWallet = process.env.METAWORK_PLATFORM_WALLET || "WNXGR6DCD4FWCK62JHWNI6OE37XMJGZFHO42FYFEGW5P3G4MYO4AJYJGTI";
+    const platformWallet = process.env.METAWORK_PLATFORM_WALLET;
     const hasPlatform = finalStakeholders.some(s => s.address === platformWallet);
     
     if (!hasPlatform) {
-       // If only the user is listed, adjust them to 80% to make room for platform
        if (finalStakeholders.length === 1 && finalStakeholders[0].address === user.walletAddress) {
            finalStakeholders[0].percentage = 80;
        }
        finalStakeholders.push({ address: platformWallet, percentage: 20, name: "Platform" });
     }
 
-    // Use the CID directly from the frontend; do NOT try to re-upload the file
+    // 2. Prepare IPFS URLs
     const imageUrl = imageCid.startsWith('ipfs://') ? imageCid : `ipfs://${imageCid}`;
 
     // Create and upload only the ARC3 Metadata JSON
@@ -96,11 +90,18 @@ if (!name || !imageCid) return NextResponse.json({ error: "Missing fields" }, { 
     
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
     const metadataHash = crypto.createHash("sha256").update(JSON.stringify(meta)).digest("base64");
+
     // 3. Prepare Database Record
     const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
 
-    // 4. Create NFT Mint Transaction
+// 4. Create NFT Mint Transaction
     const params = await getTransactionParams();
+    
+    // We only send the CID to stay under the 96-byte limit
+    // This turns "https://.../ipfs/CID" into just "ipfs://CID"
+    const cidOnly = metaRes.ipfsUrl.split('/').pop();
+    const shortAssetUrl = `ipfs://${cidOnly}`;
+
     const nftTxn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
       sender: String(user.walletAddress).trim(),
       total: 1n,
@@ -110,16 +111,24 @@ if (!name || !imageCid) return NextResponse.json({ error: "Missing fields" }, { 
       reserve: user.walletAddress,
       unitName: "IPNFT",
       assetName: name.substring(0, 32),
-      assetURL: metaRes.ipfsUrl,
+      assetURL: shortAssetUrl, // This will be ~54 bytes, well under the 96 limit
       assetMetadataHash: new Uint8Array(Buffer.from(metadataHash, 'base64')),
       suggestedParams: params
     });
 
     const ipAsset = {
-      id: ipAssetId, name, description, category,
-imageUrl: imageUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/`),      metadataUrl: metaRes.ipfsUrl, metadataHash,
-      ownerId: decoded.userId, ownerWallet: user.walletAddress,
-      stakeholders, status: "pending_nft_mint", createdAt: new Date()
+      id: ipAssetId, 
+      name, 
+      description, 
+      category,
+      imageUrl: imageUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/ipfs/`),
+      metadataUrl: metaRes.ipfsUrl, 
+      metadataHash,
+      ownerId: decoded.userId, 
+      ownerWallet: user.walletAddress,
+      stakeholders: finalStakeholders, // Uses sanitized stakeholders
+      status: "pending_nft_mint", 
+      createdAt: new Date()
     };
     await db.collection("ip_assets").insertOne(ipAsset);
 
@@ -131,7 +140,7 @@ imageUrl: imageUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/`),      me
     }));
 
   } catch (e) {
-    console.error(e);
+    console.error("Mint POST Error:", e);
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
@@ -188,8 +197,7 @@ export async function PUT(request) {
             encodeUint64(nftAssetId),
             new Uint8Array(Buffer.from(`Rev ${ipAsset.name.substring(0,10)}`)),
             new Uint8Array(Buffer.from("REV")),
-            new Uint8Array(encodeAllocations(ipAsset.stakeholders))
-        ],
+new Uint8Array(encodeAllocations(ipAsset.stakeholders || []))        ],
         boxes: [{ appIndex: poolAppId, name: boxName }],
         // CRITICAL: Fee 3000 to cover:
         // 1. This App Call (1000)

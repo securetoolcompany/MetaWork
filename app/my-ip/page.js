@@ -206,11 +206,12 @@ const handleCreateIP = async (e) => {
 // --- STAGE B: DATABASE & NFT PREP ---
       toast.loading('Step 2/3: Preparing Minting Transaction...', { id: 'mint' });
       
-      // Ensure we are using the 'stakeholders' state variable defined on line 82
       const mintPayload = {
-        ...formData,
+        name: formData.name,
+        description: formData.description,
+        category: formData.category,
         image: imageCid,
-        stakeholders: validStakeholders, // This is already defined on line 203
+        stakeholders: validStakeholders, // Correctly uses the filtered array from line 203
         walletAddress: accountAddress
       };
 
@@ -223,13 +224,15 @@ const handleCreateIP = async (e) => {
         body: JSON.stringify(mintPayload)
       });
 
-      // This is line 221 where your error was occurring
+      // 1. Parse the JSON exactly ONCE
+      const data1 = await res1.json();
+
+      // 2. Check if the response was successful
       if (!res1.ok) {
-        const errorData = await res1.json();
-        throw new Error(errorData.error || 'Failed to prepare minting');
+        throw new Error(data1.error || 'Failed to prepare minting');
       }
       
-      const data1 = await res1.json();
+      // Now data1 is safe to use for the next steps...
 
       // --- STAGE C: SIGNING NFT ---
       toast.loading('Step 2/3: Sign NFT Creation...', { id: 'mint' });
@@ -597,9 +600,15 @@ const handleCreateIP = async (e) => {
   key={ip.id} 
   className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted cursor-pointer"
   // Use the Blockchain Asset ID (revenueTokenAssetId) instead of the Mongo ID
-  onClick={() => {
-    const assetId = ip.revenueTokenAssetId || ip.id; 
-    router.push(`/vault/${assetId}`);
+onClick={() => {
+    // Priority: 1. Blockchain ID (Number), 2. Internal ID (String)
+    const identifier = ip.revenueTokenAssetId || ip.id;
+    
+    if (!identifier) {
+      return toast.error("Asset not ready for viewing");
+    }
+    
+    router.push(`/vault/${identifier}`);
   }}
 >
   <div className="aspect-square relative bg-muted overflow-hidden">
