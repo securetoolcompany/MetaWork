@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, User, ShoppingCart } from 'lucide-react';
-import { useCart } from '@/lib/CartContext';
+import { useCart } from '@/contexts/CartContext';
 import CartSidebar from './CartSidebar';
 
 export default function ShowroomNav() {
