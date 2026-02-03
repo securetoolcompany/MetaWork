@@ -80,9 +80,14 @@ export async function POST(request) {
     // 2. Upload to Pinata (IPFS)
     const imageBuf = Buffer.from(await imageFile.arrayBuffer());
     const imgRes = await uploadFileToPinata(imageBuf, name + "_img");
+    
+    if (!imgRes || !imgRes.ipfsUrl) {
+    throw new Error("Image upload failed - check Pinata JWT in .env");
+    }
 
     const meta = createARC3Metadata({ 
-        name, description, imageUrl: imgRes.ipfsUrl, category, 
+        name, description, 
+        imageUrl: imgRes.ipfsUrl, category, 
         creator: user.walletAddress 
     });
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
@@ -109,7 +114,8 @@ export async function POST(request) {
 
     const ipAsset = {
       id: ipAssetId, name, description, category,
-      imageUrl: imgRes.ipfsUrl, metadataUrl: metaRes.ipfsUrl, metadataHash,
+      imageUrl: imgRes.ipfsUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/`),
+      metadataUrl: metaRes.ipfsUrl, metadataHash,
       ownerId: decoded.userId, ownerWallet: user.walletAddress,
       stakeholders, status: "pending_nft_mint", createdAt: new Date()
     };

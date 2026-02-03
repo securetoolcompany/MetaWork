@@ -109,8 +109,8 @@ function MyIPPage() {
     try {
       const algod = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
       const acct = await algod.accountInformation(accountAddress).do();
-      const balanceAlgo = acct.amount / 1000000;
-      const minBalance = acct['min-balance'] / 1000000;
+      const balanceAlgo = Number(acct.amount) / 1000000;
+      const minBalance = Number(acct['min-balance']) / 1000000;
       const available = balanceAlgo - minBalance;
 
       // Need ~0.8 ALGO for Mint (0.1 NFT + 0.1 OptIn + 0.5 MBR + Fees)
@@ -597,10 +597,10 @@ function MyIPPage() {
 >
   <div className="aspect-square relative bg-muted overflow-hidden">
     <img 
-      src={ip.imageUrl} 
-      className="w-full h-full object-cover transition-transform group-hover:scale-105" 
-      alt={ip.name} 
-    />
+  src={ip.imageUrl?.replace("ipfs://", "https://coffee-far-haddock-423.mypinata.cloud/ipfs")} 
+  className="w-full h-full object-cover" 
+  alt={ip.name} 
+/>
     <div className="absolute top-2 right-2 flex gap-1">
       {getStatusBadge(ip)}
     </div>
@@ -651,4 +651,22 @@ export default function MyIPPageWrapper() {
       <MyIPPage />
     </Suspense>
   );
-}
+}## Error Type
+Console TypeError
+
+## Error Message
+Cannot mix BigInt and other types, use explicit conversions
+
+
+    at MyIPPage.useCallback[checkWalletBalance] (app/my-ip/page.js:112:38)
+
+## Code Frame
+  110 |       const algod = new algosdk.Algodv2('', 'https://testnet-api.algonode.cloud', '');
+  111 |       const acct = await algod.accountInformation(accountAddress).do();
+> 112 |       const balanceAlgo = acct.amount / 1000000;
+      |                                      ^
+  113 |       const minBalance = acct['min-balance'] / 1000000;
+  114 |       const available = balanceAlgo - minBalance;
+  115 |
+
+Next.js version: 16.1.1 (Turbopack)

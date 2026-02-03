@@ -18,7 +18,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
     
-    const { id } = params;
+    const { id } = await params;
     const { db } = await connectToDatabase();
     
     const ipAsset = await db.collection('ip_assets').findOne({
