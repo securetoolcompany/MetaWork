@@ -46,53 +46,56 @@ export async function POST(request) {
     const decoded = verifyToken(token);
     const { db } = await connectToDatabase();
 
-    const formData = await request.formData();
-    const connectedWallet = formData.get("walletAddress"); 
+const body = await request.json();
+
+    // Destructure everything from the JSON body sent by the frontend
+    const { 
+      name, 
+      description, 
+      category, 
+      image: imageCid, // This is the 'ipfs://...' string from Step 1
+      walletAddress: connectedWallet,
+      stakeholders: incomingStakeholders 
+    } = body;
 
     let user = await db.collection("users").findOne({ id: decoded.userId });
+    
+    // Update wallet if it changed
     if (connectedWallet && user.walletAddress !== connectedWallet) {
       await db.collection("users").updateOne({ id: decoded.userId }, { $set: { walletAddress: connectedWallet } });
       user.walletAddress = connectedWallet;
     }
 
-    const name = formData.get("name");
-    const description = formData.get("description");
-    const category = formData.get("category");
-    const imageFile = formData.get("image");
+if (!name || !imageCid) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
 
-    if (!name || !imageFile) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+    let finalStakeholders = incomingStakeholders || [];
 
-    let stakeholders = [];
-    try {
-      stakeholders = JSON.parse(formData.get("stakeholders") || "[]");
-    } catch (e) {}
-
-    // Ensure Platform Wallet is included
+    // Ensure Platform Wallet is included (20% fee)
     const platformWallet = process.env.METAWORK_PLATFORM_WALLET || "WNXGR6DCD4FWCK62JHWNI6OE37XMJGZFHO42FYFEGW5P3G4MYO4AJYJGTI";
-    const hasPlatform = stakeholders.some(s => s.address === platformWallet);
-    if (!hasPlatform) {
-       if (stakeholders.length === 1 && stakeholders[0].address === user.walletAddress) {
-           stakeholders[0].percentage = 80;
-       }
-       stakeholders.push({ address: platformWallet, percentage: 20, name: "Platform" });
-    }
-
-    // 2. Upload to Pinata (IPFS)
-    const imageBuf = Buffer.from(await imageFile.arrayBuffer());
-    const imgRes = await uploadFileToPinata(imageBuf, name + "_img");
+    const hasPlatform = finalStakeholders.some(s => s.address === platformWallet);
     
-    if (!imgRes || !imgRes.ipfsUrl) {
-    throw new Error("Image upload failed - check Pinata JWT in .env");
+    if (!hasPlatform) {
+       // If only the user is listed, adjust them to 80% to make room for platform
+       if (finalStakeholders.length === 1 && finalStakeholders[0].address === user.walletAddress) {
+           finalStakeholders[0].percentage = 80;
+       }
+       finalStakeholders.push({ address: platformWallet, percentage: 20, name: "Platform" });
     }
 
+    // Use the CID directly from the frontend; do NOT try to re-upload the file
+    const imageUrl = imageCid.startsWith('ipfs://') ? imageCid : `ipfs://${imageCid}`;
+
+    // Create and upload only the ARC3 Metadata JSON
     const meta = createARC3Metadata({ 
-        name, description, 
-        imageUrl: imgRes.ipfsUrl, category, 
+        name, 
+        description, 
+        imageUrl, 
+        category, 
         creator: user.walletAddress 
     });
+    
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
     const metadataHash = crypto.createHash("sha256").update(JSON.stringify(meta)).digest("base64");
-
     // 3. Prepare Database Record
     const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
 
@@ -114,8 +117,7 @@ export async function POST(request) {
 
     const ipAsset = {
       id: ipAssetId, name, description, category,
-      imageUrl: imgRes.ipfsUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/`),
-      metadataUrl: metaRes.ipfsUrl, metadataHash,
+imageUrl: imageUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/`),      metadataUrl: metaRes.ipfsUrl, metadataHash,
       ownerId: decoded.userId, ownerWallet: user.walletAddress,
       stakeholders, status: "pending_nft_mint", createdAt: new Date()
     };

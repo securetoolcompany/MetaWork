@@ -248,8 +248,7 @@ if (ipData.ipAsset) {
   }
   
   // Check if IP is minted
-  const isMinted = ipAsset.status === 'minted' && ipAsset.revenueTokenAssetId;
-  
+const isMinted = (ipAsset.status === 'active' || ipAsset.status === 'minted') && ipAsset.revenueTokenAssetId;  
   return (
     <div className="p-4 md:p-8 space-y-6">
       <div className="max-w-4xl mx-auto space-y-6">

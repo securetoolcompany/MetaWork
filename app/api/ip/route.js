@@ -23,7 +23,14 @@ export async function GET(request) {
       .sort({ createdAt: -1 })
       .toArray();
 
-    return NextResponse.json({ success: true, ipAssets });
+    const mappedAssets = ipAssets.map(asset => ({
+  ...asset,
+  id: asset._id.toString(), 
+  _id: asset._id.toString(),
+  imageUrl: asset.imageUrl || asset.image || "" 
+}));
+
+return NextResponse.json({ success: true, ipAssets: mappedAssets });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -55,12 +62,14 @@ export async function POST(request) {
 
     // 2. Prepare the Asset Document for MongoDB
     const { db } = await connectToDatabase();
-    const newAsset = {
-      ...ipData,
-      ownerId: decoded.userId,
-      createdAt: new Date().toISOString(),
-      status: 'active'
-    };
+const newAsset = {
+  ...ipData,
+  // Save only the CID hash, not the full gateway URL
+  imageUrl: ipData.image, // Ensure this is the 'ipfsHash' from the upload step
+  ownerId: decoded.userId,
+  createdAt: new Date().toISOString(),
+  status: 'active'
+};
 
     // 3. ACTUAL WRITE TO DATABASE
     const result = await db.collection('ip_assets').insertOne(newAsset);
