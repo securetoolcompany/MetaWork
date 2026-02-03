@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCart } from '@/lib/CartContext';
+import { useCart } from '@/contexts/CartContext';
 import ShowroomNav from '@/components/showroom/ShowroomNav';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,10 +17,9 @@ import Link from 'next/link';
 import confetti from 'canvas-confetti';
 
 export default function CheckoutPage() {
-  const router = useRouter();
-  const { cart, getCartTotal, clearCart } = useCart();
-  const [step, setStep] = useState(1);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const { items, totalPrice, clearCart } = useCart();
+const [step, setStep] = useState(1);
+const [isProcessing, setIsProcessing] = useState(false);
 
   const [shippingInfo, setShippingInfo] = useState({
     email: '',
@@ -48,12 +47,12 @@ export default function CheckoutPage() {
     free: 0,
   };
 
-  const subtotal = getCartTotal();
-  const shipping = subtotal > 50 ? 0 : shippingCosts[shippingMethod];
-  const tax = subtotal * 0.08;
-  const total = subtotal + shipping + tax;
+const subtotal = totalPrice || 0;
+const shipping = subtotal > 50 ? 0 : shippingCosts[shippingMethod];
+const tax = subtotal * 0.08;
+const total = subtotal + shipping + tax;
 
-  if (cart.length === 0 && step !== 4) {
+  if ((items?.length ?? 0) === 0 && step !== 4) {
     return (
       <div className="min-h-screen bg-background">
         <ShowroomNav />
@@ -219,7 +218,7 @@ export default function CheckoutPage() {
               <ReviewStep
                 shippingInfo={shippingInfo}
                 paymentInfo={paymentInfo}
-                cart={cart}
+                cart={items}
                 onBack={() => setStep(2)}
                 onEdit={(stepNum) => setStep(stepNum)}
                 onPlaceOrder={handlePlaceOrder}
@@ -230,7 +229,7 @@ export default function CheckoutPage() {
           </div>
 
           <OrderSummary
-            cart={cart}
+            cart={items}
             subtotal={subtotal}
             shipping={shipping}
             tax={tax}
@@ -479,17 +478,30 @@ function ReviewStep({ shippingInfo, paymentInfo, cart, onBack, onEdit, onPlaceOr
           <h3 className="font-semibold mb-3">Order Items</h3>
           <div className="space-y-3">
             {cart.map((item) => (
-              <div key={item.id} className="flex gap-3 text-sm">
-                <div className="relative w-16 h-16 rounded-md overflow-hidden flex-shrink-0">
-                  <Image src={item.product.imageUrl} alt={item.product.name} fill className="object-cover" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium">{item.product.name}</p>
-                  <p className="text-muted-foreground">{item.size} • {item.color.name} • Qty: {item.quantity}</p>
-                </div>
-                <p className="font-semibold">${(item.price * item.quantity).toFixed(2)}</p>
-              </div>
-            ))}
+  <div
+    key={`${item.productId}-${item.variationId}`}
+    className="flex gap-3 text-sm"
+  >
+    <div className="relative w-16 h-16 rounded-md overflow-hidden flex-shrink-0">
+      <Image
+        src={item.thumbnailUrl || '/placeholder.png'}
+        alt={item.title}
+        fill
+        className="object-cover"
+      />
+    </div>
+    <div className="flex-1">
+      <p className="font-medium">{item.title}</p>
+      <p className="text-muted-foreground text-xs">
+        Qty: {item.quantity}
+      </p>
+    </div>
+    <p className="font-semibold">
+      ${(item.priceSnapshot * item.quantity).toFixed(2)}
+    </p>
+  </div>
+))}
+
           </div>
         </div>
 
@@ -519,19 +531,34 @@ function OrderSummary({ cart, subtotal, shipping, tax, total }) {
         
         <div className="space-y-3 mb-4">
           {cart.slice(0, 3).map((item) => (
-            <div key={item.id} className="flex gap-2 text-sm">
-              <div className="relative w-12 h-12 rounded-md overflow-hidden flex-shrink-0">
-                <Image src={item.product.imageUrl} alt={item.product.name} fill className="object-cover" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-xs line-clamp-1">{item.product.name}</p>
-                <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
-              </div>
-            </div>
-          ))}
-          {cart.length > 3 && (
-            <p className="text-xs text-muted-foreground">+{cart.length - 3} more items</p>
-          )}
+  <div
+    key={`${item.productId}-${item.variationId}`}
+    className="flex gap-2 text-sm"
+  >
+    <div className="relative w-12 h-12 rounded-md overflow-hidden flex-shrink-0">
+      <Image
+        src={item.thumbnailUrl || '/placeholder.png'}
+        alt={item.title}
+        fill
+        className="object-cover"
+      />
+    </div>
+    <div className="flex-1 min-w-0">
+      <p className="font-medium text-xs line-clamp-1">
+        {item.title}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Qty: {item.quantity}
+      </p>
+    </div>
+  </div>
+))}
+{cart.length > 3 && (
+  <p className="text-xs text-muted-foreground">
+    +{cart.length - 3} more items
+  </p>
+)}
+
         </div>
 
         <Separator className="my-4" />
