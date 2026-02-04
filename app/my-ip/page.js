@@ -614,30 +614,58 @@ onClick={() => {
   <div className="aspect-square relative bg-muted overflow-hidden">
 <img 
   src={(() => {
-    // 1. Prioritize the raw string from the DB
-    const rawUrl = ip.imageUrl || "";
+    // 1. Try multiple potential image sources
+    const rawUrl = ip.imageUrl || ip.ipAsset?.imageUrl || ip.image || "";
     
-    // 2. If it's already a full web link, use it as is
+    // Debug logging (remove after fixing)
+    console.log('IP Image Debug:', { 
+      id: ip.id, 
+      rawUrl, 
+      fullIp: ip 
+    });
+    
+    // 2. Return placeholder if no URL
+    if (!rawUrl) return "/placeholder.png";
+    
+    // 3. Handle full web links (Cloudinary, IPFS gateways, etc)
     if (rawUrl.startsWith('http')) return rawUrl;
     
-    // 3. Clean the CID (remove ipfs:// and any query params)
-    const cid = rawUrl.replace("ipfs://", "").split('?')[0];
+    // 4. Handle IPFS protocol format
+    if (rawUrl.startsWith('ipfs://')) {
+      const cid = rawUrl.replace("ipfs://", "").split('?')[0];
+      return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`;
+    }
     
-    // 4. Return the dedicated gateway link
-    // Note: If 'cid' is empty here, the pictures won't show.
-    return cid 
-      ? `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`
-      : "/placeholder-image.png"; 
+    // 5. Handle raw CID (no protocol prefix)
+    // Check if it looks like a valid IPFS CID (starts with Qm or b)
+    if (rawUrl.match(/^(Qm[a-zA-Z0-9]{44}|b[a-zA-Z2-7]{58})$/)) {
+      return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${rawUrl}`;
+    }
+    
+    // 6. If it contains 'cloudinary' anywhere, treat as Cloudinary URL
+    if (rawUrl.includes('cloudinary')) {
+      return rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
+    }
+    
+    // 7. Fallback to placeholder
+    console.warn('Image URL format not recognized:', rawUrl);
+    return "/placeholder.png";
   })()} 
   alt={ip.name || "Asset"} 
   onLoad={(e) => {
-    // Remove the opacity classes to reveal the image once loaded
     e.currentTarget.classList.remove('opacity-0'); 
     e.currentTarget.classList.add('opacity-100');
   }}
-  // Ensure the image has a base size so it's not 0x0
-  className="w-full h-full object-cover opacity-0 transition-opacity duration-300 min-h-[200px]"
+  onError={(e) => {
+    // Fallback to placeholder on error
+    console.error('Image failed to load:', e.currentTarget.src);
+    e.currentTarget.src = "/placeholder.png";
+    e.currentTarget.classList.remove('opacity-0'); 
+    e.currentTarget.classList.add('opacity-100');
+  }}
+  className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
 />
+
     <div className="absolute top-2 right-2 flex gap-1">
       {getStatusBadge(ip)}
     </div>
