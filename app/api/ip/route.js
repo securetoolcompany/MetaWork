@@ -13,28 +13,55 @@ export async function GET(request) {
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
     if (!token) return NextResponse.json({ error: 'Auth required' }, { status: 401 });
-
+    
     const decoded = verifyToken(token);
     if (!decoded?.userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-
+    
     const { db } = await connectToDatabase();
+    
+    // Fetch IP assets
     const ipAssets = await db.collection('ip_assets')
       .find({ ownerId: decoded.userId })
       .sort({ createdAt: -1 })
       .toArray();
-
-    const mappedAssets = ipAssets.map(asset => ({
-  ...asset,
-  id: asset._id.toString(), 
-  _id: asset._id.toString(),
-  imageUrl: asset.imageUrl || asset.image || "" 
-}));
-
-return NextResponse.json({ success: true, ipAssets: mappedAssets });
+    
+    // JOIN with revenue_pools collection
+    const enrichedAssets = await Promise.all(
+      ipAssets.map(async (asset) => {
+        // Fetch revenue pool data
+        const revenuePool = await db.collection('revenue_pools').findOne({
+          ipAssetId: asset.id
+        });
+        
+        // Count product usage
+        const usageCount = await db.collection('products').countDocuments({
+          'ipUsages.ipAssetId': asset.id
+        });
+        
+        return {
+          ...asset,
+          id: asset._id.toString(),
+          _id: asset._id.toString(),
+          imageUrl: asset.imageUrl || asset.image || "",
+          revenuePool: revenuePool || {
+            claimableAmount: 0,
+            accumulatedRevenue: 0,
+            totalDeposited: 0,
+            totalClaimed: 0,
+            appId: asset.revenuePoolAppId
+          },
+          usageCount: usageCount || 0,
+          earnings: revenuePool?.accumulatedRevenue || 0
+        };
+      })
+    );
+    
+    return NextResponse.json({ success: true, ipAssets: enrichedAssets });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+
 
 // --- POST: Save New IP to DB after Blockchain Success ---
 export async function POST(request) {

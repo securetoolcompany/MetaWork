@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Plus, CheckCircle, Clock, Loader2, Trash2, AlertTriangle, Wallet } from 'lucide-react';
 import algosdk from 'algosdk';
+import IPEditDialog from '@/components/ip/IPEditDialog';
 
 // Helper to prevent JSON stringify crashes on BigInts
 const bigintReplacer = (_key, value) =>
@@ -49,7 +50,9 @@ function MyIPPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-
+  const [selectedIP, setSelectedIP] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  
   // Minting Steps: 1 = Details, 2 = Stakeholders
   const [mintStep, setMintStep] = useState(1);
 
@@ -599,17 +602,11 @@ const handleCreateIP = async (e) => {
               <Card 
   key={ip.id} 
   className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted cursor-pointer"
-  // Use the Blockchain Asset ID (revenueTokenAssetId) instead of the Mongo ID
 onClick={() => {
-    // Priority: 1. Blockchain ID (Number), 2. Internal ID (String)
-    const identifier = ip.revenueTokenAssetId || ip.id;
-    
-    if (!identifier) {
-      return toast.error("Asset not ready for viewing");
-    }
-    
-    router.push(`/vault/${identifier}`);
-  }}
+  setSelectedIP(ip);        // Set the selected IP
+  setDialogOpen(true);      // Open the dialog
+}}
+
 >
   <div className="aspect-square relative bg-muted overflow-hidden">
 <img 
@@ -687,24 +684,18 @@ onClick={() => {
     
     {/* Add action buttons */}
     <div className="mt-3 flex gap-2">
-      <Button 
-        size="sm" 
-        variant="outline" 
-        className="flex-1"
-        onClick={(e) => {
-  e.stopPropagation();
-  // Try the blockchain ID first, then fall back to the MongoDB ID
-  const identifier = ip.revenueTokenAssetId || ip.id || ip._id;
-  
-  if (!identifier) {
-    return toast.error("Asset identifier not found");
-  }
-  
-  router.push(`/vault/${identifier}`);
-}}
-      >
-        View Details
-      </Button>
+<Button 
+  size="sm" 
+  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold"
+  onClick={(e) => {
+    e.stopPropagation();
+    setSelectedIP(ip);
+    setDialogOpen(true);
+  }}
+>
+  View Details
+</Button>
+
     </div>
   </CardContent>
 </Card>
@@ -712,6 +703,15 @@ onClick={() => {
             ))}
           </div>
         )}
+        {/* IP Edit Dialog */}
+{selectedIP && (
+  <IPEditDialog
+    ipAsset={selectedIP}
+    open={dialogOpen}
+    onOpenChange={setDialogOpen}
+  />
+)}
+
       </div>
     </div>
   );
