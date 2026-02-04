@@ -502,39 +502,147 @@ const handleClaimRevenue = async () => {
   </Card>
 
   {/* USAGE ANALYTICS - COLLAPSIBLE */}
-  <details className="group" open>
-    <summary className="cursor-pointer list-none">
-      <Card className="border-border bg-card hover:bg-muted/50 transition-colors">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary" />
-              Usage Analytics
-            </span>
-            <span className="text-xs text-muted-foreground group-open:rotate-180 transition-transform">▼</span>
-          </CardTitle>
-        </CardHeader>
-      </Card>
-    </summary>
-    <CardContent className="pt-3 space-y-3">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Total Uses</span>
-        <span className="font-semibold">{ipAsset.usageCount || 0} products</span>
+<details className="group" open>
+  <summary className="cursor-pointer list-none">
+    <Card className="border-border bg-card hover:bg-muted/50 transition-colors">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Usage Analytics
+          </span>
+          <span className="text-xs text-muted-foreground group-open:rotate-180 transition-transform">▼</span>
+        </CardTitle>
+      </CardHeader>
+    </Card>
+  </summary>
+  <CardContent className="pt-3 space-y-4">
+    {/* Key Metrics Grid */}
+    <div className="grid grid-cols-2 gap-3">
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Total Uses</div>
+        <div className="text-2xl font-bold">{ipAsset.usageCount || 0}</div>
+        <div className="text-xs text-muted-foreground">products</div>
       </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Total Earnings</span>
-        <span className="font-semibold text-green-500">
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Total Earnings</div>
+        <div className="text-2xl font-bold text-green-500">
           ${ipAsset.revenuePool?.accumulatedRevenue?.toFixed(2) || '0.00'}
-        </span>
+        </div>
+        <div className="text-xs text-muted-foreground">all-time</div>
       </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Avg per Product</span>
-        <span className="font-semibold">
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Avg per Product</div>
+        <div className="text-2xl font-bold">
           ${ipAsset.usageCount > 0 ? (ipAsset.revenuePool?.accumulatedRevenue / ipAsset.usageCount).toFixed(2) : '0.00'}
-        </span>
+        </div>
+        <div className="text-xs text-muted-foreground">per use</div>
       </div>
-    </CardContent>
-  </details>
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Units Sold</div>
+        <div className="text-2xl font-bold">
+          {ipAsset.totalUnitsSold || 0}
+        </div>
+        <div className="text-xs text-muted-foreground">across all products</div>
+      </div>
+    </div>
+
+    <Separator className="bg-border my-3" />
+
+    {/* Revenue Split Info */}
+    <div className="p-3 rounded-lg bg-muted/50 border border-border">
+      <div className="text-xs text-muted-foreground mb-2">Revenue Split (On-Chain)</div>
+      <div className="flex justify-between text-sm font-semibold mb-1">
+        <span>Creator</span><span>80%</span>
+      </div>
+      <div className="flex justify-between text-sm opacity-50">
+        <span>Platform</span><span>20%</span>
+      </div>
+    </div>
+
+    <Separator className="bg-border my-3" />
+
+    {/* Products Using This IP */}
+    {ipAsset.usageCount > 0 ? (
+      <div className="space-y-2">
+        <div className="text-sm font-semibold flex items-center justify-between">
+          <span>Products Using This IP</span>
+          <Badge variant="secondary">{ipAsset.usageCount}</Badge>
+        </div>
+        <div className="space-y-1 max-h-[200px] overflow-y-auto">
+          {ipAsset.products?.map((product) => (
+            <button
+              key={product.id}
+              onClick={() => window.open(`/products/${product.id}`, '_blank')}
+              className="w-full p-2 rounded bg-muted/30 hover:bg-muted/50 transition-colors text-left flex items-center justify-between group"
+            >
+              <div className="flex items-center gap-2">
+                {product.thumbnailUrl && (
+                  <img 
+                    src={product.thumbnailUrl} 
+                    alt={product.title}
+                    className="w-8 h-8 rounded object-cover"
+                  />
+                )}
+                <div>
+                  <div className="text-sm font-medium truncate max-w-[180px]">
+                    {product.title}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {product.sales || 0} sales · ${product.price}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                View →
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div className="p-4 text-center border-2 border-dashed rounded-lg">
+        <p className="text-sm text-muted-foreground">
+          No products using this IP yet
+        </p>
+      </div>
+    )}
+
+    {/* Performance Insights */}
+    {ipAsset.usageCount > 0 && (
+      <>
+        <Separator className="bg-border my-3" />
+        <div className="space-y-2">
+          <div className="text-sm font-semibold">Performance Insights</div>
+          <div className="space-y-2 text-sm">
+            {ipAsset.revenuePool?.accumulatedRevenue > 100 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-green-500/10 text-green-500">
+                <span>🎉</span>
+                <span>Top performer - Over $100 earned!</span>
+              </div>
+            )}
+            {ipAsset.usageCount >= 5 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-blue-500/10 text-blue-500">
+                <span>🔥</span>
+                <span>Popular IP - Used in {ipAsset.usageCount} products</span>
+              </div>
+            )}
+            {ipAsset.usageCount === 0 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-yellow-500/10 text-yellow-500">
+                <span>💡</span>
+                <span>Tip: Lower your licensing fee to encourage adoption</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </>
+    )}
+  </CardContent>
+</details>
+
 </div>
 
 
