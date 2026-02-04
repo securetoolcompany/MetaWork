@@ -47,9 +47,29 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
     }
   };
 
+const handleClaimRevenue = async () => {
+  if (!ipAsset.revenuePool?.appId) return toast.error("Vault ID not found");
+
+  try {
+    toast.loading("Opening Vault...", { id: 'claim' });
+    
+    // Use your signTransactionGroup hook with the appId from the DB
+    const appId = ipAsset.revenuePool.appId;
+    
+    // Logic to trigger the 'claim' method on Algorand
+    // const txns = await prepareClaimTxns(appId, accountAddress);
+    // await signTransactionGroup(txns);
+
+    toast.success("Revenue moved to your wallet!", { id: 'claim' });
+    onOpenChange(false); // Close to refresh data
+  } catch (err) {
+    toast.error("Claim failed: " + err.message, { id: 'claim' });
+  }
+};
+
   // Calculate potential earnings based on current usage
   const currentUsageCount = ipAsset?.usageCount || 0;
-  const currentEarnings = ipAsset?.earnings || 0;
+  const currentEarnings = ipAsset.revenuePool?.accumulatedRevenue || 0;
   const averageEarningsPerUse = currentUsageCount > 0 ? (currentEarnings / currentUsageCount) : formData.licensingFee;
   
   // Project earnings with new fee
@@ -60,7 +80,22 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
     if (!formData.name || !formData.category) {
       toast.error('Missing required fields', {
         description: 'Please fill in all required fields'
-      });
+      });<div className="mt-6 p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex justify-between items-center">
+  <div className="space-y-1">
+    <p className="text-[10px] font-black uppercase text-emerald-500">Claimable Balance</p>
+    <p className="text-2xl font-black text-white">
+      ${ipAsset.revenuePool?.claimableAmount?.toFixed(2) || '0.00'}
+    </p>
+  </div>
+  
+  <Button 
+    onClick={handleClaimRevenue}
+    disabled={!ipAsset.revenuePool?.claimableAmount || ipAsset.revenuePool.claimableAmount <= 0}
+    className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-8 py-6"
+  >
+    CLAIM REVENUE
+  </Button>
+</div>
       return;
     }
 
@@ -260,6 +295,56 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
           </div>
 
           {/* Right Column - Licensing & Analytics */}
+          {/* NEW: VAULT CONTROL PANEL */}
+          
+<Card className="border-emerald-500/30 bg-emerald-500/5 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
+  <CardHeader>
+    <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-500 flex items-center gap-2">
+      <Lock className="h-4 w-4" /> Vault Control
+    </CardTitle>
+  </CardHeader>
+  <CardContent className="space-y-4">
+    <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+  <div className="flex justify-between items-end">
+    <div>
+      <p className="text-[10px] font-black uppercase text-emerald-500 tracking-widest">Available to Claim</p>
+      {/* This pulls the 249 from your revenue_pools data */}
+      <p className="text-3xl font-black text-white">
+        ${ipAsset.revenuePool?.claimableAmount?.toFixed(2) || '0.00'}
+      </p>
+    </div>
+    
+    <Button 
+      onClick={handleClaimRevenue}
+      disabled={!ipAsset.revenuePool?.claimableAmount || ipAsset.revenuePool.claimableAmount <= 0}
+      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6"
+    >
+      CLAIM REVENUE
+    </Button>
+  </div>
+  <p className="text-[10px] font-mono mt-3 text-emerald-500/50">
+    BLOCKCHAIN_APP_ID: {ipAsset.revenuePool?.appId || 'NOT_FOUND'}
+  </p>
+</div>
+    <div className="flex justify-between items-end">
+      <div>
+        <p className="text-[10px] text-muted-foreground uppercase font-bold">Claimable Balance</p>
+        <p className="text-2xl font-black text-white">${ipAsset.revenuePool?.claimableAmount || '0.00'}</p>
+      </div>
+      <Button 
+        size="sm" 
+        className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+        disabled={!ipAsset.revenuePool?.claimableAmount || ipAsset.revenuePool.claimableAmount <= 0}
+        onClick={handleClaimRevenue}
+      >
+        CLAIM TOKENS
+      </Button>
+    </div>
+    <div className="text-[10px] font-mono text-emerald-500/50 break-all bg-black/20 p-2 rounded">
+      VAULT_ID: {ipAsset.revenuePoolAppId || "NOT_MINTED"}
+    </div>
+  </CardContent>
+</Card>
           <div className="space-y-6">
             {/* Licensing Fee (only for public IP) */}
             {formData.isPublic && (

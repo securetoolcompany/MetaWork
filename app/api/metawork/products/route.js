@@ -175,3 +175,42 @@ export async function GET(request) {
     );
   }
 }
+
+/**
+ * PUT /api/metawork/products
+ * Handle bulk or generic product updates
+ */
+export async function PUT(request) {
+  try {
+    const updates = await request.json();
+    const { id, ...dataToUpdate } = updates;
+
+    if (!id) {
+      return NextResponse.json({ error: 'Product ID is required' }, { status: 400 });
+    }
+
+    const { db } = await connectToDatabase();
+
+    const result = await db.collection('products').updateOne(
+      { $or: [
+        { id: id },
+        { _id: /^[a-fA-F0-9]{24}$/.test(id) ? new (require('mongodb').ObjectId)(id) : id }
+      ]},
+      { $set: { ...dataToUpdate, updatedAt: new Date() } }
+    );
+
+    // CRITICAL: This JSON response stops the SyntaxError
+    return NextResponse.json({ 
+      success: true, 
+      message: 'Product synced successfully',
+      matchedCount: result.matchedCount 
+    });
+
+  } catch (error) {
+    console.error('PUT Error:', error);
+    return NextResponse.json(
+      { error: 'Failed to update', message: error.message }, 
+      { status: 500 }
+    );
+  }
+}

@@ -614,19 +614,29 @@ onClick={() => {
   <div className="aspect-square relative bg-muted overflow-hidden">
 <img 
   src={(() => {
-    const url = ip.imageUrl || "";
-    // If it's already a full URL, just return it
-    if (url.startsWith('http')) return url;
-    // Otherwise, treat it as a CID and prepend your dedicated gateway
-    const cid = url.replace("ipfs://", "");
-    return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`;
+    // 1. Prioritize the raw string from the DB
+    const rawUrl = ip.imageUrl || "";
+    
+    // 2. If it's already a full web link, use it as is
+    if (rawUrl.startsWith('http')) return rawUrl;
+    
+    // 3. Clean the CID (remove ipfs:// and any query params)
+    const cid = rawUrl.replace("ipfs://", "").split('?')[0];
+    
+    // 4. Return the dedicated gateway link
+    // Note: If 'cid' is empty here, the pictures won't show.
+    return cid 
+      ? `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`
+      : "/placeholder-image.png"; 
   })()} 
   alt={ip.name || "Asset"} 
   onLoad={(e) => {
+    // Remove the opacity classes to reveal the image once loaded
     e.currentTarget.classList.remove('opacity-0'); 
     e.currentTarget.classList.add('opacity-100');
   }}
-  className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
+  // Ensure the image has a base size so it's not 0x0
+  className="w-full h-full object-cover opacity-0 transition-opacity duration-300 min-h-[200px]"
 />
     <div className="absolute top-2 right-2 flex gap-1">
       {getStatusBadge(ip)}

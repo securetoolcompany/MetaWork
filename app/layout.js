@@ -12,7 +12,7 @@ import { ProductDialogProvider } from '@/app/providers/ProductDialogProvider';
 import { CartProvider } from '@/contexts/CartContext';
 import { useEffect } from 'react';
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children, modal }) {
   const pathname = usePathname();
   const isPublicAisle = pathname?.startsWith('/aisle/');
   const isShowroom = pathname?.startsWith('/showroom');
@@ -31,22 +31,24 @@ export default function RootLayout({ children }) {
           <WalletProvider>
             <CartProvider>
               <ProductDialogProvider>
-                {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
-                  <>
-                    <Header />
-                    {children}
-                  </>
-                ) : (
-                  <div className="flex h-screen bg-background text-foreground">
-                    <Sidebar />
-                    <div className="flex-1 flex flex-col overflow-hidden">
-                      <Header />
-                      <main className="flex-1 overflow-auto bg-slate-900/50">
-                        {children}
-                      </main>
-                    </div>
-                  </div>
-                )}
+  {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
+    <>
+      <Header />
+      {children}
+      {modal} {/* <--- Add here for public gallery pop-outs */}
+    </>
+  ) : (
+    <div className="flex h-screen bg-background text-foreground">
+      <Sidebar />
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header />
+        <main className="flex-1 overflow-auto bg-slate-900/50">
+          {children}
+          {modal} {/* <--- Add here for management dashboard pop-outs */}
+        </main>
+      </div>
+    </div>
+  )}
                 {/* Toaster ONCE at the end */}
 <Toaster 
   position="top-right" 
@@ -67,6 +69,7 @@ export default function RootLayout({ children }) {
             </CartProvider>
           </WalletProvider>
         </AuthProvider>
+        <div id="modal-root" />
       </body>
     </html>
   );

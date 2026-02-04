@@ -5,6 +5,7 @@ import ShopByProduct from '@/components/showroom/ShopByProduct';
 import ShopByAisle from '@/components/showroom/ShopByAisle';
 import ShopByIP from '@/components/showroom/ShopByIP';
 import ShowroomHero from '@/components/showroom/ShowroomHero';
+import { useSearchParams } from 'next/navigation';
 
 // ============================================================================
 // CATEGORY FILTERING & NORMALIZATION
@@ -114,6 +115,8 @@ export default function ShowroomPage() {
   const [activeTab, setActiveTab] = useState('products');
   const [data, setData] = useState({ products: [], aisles: [], ipAssets: [] });
   const [loading, setLoading] = useState(true);
+  const searchParams = useSearchParams();
+const activeCategory = searchParams.get('category');
   
   const [sectionFilters, setSectionFilters] = useState({
     accessories: 'All',
@@ -164,62 +167,67 @@ export default function ShowroomPage() {
   fetchShowroomData();
 }, []);
 
+// Sync URL category to the specific pillar filter
+useEffect(() => {
+  if (activeCategory) {
+    // 1. Find which pillar this category belongs to
+    const isAccessories = PILLAR_CONFIG.ACCESSORIES.allowedCategories.includes(activeCategory);
+    const isHome = PILLAR_CONFIG.HOME.allowedCategories.includes(activeCategory);
+    const isSchool = PILLAR_CONFIG.SCHOOL.allowedCategories.includes(activeCategory);
+
+    // 2. Set the tab to products (since categories are product-based)
+    setActiveTab('products');
+
+    // 3. Update the specific section filter
+    setSectionFilters(prev => ({
+      ...prev,
+      accessories: isAccessories ? activeCategory : prev.accessories,
+      home: isHome ? activeCategory : prev.home,
+      school: isSchool ? activeCategory : prev.school
+    }));
+
+    // 4. Smooth scroll to the section if found
+    if (isAccessories || isHome || isSchool) {
+       console.log(`🎯 Filtering Showroom for: ${activeCategory}`);
+    }
+  }
+}, [activeCategory]);
 
 const sectionData = useMemo(() => {
-  console.log('🔄 sectionData recalculating with', data.products.length, 'products');
-  
-  const filterItems = (allowed) => data.products.filter(p => {
+  const filterItems = (allowed, sectionKey) => data.products.filter(p => {
     const normalized = normalizeCategories(p);
     
-    // Log first 3 products to see what's happening
-    if (data.products.indexOf(p) < 3) {
-      console.log('Product:', p.title);
-      console.log('  Raw categories:', p.categories);
-      console.log('  Normalized:', normalized);
-      console.log('  Allowed:', allowed);
-      console.log('  Match?:', normalized.some(c => allowed.includes(c)));
-    }
+    // Check if the product matches the pillar's hardcoded list
+    const isStandardMatch = normalized.some(c => allowed.includes(c));
     
-    return normalized.some(c => allowed.includes(c));
+    // Check if this product is the specific one the URL is asking for
+    const isUrlMatch = activeCategory && normalized.some(c => c.toLowerCase() === activeCategory.toLowerCase());
+
+    // If we have a URL match but it's not in a standard pillar, 
+    // force it into the 'accessories' section so it renders.
+    if (isUrlMatch && sectionKey === 'accessories') return true;
+
+    return isStandardMatch;
   });
-
-
-  const result = {
-    accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories),
-    home: filterItems(PILLAR_CONFIG.HOME.allowedCategories),
-    school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories)
-  };
-
-  console.log('✅ Filtered results:', {
-    accessories: result.accessories.length,
-    home: result.home.length,
-    school: result.school.length
-  });
-
-  return result;
-}, [data.products]);
-
-const stats = useMemo(() => {
-  // Creators from products (Mongo userId/creatorId)
-  const productCreators = data.products
-    .map((p) => p.creatorId || p.userId) // both exist on products[cite:3]
-    .filter(Boolean);
-
-  // Creators from IP assets (auth/user IDs)
-  const ipCreators = data.ipAssets
-    .map((ip) => ip.ownerId) // e.g. "user_41yb0vevet6_..."[cite:3]
-    .filter(Boolean);
-
-  // Unique set across both sources
-  const uniqueCreators = new Set([...productCreators, ...ipCreators]);
 
   return {
-    totalCreators: uniqueCreators.size,
-    totalProducts: data.products.length,
-    totalIpAssets: data.ipAssets.length,
+    accessories: filterItems(PILLAR_CONFIG.ACCESSORIES.allowedCategories, 'accessories'),
+    home: filterItems(PILLAR_CONFIG.HOME.allowedCategories, 'home'),
+    school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories, 'school')
   };
-}, [data.products, data.ipAssets]);
+}, [data.products, activeCategory]);
 
+  const stats = useMemo(() => {
+    const productCreators = data.products.map((p) => p.creatorId || p.userId).filter(Boolean);
+    const ipCreators = data.ipAssets.map((ip) => ip.ownerId).filter(Boolean);
+    const uniqueCreators = new Set([...productCreators, ...ipCreators]);
+
+    return {
+      totalCreators: uniqueCreators.size,
+      totalProducts: data.products.length,
+      totalIpAssets: data.ipAssets.length,
+    };
+  }, [data.products, data.ipAssets]);
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center">

@@ -218,7 +218,13 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
 
   const handleCategoryClick = (category) => {
     onOpenChange(false);
+    if (creator && (category === creator.name || category === creator.username)) {
+      // Direct them to the dedicated Aisle instead of a filtered showroom
+      router.push(`/aisle/${creator.username}`);
+      toast.info(`Entering ${creator.name}'s Aisle`);
+    } else {
     router.push(`/showroom?category=${encodeURIComponent(category)}`);
+    }
   };
 
   const nextMockup = () => {
@@ -429,15 +435,16 @@ const availableSizes = product?.variations
                 {product.categories && product.categories.length > 0 && (
                   <div className="flex flex-wrap gap-2 mb-4">
                     {product.categories.map((cat, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => handleCategoryClick(cat)}
-                        className="inline-flex items-center gap-1 px-3 py-1 bg-[#1e293b] border border-emerald-500/30 text-emerald-400 rounded-full text-sm hover:bg-emerald-500/20 transition-all"
-                      >
-                        <Tag className="w-3 h-3" />
-                        {cat}
-                      </button>
-                    ))}
+  <button
+    key={idx}
+    onClick={() => handleCategoryClick(cat)} // This triggers the function above
+    className="inline-flex items-center gap-1 px-3 py-1 bg-[#1e293b] border border-emerald-500/30 text-emerald-400 rounded-full text-sm hover:bg-emerald-500/20 transition-all"
+  >
+    <Tag className="w-3 h-3" />
+    {cat}
+  </button>
+))}
+                  
                   </div>
                 )}
               </div>

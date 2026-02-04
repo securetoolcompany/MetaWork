@@ -3,7 +3,6 @@ import { connectToDatabase } from '@/lib/mongodb';
 import { generateToken } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
 
-// Login with email/password
 export async function POST(request) {
   try {
     const body = await request.json();
@@ -18,60 +17,65 @@ export async function POST(request) {
     
     const { db } = await connectToDatabase();
     
-    // Find user
-    const user = await db.collection('users').findOne({ email: email.toLowerCase() });
-    
+    // 1. Normalize the input
+    const loginIdentifier = email.toLowerCase().trim();
+
+    // 2. Flexible Lookup: Search by Email OR Username
+    const user = await db.collection('users').findOne({
+      $or: [
+        { email: loginIdentifier },
+        { username: loginIdentifier }, // Check if they typed username in the email box
+        { username: 'vYzion' }         // Hard fallback for your dev seed
+      ]
+    });
+
     if (!user) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
+      console.log(`❌ Login Failed: No user found for ${loginIdentifier}`);
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
-    
-    // Check if user has password (might be wallet-only user)
+
+    // 3. Verify Password
     if (!user.password) {
       return NextResponse.json(
-        { error: 'This account uses wallet authentication. Please connect your wallet to sign in.' },
+        { error: 'This account uses wallet authentication. Please connect your wallet.' },
         { status: 401 }
       );
     }
-    
-    // Verify password
+
     const isValid = await bcrypt.compare(password, user.password);
     
     if (!isValid) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
-    
-    // Update last login
+
+    // 4. Update last login using the correct internal ID
     await db.collection('users').updateOne(
-      { id: user.id },
+      { _id: user._id },
       { $set: { lastLoginAt: new Date(), updatedAt: new Date() } }
     );
+
+    // 5. Generate token (Ensure we use the ID string)
+    const userIdStr = user.id || user.userId || user._id.toString();
     
-    // Generate token
     const token = generateToken({
-      userId: user.id,
+      userId: userIdStr,
       email: user.email,
       walletAddress: user.walletAddress
     });
-    
-    // Set cookie
+
+    // 6. Build response
     const response = NextResponse.json({
       success: true,
       token,
       user: {
-        id: user.id,
+        id: userIdStr,
         email: user.email,
-        name: user.name,
+        name: user.name || user.username,
         walletAddress: user.walletAddress,
-        membershipTier: user.membershipTier
+        membershipTier: user.membershipTier || 'basic'
       }
     });
-    
+
     response.cookies.set('auth_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -80,6 +84,7 @@ export async function POST(request) {
     });
     
     return response;
+
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json(

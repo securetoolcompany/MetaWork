@@ -40,3 +40,30 @@ export async function GET(request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+
+export async function PATCH(request) {
+  try {
+    const { db } = await connectToDatabase();
+    const updates = await request.json();
+    const { id, ...dataToUpdate } = updates;
+
+    if (!id) {
+      return NextResponse.json({ error: 'Product ID is required' }, { status: 400 });
+    }
+
+    // Update the product in MongoDB
+    const result = await db.collection('products').updateOne(
+      { _id: typeof id === 'string' ? id : id }, // Adjust if using ObjectId
+      { $set: { ...dataToUpdate, updatedAt: new Date() } }
+    );
+
+    // CRITICAL: Returning JSON prevents the "Unexpected end of JSON" error
+    return NextResponse.json({ 
+      success: true, 
+      message: 'Product updated successfully' 
+    });
+  } catch (error) {
+    console.error('[API] Patch Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

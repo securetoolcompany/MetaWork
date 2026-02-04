@@ -14,20 +14,22 @@ import {
 import { toast } from 'sonner';
 import ProfileViewMode from '@/components/profile/ProfileViewMode';
 import ProfileEditMode from '@/components/profile/ProfileEditMode';
+import { useAuth } from '@/lib/AuthContext';
 
 export default function ProfilePageWYSIWYG() {
   const params = useParams();
   const router = useRouter();
+  const { user } = useAuth();
   const username = params.username || 'preview';
   
-  const [isOwner, setIsOwner] = useState(true);
+  const [profileData, setProfileData] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  
-  const [profileData, setProfileData] = useState(null);
   const [draftData, setDraftData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   
+const isOwner = user && profileData && user.id === profileData.userId;
+
   // Fetch profile data from API
 useEffect(() => {
   const fetchProfileData = async () => {
@@ -153,7 +155,7 @@ useEffect(() => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Sticky Header */}
+      {/* Sticky Header - ONLY visible to the owner */}
       {isOwner && (
         <div className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="flex items-center justify-between px-6 py-3">
@@ -164,21 +166,16 @@ useEffect(() => {
                 onClick={handleBackToDashboard}
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Dashboard
+                Dashboard
               </Button>
               
               {isEditMode ? (
-                <>
-                  <Badge variant="secondary" className="gap-1">
-                    <Edit className="w-3 h-3" />
-                    Editing Mode
-                  </Badge>
-                  {hasUnsavedChanges && (
-                    <span className="text-sm text-orange-500">• Unsaved changes</span>
-                  )}
-                </>
+                <Badge variant="secondary" className="gap-1">
+                  <Edit className="w-3 h-3" />
+                  Editing Mode
+                </Badge>
               ) : (
-                <Badge variant="outline">Published</Badge>
+                <Badge variant="outline">Published View</Badge>
               )}
             </div>
 
@@ -195,7 +192,7 @@ useEffect(() => {
                   </Button>
                 </>
               ) : (
-                <Button size="sm" onClick={handleEnterEditMode}>
+                <Button variant="outline" size="sm" onClick={handleEnterEditMode}>
                   <Edit className="w-4 h-4 mr-2" />
                   Edit Profile
                 </Button>
@@ -206,14 +203,16 @@ useEffect(() => {
       )}
 
       {/* Profile Content */}
-      {isEditMode ? (
-        <ProfileEditMode 
-          data={draftData} 
-          onUpdate={updateDraft}
-        />
-      ) : (
-        <ProfileViewMode data={profileData} />
-      )}
+      <main>
+        {isEditMode ? (
+          <ProfileEditMode 
+            data={draftData} 
+            onUpdate={updateDraft}
+          />
+        ) : (
+          <ProfileViewMode data={profileData} />
+        )}
+      </main>
     </div>
   );
 }

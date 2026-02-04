@@ -79,3 +79,52 @@ export async function GET(request, { params }) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
+
+export async function PUT(request, { params }) {
+  try {
+    const { id } = await params;
+    const updates = await request.json();
+    const { db } = await connectToDatabase();
+
+    if (!id || id === 'undefined') {
+      return NextResponse.json({ success: false, error: 'Invalid ID' }, { status: 400 });
+    }
+
+    console.log(`[METAWORK DEBUG] Updating product ${id} with:`, updates);
+
+    // Filter to find the product by custom 'id' or Mongo '_id'
+    const filter = {
+      $or: [
+        { id: id },
+        { _id: /^[a-fA-F0-9]{24}$/.test(id) ? new (require('mongodb').ObjectId)(id) : id }
+      ]
+    };
+
+    const result = await db.collection('products').updateOne(
+      filter,
+      { 
+        $set: { 
+          ...updates, 
+          updatedAt: new Date().toISOString() 
+        } 
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+    }
+
+    // THIS IS THE CRITICAL JSON RETURN
+    return NextResponse.json({ 
+      success: true, 
+      message: 'Product synced to database' 
+    });
+
+  } catch (error) {
+    console.error('[METAWORK DEBUG] PUT Error:', error.message);
+    return NextResponse.json(
+      { success: false, error: error.message }, 
+      { status: 500 }
+    );
+  }
+}
