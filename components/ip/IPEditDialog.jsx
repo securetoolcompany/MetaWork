@@ -179,12 +179,7 @@ const handleClaimRevenue = async () => {
       });
     }
     
-    onOpenChange(false);
-    // Trigger refresh if parent provides callback
-    if (typeof window !== 'undefined') {
-      window.location.reload(); // Simple refresh to show updated data
-    }
-  } catch (error) {
+    } catch (error) {
     console.error('Save error:', error);
     toast.error('Failed to save changes', {
       description: error.message,

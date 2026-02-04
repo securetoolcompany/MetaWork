@@ -25,7 +25,7 @@ export async function GET(request) {
       .sort({ createdAt: -1 })
       .toArray();
     
-    // JOIN with revenue_pools collection
+    // JOIN with revenue_pools and products collections
     const enrichedAssets = await Promise.all(
       ipAssets.map(async (asset) => {
         // Fetch revenue pool data
@@ -33,10 +33,13 @@ export async function GET(request) {
           ipAssetId: asset.id
         });
         
-        // Count product usage
-        const usageCount = await db.collection('products').countDocuments({
-          'ipUsages.ipAssetId': asset.id
-        });
+        // Fetch products using this IP
+        const products = await db.collection('products').find({ 
+          'ipUsages.ipAssetId': asset.id 
+        }).limit(20).toArray();
+        
+        // Calculate total units sold across all products
+        const totalUnitsSold = products.reduce((sum, p) => sum + (p.sales || 0), 0);
         
         return {
           ...asset,
@@ -50,8 +53,16 @@ export async function GET(request) {
             totalClaimed: 0,
             appId: asset.revenuePoolAppId
           },
-          usageCount: usageCount || 0,
-          earnings: revenuePool?.accumulatedRevenue || 0
+          usageCount: products.length || 0,
+          earnings: revenuePool?.accumulatedRevenue || 0,
+          totalUnitsSold: totalUnitsSold,
+          products: products.map(p => ({
+            id: p.id || p._id.toString(),
+            title: p.title || p.name,
+            price: p.price || 0,
+            sales: p.sales || 0,
+            thumbnailUrl: p.thumbnailUrl || p.imageUrl
+          }))
         };
       })
     );
@@ -61,7 +72,6 @@ export async function GET(request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
-
 
 // --- POST: Save New IP to DB after Blockchain Success ---
 export async function POST(request) {
@@ -89,14 +99,13 @@ export async function POST(request) {
 
     // 2. Prepare the Asset Document for MongoDB
     const { db } = await connectToDatabase();
-const newAsset = {
-  ...ipData,
-  // Save only the CID hash, not the full gateway URL
-  imageUrl: ipData.image, // Ensure this is the 'ipfsHash' from the upload step
-  ownerId: decoded.userId,
-  createdAt: new Date().toISOString(),
-  status: 'active'
-};
+    const newAsset = {
+      ...ipData,
+      imageUrl: ipData.image,
+      ownerId: decoded.userId,
+      createdAt: new Date().toISOString(),
+      status: 'active'
+    };
 
     // 3. ACTUAL WRITE TO DATABASE
     const result = await db.collection('ip_assets').insertOne(newAsset);
