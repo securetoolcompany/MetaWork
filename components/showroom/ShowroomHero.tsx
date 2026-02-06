@@ -1,13 +1,30 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Search, Users, Package, Sparkles, Loader2 } from 'lucide-react'; // Swapped DollarSign for Sparkles
+import { Search, Users, Package, Sparkles, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import AisleAdPlacement from '@/components/aisle-public/AisleAdPlacement';
 
-export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSearch, isSearching, stats }) {
+type ShowroomHeroProps = {
+  searchQuery: string;
+  setSearchQuery: (v: string) => void;
+  onServerSearch?: (q: string) => void | Promise<void>;
+  isSearching: boolean;
+  stats: {
+    totalCreators: number;
+    totalProducts: number;
+    totalIpAssets: number;
+  };
+};
+
+export default function ShowroomHero({
+  searchQuery,
+  setSearchQuery,
+  onServerSearch,
+  isSearching,
+  stats,
+}: ShowroomHeroProps) {
   return (
     <div className="relative overflow-hidden bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-pink-500/10 border-b border-border">
       <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
@@ -28,20 +45,24 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
                 placeholder="Search products, creators, or designs..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && onServerSearch && onServerSearch()}
+                onKeyDown={(e) =>
+                  e.key === 'Enter' &&
+                  onServerSearch &&
+                  onServerSearch(searchQuery)
+                }
                 className="pl-12 pr-4 py-5 text-base bg-background/80 backdrop-blur-sm border-2 focus:border-primary"
               />
               {isSearching && (
                 <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-primary" />
               )}
             </div>
-            
+
             {searchQuery && searchQuery.trim() && onServerSearch && (
               <div className="mt-3">
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
-                  onClick={onServerSearch}
+                  onClick={() => onServerSearch(searchQuery)}
                   disabled={isSearching}
                   className="gap-2"
                 >
@@ -61,26 +82,28 @@ export default function ShowroomHero({ searchQuery, setSearchQuery, onServerSear
             )}
           </div>
 
-          {/* STAT BOXES: Now mirroring the 3 Tabs */}
           <div className="grid grid-cols-3 gap-3 max-w-2xl mx-auto">
-            {/* Box 1: Creators */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Users className="w-5 h-5 mx-auto mb-1 text-blue-500" />
-              <div className="text-xl font-bold">{stats?.totalCreators || 0}</div>
+              <div className="text-xl font-bold">
+                {stats?.totalCreators || 0}
+              </div>
               <div className="text-xs text-muted-foreground">Creators</div>
             </Card>
 
-            {/* Box 2: Products */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Package className="w-5 h-5 mx-auto mb-1 text-purple-500" />
-              <div className="text-xl font-bold">{stats?.totalProducts || 0}</div>
+              <div className="text-xl font-bold">
+                {stats?.totalProducts || 0}
+              </div>
               <div className="text-xs text-muted-foreground">Products</div>
             </Card>
 
-            {/* Box 3: IP Assets (Mirrors the Sparkles Tab) */}
             <Card className="p-3 bg-background/60 backdrop-blur-sm border-primary/20">
               <Sparkles className="w-5 h-5 mx-auto mb-1 text-pink-500" />
-              <div className="text-xl font-bold">{stats?.totalIpAssets || 0}</div>
+              <div className="text-xl font-bold">
+                {stats?.totalIpAssets || 0}
+              </div>
               <div className="text-xs text-muted-foreground">IP Assets</div>
             </Card>
           </div>

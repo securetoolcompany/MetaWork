@@ -1,24 +1,29 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
-import { ObjectId } from 'mongodb'; // ADD THIS IMPORT
-
+import { ObjectId } from 'mongodb';
 
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
     const { db } = await connectToDatabase();
 
+    // Build match query supporting _id, id, and revenueTokenAssetId
+    const matchQuery = {
+      $or: [
+        { id: id },
+        { revenueTokenAssetId: parseInt(id) || -1 }
+      ]
+    };
+    
+    // Add _id match if id is a valid ObjectId string
+    if (ObjectId.isValid(id)) {
+      matchQuery.$or.push({ _id: new ObjectId(id) });
+    }
+
     // 1. Join IP with Revenue Pool (Blockchain Data)
     const results = await db.collection('ip_assets').aggregate([
-      { 
-        $match: { 
-          $or: [
-            { id: id }, 
-            { revenueTokenAssetId: parseInt(id) || -1 } 
-          ] 
-        } 
-      },
+      { $match: matchQuery },
       {
         $lookup: {
           from: 'revenue_pools',
@@ -54,15 +59,48 @@ export async function GET(request, { params }) {
     if (ipAsset.revenueTokenAssetId) ipAsset.revenueTokenAssetId = String(ipAsset.revenueTokenAssetId);
     if (ipAsset.revenuePool?.appId) ipAsset.revenuePool.appId = String(ipAsset.revenuePool.appId);
 
-    // 4. Usage Stats: Fetch history and products linked to this IP
-    const [ownershipHistory, products] = await Promise.all([
-      db.collection('ip_ownership_history').find({ ipAssetId: String(ipAsset.id) }).toArray(),
-      db.collection('products').find({ ipAssetId: String(ipAsset.id) }).toArray()
-    ]);
+    // 4. Usage Stats: Fetch history, products, and owner info
+const [ownershipHistory, products, owner] = await Promise.all([
+  db.collection('ip_ownership_history')
+    .find({ ipAssetId: String(ipAsset.id) })
+    .toArray(),
+  db.collection('products')
+    .find({ ipAssetId: String(ipAsset.id) })
+    .toArray(),
+  db.collection('users').findOne({ id: ipAsset.ownerId })
+]);
 
-    // Attach stats directly to the object for "Stats Galore"
-    ipAsset.usageCount = products.length;
-    ipAsset.earnings = ipAsset.revenuePool?.accumulatedRevenue || 0;
+// Add owner info to ipAsset (for creator button)
+if (owner) {
+  ipAsset.ownerName = owner.name || owner.username;
+  ipAsset.ownerUsername = owner.username;
+  ipAsset.ownerAvatar = owner.avatar || owner.profileImage;
+}
+
+// Calculate comprehensive stats
+ipAsset.usageCount = products.length;
+ipAsset.earnings = ipAsset.revenuePool?.accumulatedRevenue || 0;
+
+// Calculate total revenue from products using this IP
+const totalRevenue = products.reduce(
+  (sum, product) => sum + (product.totalRevenue || 0),
+  0
+);
+ipAsset.totalRevenue = totalRevenue;
+
+// Calculate average product price
+const avgPrice =
+  products.length > 0
+    ? products.reduce(
+        (sum, product) => sum + (product.price || 0),
+        0
+      ) / products.length
+    : 0;
+ipAsset.avgProductPrice = avgPrice;
+
+// Get view count (placeholder)
+ipAsset.viewCount =
+  ipAsset.viewCount || Math.floor(products.length * 12.5);
 
     return NextResponse.json({
       success: true,
@@ -77,7 +115,6 @@ export async function GET(request, { params }) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
-
 
 // PUT - Update IP asset
 export async function PUT(request, { params }) {

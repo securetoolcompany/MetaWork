@@ -15,7 +15,7 @@ export async function POST(request, { params }) {
     
     // Update revenue pool - move claimable to claimed
     await db.collection('revenue_pools').updateOne(
-      { ipAssetId: id },
+      { ipAssetId: _id },
       {
         $inc: {
           totalClaimed: amount,

@@ -1,250 +1,239 @@
-'use client';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { DollarSign, User, Globe, Tag, Info } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { 
+  User, 
+  MapPin, 
+  Info, 
+  Tag, 
+  DollarSign, 
+  CheckCircle, 
+  ArrowLeft,
+  Paintbrush,
+  Globe,
+  Lock,
+  ExternalLink,
+  TrendingUp,
+  ShoppingCart,
+  Eye,
+  Star
+} from 'lucide-react';
 
-export default function IPConsumerDialog({ ipAsset, open, onOpenChange, onLicense }) {
-  if (!ipAsset) return null;
+export default function IPDetailsView({ ip, onBack, onSelect }) {
+  if (!ip) return null;
 
-  const handleLicense = () => {
-    if (onLicense) {
-      onLicense(ipAsset);
-    }
-    onOpenChange(false);
-  };
-
-  // Format tags
-  const tags = Array.isArray(ipAsset.tags) 
-    ? ipAsset.tags 
-    : (typeof ipAsset.tags === 'string' ? ipAsset.tags.split(',').map(t => t.trim()) : []);
-
-  // Format categories
-  const categories = Array.isArray(ipAsset.category)
-    ? ipAsset.category
-    : (typeof ipAsset.category === 'string' ? ipAsset.category.split(',') : [ipAsset.category]).filter(Boolean);
+  // Calculate stats
+  const usageCount = ip.usageCount || 0;
+  const totalRevenue = ip.totalRevenue || 0;
+  const avgPrice = ip.avgProductPrice || 0;
+  const viewCount = ip.viewCount || 0;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-2xl">{ipAsset.name}</DialogTitle>
-          <DialogDescription>
-            View IP details and licensing information
-          </DialogDescription>
-        </DialogHeader>
+    <div className="flex flex-col h-full bg-background text-foreground animate-in fade-in slide-in-from-right-4 duration-200">
+      
+      {/* Header / Nav */}
+      <div className="flex items-center gap-3 p-4 border-b">
+        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1 text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" />
+          Back to Library
+        </Button>
+        <div className="h-4 w-px bg-border" />
+        <h2 className="font-semibold text-sm truncate">Asset Details</h2>
+      </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Left Column - IP Details */}
-          <div className="space-y-6">
-            {/* IP Preview */}
-            <Card className="border-border bg-card">
-              <CardContent className="p-4">
-                <div className="aspect-square relative rounded-lg overflow-hidden bg-muted mb-3">
-                  <img
-                    src={ipAsset.thumbnailUrl || ipAsset.imageUrl}
-                    alt={ipAsset.name}
-                    className="object-cover w-full h-full"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Visibility Badge */}
-            <Card className="border-border bg-card">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <Globe className="h-4 w-4 text-blue-500" />
-                  <span className="text-sm font-semibold">Public IP Asset</span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Available for licensing in the global marketplace
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Description */}
-            {ipAsset.description && (
-              <Card className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">Description</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                    {ipAsset.description}
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Categories */}
-            {categories.length > 0 && (
-              <Card className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">Categories</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {categories.map((cat, idx) => (
-                      <Badge key={idx} variant="secondary">
-                        {cat}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Tags */}
-            {tags.length > 0 && (
-              <Card className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Tag className="h-4 w-4" />
-                    Tags
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((tag, idx) => (
-                      <Badge key={idx} variant="outline">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+      <div className="flex-1 overflow-hidden">
+        <div className="grid md:grid-cols-12 h-full">
+          
+          {/* Left: Image */}
+          <div className="md:col-span-5 bg-muted/30 p-8 flex items-center justify-center border-r">
+             <div className="relative aspect-square w-full max-w-sm rounded-lg overflow-hidden shadow-sm border bg-background">
+                <img 
+                  src={ip.imageUrl || ip.thumbnailUrl} 
+                  alt={ip.name}
+                  className="w-full h-full object-contain"
+                />
+             </div>
           </div>
 
-          {/* Right Column - Creator & Licensing */}
-          <div className="space-y-4">
-            {/* Creator Info */}
-            {ipAsset.ownerName && (
-              <Card className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <User className="h-5 w-5 text-primary" />
-                    Creator
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-base font-semibold">{ipAsset.ownerName}</p>
-                  {ipAsset.ownerUsername && (
-                    <p className="text-sm text-muted-foreground">@{ipAsset.ownerUsername}</p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Licensing Fee */}
-            <Card className="border-border bg-card">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-primary" />
-                  Licensing Fee
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-2">
-                  <div className="text-3xl font-bold text-primary">
-                    ${ipAsset.licensingFee?.toFixed(2) || '0.00'}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Per-use royalty added to product cost
-                  </p>
-                </div>
-
-                <div className="p-3 bg-muted/50 rounded-lg">
-                  <div className="flex items-start gap-2">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Info className="h-4 w-4 text-muted-foreground cursor-help mt-0.5" />
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                          <p>This fee is added to your product's base cost. The creator earns 80% of this fee for each sale.</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                    <div className="text-xs text-muted-foreground">
-                      <p className="font-semibold mb-1">How licensing works:</p>
-                      <ul className="list-disc list-inside space-y-1">
-                        <li>Fee added per product using this IP</li>
-                        <li>Creator earns 80% royalty on each sale</li>
-                        <li>Automated tracking and payments</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Usage Stats */}
-            {ipAsset.usageCount !== undefined && (
-              <Card className="border-border bg-card">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">Popularity</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-lg bg-muted/50 border border-border">
-                      <div className="text-xs text-muted-foreground mb-1">Used In</div>
-                      <div className="text-2xl font-bold">{ipAsset.usageCount || 0}</div>
-                      <div className="text-xs text-muted-foreground">products</div>
-                    </div>
-
-                    {ipAsset.totalUnitsSold !== undefined && (
-                      <div className="p-3 rounded-lg bg-muted/50 border border-border">
-                        <div className="text-xs text-muted-foreground mb-1">Units Sold</div>
-                        <div className="text-2xl font-bold">{ipAsset.totalUnitsSold || 0}</div>
-                        <div className="text-xs text-muted-foreground">total</div>
+          {/* Right: Info */}
+          <div className="md:col-span-7 flex flex-col h-full">
+            <ScrollArea className="flex-1">
+              <div className="p-6 space-y-6">
+                
+                {/* Header Info */}
+                <div>
+                   <div className="flex items-start justify-between">
+                      <div>
+                        <h1 className="text-2xl font-bold">{ip.name}</h1>
+                        <div className="flex items-center gap-2 mt-2 text-muted-foreground">
+                           <Badge variant="secondary">{ip.category}</Badge>
+                           {ip.isPublic ? (
+                              <span className="flex items-center gap-1 text-xs"><Globe className="h-3 w-3" /> Public License</span>
+                           ) : (
+                              <span className="flex items-center gap-1 text-xs"><Lock className="h-3 w-3" /> Private Asset</span>
+                           )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* License Action */}
-            <Card className="border-primary/30 bg-primary/5">
-              <CardContent className="p-4">
-                <div className="space-y-3">
-                  <div className="text-sm text-muted-foreground">
-                    Ready to use this IP in your products?
-                  </div>
-                  <Button 
-                    onClick={handleLicense} 
-                    className="w-full bg-primary hover:bg-primary/90"
-                    size="lg"
-                  >
-                    License This IP
-                  </Button>
-                  <p className="text-xs text-center text-muted-foreground">
-                    Add to your product design workflow
-                  </p>
+                      <div className="text-right">
+                         <div className="text-2xl font-bold text-green-600 flex items-center justify-end gap-1">
+                            <DollarSign className="h-5 w-5" />
+                            {ip.licensingFee?.toFixed(2) || '0.00'}
+                         </div>
+                         <p className="text-xs text-muted-foreground">per product sold</p>
+                      </div>
+                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
 
-        {/* Close Button */}
-        <div className="flex justify-end pt-4 border-t border-border">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
+                {/* GLOBAL STATS SECTION */}
+                <div className="bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-pink-500/10 rounded-lg p-4 border border-blue-200/50">
+                  <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-blue-500" /> 
+                    Marketplace Performance
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* Products Using This Design */}
+                    <div className="bg-background/80 rounded-md p-3 border">
+                      <div className="flex items-center gap-2 mb-1">
+                        <ShoppingCart className="h-4 w-4 text-green-500" />
+                        <span className="text-xs text-muted-foreground">Products Listed</span>
+                      </div>
+                      <p className="text-2xl font-bold">{usageCount}</p>
+                    </div>
+
+                    {/* Total Revenue Generated */}
+                    <div className="bg-background/80 rounded-md p-3 border">
+                      <div className="flex items-center gap-2 mb-1">
+                        <DollarSign className="h-4 w-4 text-yellow-500" />
+                        <span className="text-xs text-muted-foreground">Revenue</span>
+                      </div>
+                      <p className="text-2xl font-bold">${totalRevenue.toFixed(0)}</p>
+                    </div>
+
+                    {/* Average Product Price */}
+                    <div className="bg-background/80 rounded-md p-3 border">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Tag className="h-4 w-4 text-purple-500" />
+                        <span className="text-xs text-muted-foreground">Avg Price</span>
+                      </div>
+                      <p className="text-2xl font-bold">${avgPrice.toFixed(2)}</p>
+                    </div>
+
+                    {/* Views/Interest */}
+                    <div className="bg-background/80 rounded-md p-3 border">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Eye className="h-4 w-4 text-blue-500" />
+                        <span className="text-xs text-muted-foreground">Views</span>
+                      </div>
+                      <p className="text-2xl font-bold">{viewCount}</p>
+                    </div>
+                  </div>
+                  
+                  {/* Popularity Indicator */}
+                  {usageCount > 0 && (
+                    <div className="mt-3 pt-3 border-t border-white/10">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Popularity:</span>
+                        <div className="flex items-center gap-1">
+                          {[...Array(5)].map((_, i) => (
+                            <Star 
+                              key={i} 
+                              className={`h-3 w-3 ${i < Math.min(Math.ceil(usageCount / 5), 5) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`}
+                            />
+                          ))}
+                          <span className="ml-1 font-medium">
+                            {usageCount >= 25 ? 'Trending' : usageCount >= 10 ? 'Popular' : 'Growing'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <Separator />
+
+                {/* Author Card - NOW WITH LINK */}
+                <div className="bg-muted/40 rounded-lg p-4 border border-muted flex items-center justify-between">
+                   <div className="flex items-center gap-3">
+                      <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden">
+                         {/* If we have avatar, use it, else fallback */}
+                         {ip.ownerAvatar ? (
+                             <img src={ip.ownerAvatar} alt={ip.ownerName} className="w-full h-full object-cover" />
+                         ) : (
+                             ip.ownerName ? ip.ownerName.charAt(0).toUpperCase() : 'U'
+                         )}
+                      </div>
+                      <div>
+                         <p className="font-medium text-sm">{ip.ownerName || 'Unknown Artist'}</p>
+                         <p className="text-xs text-muted-foreground">Creator</p>
+                      </div>
+                   </div>
+                   
+                   {/* Profile Link Button */}
+                   {ip.ownerUsername && (
+                       <Button 
+                         variant="outline" 
+                         size="sm" 
+                         className="gap-2 text-xs h-8"
+                         onClick={() => window.open(`/aisle/${ip.ownerUsername}`, '_blank')}
+                       >
+                         View Profile
+                         <ExternalLink className="h-3 w-3" />
+                       </Button>
+                   )}
+                </div>
+
+                {/* Description */}
+                <div className="space-y-2">
+                   <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Info className="h-4 w-4 text-blue-500" /> Description
+                   </h3>
+                   <p className="text-sm text-muted-foreground leading-relaxed">
+                      {ip.description || "No description provided by the creator."}
+                   </p>
+                </div>
+
+                {/* Tags */}
+                {ip.tags && ip.tags.length > 0 && (
+                   <div className="space-y-2">
+                      <h3 className="text-sm font-semibold flex items-center gap-2">
+                         <Tag className="h-4 w-4 text-purple-500" /> Tags
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                         {ip.tags.map(tag => (
+                            <Badge key={tag} variant="outline" className="text-xs">#{tag}</Badge>
+                         ))}
+                      </div>
+                   </div>
+                )}
+              </div>
+            </ScrollArea>
+
+            {/* Footer Action */}
+            <div className="p-4 border-t bg-muted/10">
+               <div className="flex items-center justify-between gap-4">
+                  <div className="text-xs text-muted-foreground">
+                     <p className="flex items-center gap-1.5">
+                        <CheckCircle className="h-3 w-3 text-green-500" />
+                        Valid for commercial use
+                     </p>
+                  </div>
+                  <div className="flex gap-3">
+                     <Button variant="outline" onClick={onBack}>
+                        Keep Searching
+                     </Button>
+                     <Button onClick={() => onSelect(ip)} className="bg-blue-600 hover:bg-blue-500 text-white gap-2">
+                        <Paintbrush className="h-4 w-4" />
+                        Use This IP
+                     </Button>
+                  </div>
+               </div>
+            </div>
+          </div>
+
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }
