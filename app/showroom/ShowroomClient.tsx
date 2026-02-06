@@ -154,6 +154,7 @@ const TABS = [
 ] as const;
 
 export default function ShowroomClient() {
+    console.log('SHOWROOM_CLIENT_MOUNT');
   const [activeTab, setActiveTab] = useState<'products' | 'aisles' | 'ip'>(
     'products'
   );
