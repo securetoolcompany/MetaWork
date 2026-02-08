@@ -48,12 +48,13 @@ export default function ShopByProduct({ items }) {
     <div className="space-y-6 scroll-mt-16" ref={gridRef}>
       {/* Grid: 4 columns on desktop, 12 items max per page */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {pageItems.map((product) => (
+                {pageItems.map((product) => (
           <Link
             key={product.id || product._id?.toString()}
-            href={`/product/${product.id || product._id?.toString()}`}
+            href={`/showroom/product/${product.id || product._id?.toString()}`}
             className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all cursor-pointer block"
           >
+
             {/* Image */}
             <div className="relative w-full pt-[100%] overflow-hidden">
               <img
