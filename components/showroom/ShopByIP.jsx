@@ -16,7 +16,7 @@ export default function ShopByIP({ items }) {
         return (
           <Link 
   key={asset.id} 
-  href={`/ip/${assetId}`}  // <-- Changed from /vault/ to /ip/
+  href={`/showroom/ip/${assetId}`}  // <-- Changed from /vault/ to /ip/
   className="bg-gray-900 rounded-xl overflow-hidden border border-gray-800 hover:border-emerald-500 transition-all cursor-pointer group"
 >
 

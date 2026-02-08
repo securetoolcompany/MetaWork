@@ -100,8 +100,8 @@ export default function ProductDetailPage() {
     }
   };
 
-  // Simple derived value instead of useMemo
-  const uniqueSizes = (product.variants || [])
+    // Simple derived value instead of useMemo
+  const uniqueSizes = (product?.variants || [])
     .map((v) => v.size)
     .filter(Boolean)
     .filter((value, index, self) => self.indexOf(value) === index);

@@ -259,6 +259,7 @@ const sizeOrder = ['xs', 's', 'm', 'l', 'xl', '2xl', '2xs', '3xl', '4xl', '5xl',
 
 const availableSizes = product?.variations
   ? Array.from(new Set(product.variations.map(v => v.attributes?.pa_size).filter(Boolean)))
+      .map(size => decodeURIComponent(size)) // Decode URL-encoded characters
       .sort((a, b) => {
         const aIndex = sizeOrder.indexOf(a.toLowerCase());
         const bIndex = sizeOrder.indexOf(b.toLowerCase());
@@ -274,6 +275,7 @@ const availableSizes = product?.variations
         return a.localeCompare(b);
       })
   : [];
+
 
 
   // Calculate average rating

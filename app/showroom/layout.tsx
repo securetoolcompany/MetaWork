@@ -11,9 +11,9 @@ export default function ShowroomLayout({
   modal: React.ReactNode;
 }) {
   return (
-    <>
+    <CartProvider>
       {children}
       {modal}
-    </>
+    </CartProvider>
   );
 }

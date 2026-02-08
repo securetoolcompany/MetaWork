@@ -1,14 +1,16 @@
 'use client';
 
+import * as React from 'react';
+import { use } from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useRouter } from 'next/navigation';
 import IPDetailsConsumerView from '@/components/ip/IPConsumerDialog';
 import { Loader2, AlertTriangle } from 'lucide-react';
 
-export default function IPAssetModal({ params }) {
+export default function IPAssetModal({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
-  const id = params.id;
+  const { id } = React.use(params);
 
   const [ipAsset, setIpAsset] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
