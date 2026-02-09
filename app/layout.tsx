@@ -8,6 +8,7 @@ import { WalletProvider } from '@/lib/WalletContext';
 import { CartProvider } from '@/contexts/CartContext';
 import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
+import { ProductDialogProvider } from '@/app/providers/ProductDialogProvider';
 
 type RootLayoutProps = {
   children: ReactNode;
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <AuthProvider>
           <WalletProvider>
             <CartProvider>
+              <ProductDialogProvider>
               {isPublicAisle || isShowroom || isLogin || isPublicProfile ? (
                 <>
                   <Header />
@@ -47,6 +49,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
                   </div>
                 </div>
               )}
+              </ProductDialogProvider>
             </CartProvider>
           </WalletProvider>
         </AuthProvider>
