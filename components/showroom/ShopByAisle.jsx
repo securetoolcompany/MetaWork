@@ -7,7 +7,7 @@ export default function ShopByAisle({ items }) {
     <div className="space-y-12">
       {items.map((aisle) => (
         <div 
-          key={aisle.id} 
+          key={aisle._id || aisle.id}
           className="relative rounded-2xl overflow-hidden h-64 flex items-end p-8 group cursor-pointer"
           style={{ borderBottom: `4px solid ${aisle.settings?.primaryColor || '#10b981'}` }}
         >
