@@ -32,70 +32,6 @@ function normalizeCategories(product) {
     .filter(Boolean);
 }
 
-const PILLAR_CONFIG = {
-  
-  ACCESSORIES: {
-    title: 'Accessories & Apparel',
-    description:
-      'Explore custom clothing, accessories, and wearable designs from our creators',
-    allowedCategories: [
-      'Accessories',
-      'Activewear',
-      'Backpacks',
-      'Clothing',
-      'Combat Sports',
-      'Dresses, Skirts & Blouses',
-      'Embroidered Patches',
-      'Fightwear',
-      'Fitness & Sports',
-      'Formalwear',
-      'Gym Bags',
-      'Gymwear',
-      'Headwear',
-      'Hoodies',
-      'Jersey',
-      'Pants and Shorts',
-      'Patches',
-      'Phone Cases',
-      'Purses & Tote Bags',
-      'Rash Guards',
-      'Schoolwear',
-      'Shirts',
-      'Shoes',
-      'Sleepwear',
-      'Streetwear',
-      'Swimwear',
-    ],
-  },
-  HOME: {
-    title: 'Home & Office',
-    description:
-      'Transform your space with unique home decor and office accessories',
-    allowedCategories: [
-      'Bathroom',
-      'Bedroom',
-      'Blankets',
-      'Computers',
-      'Drinkware',
-      'Home Decor',
-      'Kitchen',
-      'Magnets & Stickers',
-      'Office',
-      'Pets',
-      'Pillows & Cases',
-      'Posters & Wall Art',
-      'Sitting Room',
-      'Tech',
-    ],
-  },
-  SCHOOL: {
-    title: 'School & University',
-    description:
-      'Show your school spirit with custom educational merchandise',
-    allowedCategories: ['Backpacks', 'School', 'Schoolwear'],
-  },
-};
-
 // ===== IP ASSET CATEGORIES & FILTERS =====
 const IP_CATEGORIES = [
   { value: 'anime-cartoons', label: 'Anime & Cartoons', icon: '🎨' },
@@ -148,56 +84,6 @@ function extractIPFilters(ipAssets) {
 }
 
 
-function PillarSection({ config, items, activeFilter, setFilter }) {
-  const filtered = items.filter((p) => {
-    if (activeFilter === 'All') return true;
-    const normalized = normalizeCategories(p);
-    return normalized.includes(activeFilter);
-  });
-
-  return (
-    <section>
-      <div className="flex justify-between items-end mb-8">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">{config.title}</h2>
-          <p className="text-gray-400 mt-1">{config.description}</p>
-        </div>
-        <div className="bg-[#1e293b] px-3 py-1 rounded-md text-[10px] font-bold text-gray-400 border border-white/5">
-          {items.length} items
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-10">
-        <button
-          onClick={() => setFilter('All')}
-          className={`px-4 py-1.5 rounded-md text-xs font-semibold border transition-all ${
-            activeFilter === 'All'
-              ? 'bg-white text-black border-white'
-              : 'bg-[#0f172a] border-white/10 text-gray-300'
-          }`}
-        >
-          All
-        </button>
-        {config.allowedCategories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setFilter(cat)}
-            className={`px-4 py-1.5 rounded-md text-xs font-semibold border transition-all ${
-              activeFilter === cat
-                ? 'bg-white text-black border-white'
-                : 'bg-[#0f172a] border-white/10 text-gray-300'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <ShopByProduct key={activeFilter} items={filtered} />
-    </section>
-  );
-}
-
 // === main client component ===
 
 const TABS = [
@@ -233,16 +119,23 @@ export default function ShowroomClient() {
   const searchParams = useSearchParams();
   const activeCategory = searchParams.get('category') || '';
 
-  const [sectionFilters, setSectionFilters] = useState({
-    accessories: 'All',
-    home: 'All',
-    school: 'All',
-  });
-
   // IP Asset filters
   const [ipFilters, setIpFilters] = useState({
     activeCategories: [], // Changed to array
     activeTag: [],
+  });
+
+    // Product filters
+  const [productFilters, setProductFilters] = useState({
+    activeCategories: [],
+  });
+
+    // Aisle filters
+  const [aisleFilters, setAisleFilters] = useState({
+    audience: [] as string[],
+    style: [] as string[],
+    medium: [] as string[],
+    useCase: [] as string[],
   });
 
 
@@ -281,55 +174,25 @@ export default function ShowroomClient() {
     fetchShowroomData();
   }, []);
 
-  useEffect(() => {
+    useEffect(() => {
     if (activeCategory) {
-      const isAccessories =
-        PILLAR_CONFIG.ACCESSORIES.allowedCategories.includes(activeCategory);
-      const isHome =
-        PILLAR_CONFIG.HOME.allowedCategories.includes(activeCategory);
-      const isSchool =
-        PILLAR_CONFIG.SCHOOL.allowedCategories.includes(activeCategory);
-
+      // Auto-select category from URL parameter
       setActiveTab('products');
-
-      setSectionFilters((prev) => ({
-        ...prev,
-        accessories: isAccessories ? activeCategory : prev.accessories,
-        home: isHome ? activeCategory : prev.home,
-        school: isSchool ? activeCategory : prev.school,
-      }));
-
-      if (isAccessories || isHome || isSchool) {
-        console.log(`🎯 Filtering Showroom for: ${activeCategory}`);
+      
+      // Add the category to active filters if it exists in our products
+      const categoryExists = data.products.some(p => 
+        p.categories?.includes(activeCategory)
+      );
+      
+      if (categoryExists && !productFilters.activeCategories.includes(activeCategory)) {
+        setProductFilters(prev => ({
+          ...prev,
+          activeCategories: [activeCategory]
+        }));
       }
     }
-  }, [activeCategory]);
+  }, [activeCategory, data.products]);
 
-  const sectionData = useMemo(() => {
-    const filterItems = (allowed, sectionKey) =>
-      data.products.filter((p) => {
-        const normalized = normalizeCategories(p);
-        const isStandardMatch = normalized.some((c) => allowed.includes(c));
-        const isUrlMatch =
-          activeCategory &&
-          normalized.some(
-            (c) => c.toLowerCase() === activeCategory.toLowerCase()
-          );
-
-        if (isUrlMatch && sectionKey === 'accessories') return true;
-
-        return isStandardMatch;
-      });
-
-    return {
-      accessories: filterItems(
-        PILLAR_CONFIG.ACCESSORIES.allowedCategories,
-        'accessories'
-      ),
-      home: filterItems(PILLAR_CONFIG.HOME.allowedCategories, 'home'),
-      school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories, 'school'),
-    };
-  }, [data.products, activeCategory]);
 
     // Compute available IP filters and filtered IP assets
   const ipData = useMemo(() => {
@@ -421,6 +284,41 @@ export default function ShowroomClient() {
     };
   }, [data.products, data.ipAssets]);
 
+    const filteredAisles = useMemo(() => {
+    return data.aisles.filter((aisle) => {
+      // Audience
+      if (aisleFilters.audience.length > 0) {
+        const a = Array.isArray(aisle.audience) ? aisle.audience : [];
+        const hasMatch = aisleFilters.audience.some((x) => a.includes(x));
+        if (!hasMatch) return false;
+      }
+
+      // Style
+      if (aisleFilters.style.length > 0) {
+        const s = Array.isArray(aisle.styles) ? aisle.styles : [];
+        const hasMatch = aisleFilters.style.some((x) => s.includes(x));
+        if (!hasMatch) return false;
+      }
+
+      // Medium
+      if (aisleFilters.medium.length > 0) {
+        const m = Array.isArray(aisle.mediums) ? aisle.mediums : [];
+        const hasMatch = aisleFilters.medium.some((x) => m.includes(x));
+        if (!hasMatch) return false;
+      }
+
+      // Use Case
+      if (aisleFilters.useCase.length > 0) {
+        const u = Array.isArray(aisle.useCases) ? aisle.useCases : [];
+        const hasMatch = aisleFilters.useCase.some((x) => u.includes(x));
+        if (!hasMatch) return false;
+      }
+
+      return true;
+    });
+  }, [data.aisles, aisleFilters]);
+
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#020617] flex items-center justify-center">
@@ -465,70 +363,24 @@ export default function ShowroomClient() {
 
 
       <div className="container mx-auto px-6 pb-32">
-        {activeTab === 'products' && (
-          <div className="space-y-32">
-            <PillarSection
-              config={PILLAR_CONFIG.ACCESSORIES}
-              items={sectionData.accessories}
-              activeFilter={sectionFilters.accessories}
-              setFilter={(f) =>
-                setSectionFilters((s) => ({ ...s, accessories: f }))
-              }
-            />
-
-            <div className="bg-gradient-to-r from-orange-500 to-orange-400 p-12 rounded-2xl flex flex-col items-center text-center shadow-2xl">
-              <h3 className="text-4xl font-extrabold text-white">
-                Become a Creator
-              </h3>
-              <p className="text-orange-50 mt-2 text-lg">
-                Start selling your designs today and earn revenue from every
-                sale
-              </p>
-              <button className="mt-6 px-8 py-3 bg-[#1e293b] text-white font-bold rounded-lg flex items-center gap-2 hover:bg-black transition-all">
-                Learn More
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <PillarSection
-              config={PILLAR_CONFIG.HOME}
-              items={sectionData.home}
-              activeFilter={sectionFilters.home}
-              setFilter={(f) =>
-                setSectionFilters((s) => ({ ...s, home: f }))
-              }
-            />
-
-            <div className="flex items-center gap-10 py-16 opacity-30">
-              <div className="h-px flex-grow bg-white/20" />
-              <span className="font-mono text-[9px] uppercase tracking-[1em] whitespace-nowrap">
-                INDUSTRIAL_LOGISTICS_MODULE
-              </span>
-              <div className="h-px flex-grow bg-white/20" />
-            </div>
-
-            <PillarSection
-              config={PILLAR_CONFIG.SCHOOL}
-              items={sectionData.school}
-              activeFilter={sectionFilters.school}
-              setFilter={(f) =>
-                setSectionFilters((s) => ({ ...s, school: f }))
-              }
-            />
-          </div>
+                {activeTab === 'products' && (
+          <ShopByProduct 
+            items={data.products}
+            activeCategories={productFilters.activeCategories}
+            onCategoryToggle={(category) => 
+              setProductFilters(prev => ({
+                ...prev,
+                activeCategories: prev.activeCategories.includes(category)
+                  ? prev.activeCategories.filter(c => c !== category)
+                  : [...prev.activeCategories, category]
+              }))
+            }
+            onClearCategories={() =>
+              setProductFilters(prev => ({ ...prev, activeCategories: [] }))
+            }
+          />
         )}
+
 
                 {activeTab === 'ip' && (
           <ShopByIP 
@@ -562,6 +414,33 @@ export default function ShowroomClient() {
             }
           />
         )}
+
+        {activeTab === 'aisles' && (
+  <ShopByAisle
+    items={filteredAisles}
+    filters={aisleFilters}
+    onToggleFilter={(groupId, value) =>
+      setAisleFilters((prev) => {
+        const current = prev[groupId] || [];
+        return {
+          ...prev,
+          [groupId]: current.includes(value)
+            ? current.filter((v) => v !== value)
+            : [...current, value],
+        };
+      })
+    }
+    onClearAll={() =>
+      setAisleFilters({
+        audience: [],
+        style: [],
+        medium: [],
+        useCase: [],
+      })
+    }
+  />
+)}
+
 
 
 
