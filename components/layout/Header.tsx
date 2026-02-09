@@ -13,10 +13,19 @@ import { useWallet } from '@/lib/WalletContext';
 import { useEffect } from 'react';
 import GlobalSearch from '@/components/search/GlobalSearch';
 
-export default function Header({ title }) {
+type HeaderProps = {
+  title?: string;
+};
+
+export default function Header({ title }: HeaderProps) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const { accountAddress, isConnected, connect, isConnecting } = useWallet();
+
+  const truncateAddress = (address?: string) => {
+    if (!address) return '';
+    return `${address.slice(0, 4)}...${address.slice(-4)}`;
+  };
 
   useEffect(() => {
     console.log('Header: Auth state changed -', {
@@ -24,11 +33,6 @@ export default function Header({ title }) {
       user: user?.email,
     });
   }, [isAuthenticated, user]);
-
-  const truncateAddress = (address) => {
-    if (!address) return '';
-    return `${address.slice(0, 4)}...${address.slice(-4)}`;
-  };
 
   const handleWalletClick = async () => {
     if (isConnected) {
@@ -46,7 +50,6 @@ export default function Header({ title }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
       <div className="grid h-16 grid-cols-[auto,minmax(0,1fr),auto] items-center px-4 md:px-8 gap-4">
-        {/* Left: sidebar + title */}
         <div className="flex items-center gap-3">
           <MobileSidebar />
           <h2 className="text-sm md:text-base font-medium text-muted-foreground">
@@ -54,14 +57,12 @@ export default function Header({ title }) {
           </h2>
         </div>
 
-        {/* Center: global search */}
         <div className="flex justify-center">
           <div className="w-full max-w-2xl">
             <GlobalSearch />
           </div>
         </div>
 
-        {/* Right: actions */}
         <div className="flex items-center gap-2 justify-end">
           <Link href="/showroom" target="_blank">
             <Button

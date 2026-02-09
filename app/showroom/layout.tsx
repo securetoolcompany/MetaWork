@@ -3,11 +3,17 @@
 import { CartProvider } from '@/lib/CartContext';
 import { Toaster } from 'sonner';
 
-export default function ShowroomLayout({ children }) {
+export default function ShowroomLayout({
+  children,
+  modal,
+}: {
+  children: React.ReactNode;
+  modal: React.ReactNode;
+}) {
   return (
     <CartProvider>
       {children}
-      <Toaster position="top-center" richColors />
+      {modal}
     </CartProvider>
   );
 }

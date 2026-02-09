@@ -12,7 +12,7 @@ import {
 } from '@/lib/vault-contract';
 import { getVaultEscrowAddress } from '@/lib/algorand-tokens';
 
-// GET - List vaults or get specific vault
+// GET - List revenue pools or get specific revenue pool
 export async function GET(request) {
   try {
     const authHeader = request.headers.get('authorization');
@@ -20,46 +20,43 @@ export async function GET(request) {
     const token = authHeader?.substring(7) || cookieToken;
     
     const { searchParams } = new URL(request.url);
-    const vaultId = searchParams.get('id');
     const ipAssetId = searchParams.get('ipAssetId');
     
     const { db } = await connectToDatabase();
     
-    if (vaultId) {
-      // Get specific vault
-      const vault = await db.collection('vaults').findOne({ id: vaultId });
-      if (!vault) {
-        return NextResponse.json({ error: 'Vault not found' }, { status: 404 });
-      }
-      
-      // Calculate derived values
-      const platformAllocation = calculatePlatformAllocation(vault.totalSupply);
-      
-      return NextResponse.json({
-        vault,
-        platformAllocation,
-        platformAddress: SECURE_METAWORK_ADDRESS,
-        escrowAddress: getVaultEscrowAddress()
-      });
-    }
-    
+    // Handle ipAssetId lookup (for revenue pools)
     if (ipAssetId) {
-      // Get vault by IP asset ID
-      const vault = await db.collection('vaults').findOne({ ipAssetId });
-      if (!vault) {
-        return NextResponse.json({ error: 'Vault not found for this IP' }, { status: 404 });
+      // Get revenue pool by IP asset ID
+      const revenuePool = await db.collection('revenue_pools').findOne({ 
+        ipAssetId: ipAssetId 
+      });
+      
+      if (!revenuePool) {
+        // Return empty data instead of 404 to prevent page errors
+        return NextResponse.json({ 
+          revenuePool: {
+            claimableAmount: 0,
+            accumulatedRevenue: 0,
+            totalDeposited: 0,
+            totalClaimed: 0,
+            appId: null
+          }
+        }, { status: 200 });
       }
       
-      const platformAllocation = calculatePlatformAllocation(vault.totalSupply);
+      const platformAllocation = calculatePlatformAllocation(revenuePool.totalSupply || 1000);
       
       return NextResponse.json({
-        vault,
+        revenuePool: {
+          ...revenuePool,
+          id: revenuePool._id?.toString()
+        },
         platformAllocation,
         platformAddress: SECURE_METAWORK_ADDRESS
       });
     }
     
-    // List user's vaults (requires auth)
+    // List user's revenue pools (requires auth)
     if (!token) {
       return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
     }
@@ -69,21 +66,30 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
     
-    const vaults = await db.collection('vaults')
-      .find({ creatorId: decoded.userId })
+    // Get all IP assets for this user, then their revenue pools
+    const ipAssets = await db.collection('ip_assets')
+      .find({ ownerId: decoded.userId })
+      .toArray();
+    
+    const ipAssetIds = ipAssets.map(ip => ip.id);
+    
+    const revenuePools = await db.collection('revenue_pools')
+      .find({ ipAssetId: { $in: ipAssetIds } })
       .sort({ createdAt: -1 })
       .toArray();
     
-    return NextResponse.json({ vaults });
+    return NextResponse.json({ revenuePools });
     
   } catch (error) {
     console.error('Get vault error:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to get vault' },
+      { error: error.message || 'Failed to get revenue pool' },
       { status: 500 }
     );
   }
 }
+
+
 
 // POST - Create a new vault configuration (propose phase)
 export async function POST(request) {

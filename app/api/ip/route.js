@@ -13,24 +13,61 @@ export async function GET(request) {
     const authHeader = request.headers.get('authorization');
     const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
     if (!token) return NextResponse.json({ error: 'Auth required' }, { status: 401 });
-
+    
     const decoded = verifyToken(token);
     if (!decoded?.userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-
+    
     const { db } = await connectToDatabase();
+    
+    // Fetch IP assets
     const ipAssets = await db.collection('ip_assets')
       .find({ ownerId: decoded.userId })
       .sort({ createdAt: -1 })
       .toArray();
-
-    const mappedAssets = ipAssets.map(asset => ({
-  ...asset,
-  id: asset._id.toString(), 
-  _id: asset._id.toString(),
-  imageUrl: asset.imageUrl || asset.image || "" 
-}));
-
-return NextResponse.json({ success: true, ipAssets: mappedAssets });
+    
+    // JOIN with revenue_pools and products collections
+    const enrichedAssets = await Promise.all(
+      ipAssets.map(async (asset) => {
+        // Fetch revenue pool data
+        const revenuePool = await db.collection('revenue_pools').findOne({
+          ipAssetId: asset.id
+        });
+        
+        // Fetch products using this IP
+        const products = await db.collection('products').find({ 
+          'ipUsages.ipAssetId': asset.id 
+        }).limit(20).toArray();
+        
+        // Calculate total units sold across all products
+        const totalUnitsSold = products.reduce((sum, p) => sum + (p.sales || 0), 0);
+        
+        return {
+          ...asset,
+          id: asset._id.toString(),
+          _id: asset._id.toString(),
+          imageUrl: asset.imageUrl || asset.image || "",
+          revenuePool: revenuePool || {
+            claimableAmount: 0,
+            accumulatedRevenue: 0,
+            totalDeposited: 0,
+            totalClaimed: 0,
+            appId: asset.revenuePoolAppId
+          },
+          usageCount: products.length || 0,
+          earnings: revenuePool?.accumulatedRevenue || 0,
+          totalUnitsSold: totalUnitsSold,
+          products: products.map(p => ({
+            id: p.id || p._id.toString(),
+            title: p.title || p.name,
+            price: p.price || 0,
+            sales: p.sales || 0,
+            thumbnailUrl: p.thumbnailUrl || p.imageUrl
+          }))
+        };
+      })
+    );
+    
+    return NextResponse.json({ success: true, ipAssets: enrichedAssets });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -62,14 +99,13 @@ export async function POST(request) {
 
     // 2. Prepare the Asset Document for MongoDB
     const { db } = await connectToDatabase();
-const newAsset = {
-  ...ipData,
-  // Save only the CID hash, not the full gateway URL
-  imageUrl: ipData.image, // Ensure this is the 'ipfsHash' from the upload step
-  ownerId: decoded.userId,
-  createdAt: new Date().toISOString(),
-  status: 'active'
-};
+    const newAsset = {
+      ...ipData,
+      imageUrl: ipData.image,
+      ownerId: decoded.userId,
+      createdAt: new Date().toISOString(),
+      status: 'active'
+    };
 
     // 3. ACTUAL WRITE TO DATABASE
     const result = await db.collection('ip_assets').insertOne(newAsset);

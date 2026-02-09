@@ -27,16 +27,38 @@ import { Upload, DollarSign, TrendingUp, AlertCircle, Globe, Lock } from 'lucide
 import { toast } from 'sonner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Info } from 'lucide-react';
+const IP_CATEGORIES = [
+  { value: 'anime-cartoons', label: 'Anime & Cartoons' },
+  { value: 'combat-sports', label: 'Combat Sports' },
+  { value: 'clubs-organizations', label: 'Clubs & Organizations' },
+  { value: 'photography', label: 'Photography' },
+  { value: 'nature', label: 'Nature' },
+  { value: 'wildlife', label: 'Wildlife' },
+  { value: 'water', label: 'Water' },
+  { value: 'people', label: 'People' },
+  { value: 'landscapes', label: 'Landscapes' },
+  { value: 'urban', label: 'Urban' },
+  { value: 'mountains-hills', label: 'Mountains & Hills' },
+  { value: 'animals', label: 'Animals' },
+  { value: 'plants', label: 'Plants' },
+  { value: 'drawings-paintings', label: 'Drawings & Paintings' },
+];
 
 export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep }) {
-  const [formData, setFormData] = useState({
-    name: ipAsset?.name || '',
-    description: ipAsset?.description || 'High-quality digital artwork perfect for print-on-demand products',
-    category: ipAsset?.category || '',
-    tags: ipAsset?.tags || 'design, artwork, print, creative',
-    licensingFee: ipAsset?.licensingFee || 2.50,
-    isPublic: ipAsset?.isPublic !== undefined ? ipAsset.isPublic : true
-  });
+  
+const [formData, setFormData] = useState({
+  name: ipAsset?.name || '',
+  description: ipAsset?.description || 'High-quality digital artwork perfect for print-on-demand products',
+  category: Array.isArray(ipAsset?.category) 
+    ? ipAsset.category.join(',') 
+    : (ipAsset?.category || ''),
+  tags: Array.isArray(ipAsset?.tags) 
+    ? ipAsset.tags.join(', ') 
+    : (ipAsset?.tags || 'design, artwork, print, creative'),
+  licensingFee: ipAsset?.licensingFee || 2.50,
+  isPublic: ipAsset?.isPublic !== undefined ? ipAsset.isPublic : true
+});
+
   const [charCount, setCharCount] = useState(formData.description.length);
 
   const handleDescriptionChange = (e) => {
@@ -47,60 +69,125 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
     }
   };
 
+const handleClaimRevenue = async () => {
+  if (!ipAsset.revenuePool?.appId) return toast.error("Vault ID not found");
+  
+  try {
+    toast.loading("Claiming revenue from vault...", { id: 'claim' });
+    
+    const response = await fetch(`/api/ip/${ipAsset.id}/claim`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
+      },
+      body: JSON.stringify({
+        appId: ipAsset.revenuePool.appId,
+        amount: ipAsset.revenuePool.claimableAmount
+      })
+    });
+    
+    if (!response.ok) throw new Error('Claim failed');
+    
+    toast.success("Revenue claimed successfully!", { id: 'claim' });
+    onOpenChange(false); // Close to refresh
+  } catch (err) {
+    toast.error("Claim failed: " + err.message, { id: 'claim' });
+  }
+};
+
+
   // Calculate potential earnings based on current usage
   const currentUsageCount = ipAsset?.usageCount || 0;
-  const currentEarnings = ipAsset?.earnings || 0;
+  const currentEarnings = ipAsset.revenuePool?.accumulatedRevenue || 0;
   const averageEarningsPerUse = currentUsageCount > 0 ? (currentEarnings / currentUsageCount) : formData.licensingFee;
   
   // Project earnings with new fee
   const projectedEarningsPerUse = formData.licensingFee;
   const potentialIncrease = ((projectedEarningsPerUse - averageEarningsPerUse) / averageEarningsPerUse * 100).toFixed(1);
 
-  const handleSave = () => {
-    if (!formData.name || !formData.category) {
-      toast.error('Missing required fields', {
-        description: 'Please fill in all required fields'
-      });
-      return;
-    }
+  const handleSave = async () => {
+  if (!formData.name || !formData.category) {
+    toast.error('Missing required fields', {
+      description: 'Please fill in all required fields'
+    });
+    return;
+  }
 
-    if (formData.isPublic && formData.licensingFee <= 0) {
-      toast.error('Invalid licensing fee!', {
-        description: 'Public IP requires a licensing fee'
-      });
-      return;
-    }
+  if (formData.isPublic && formData.licensingFee <= 0) {
+    toast.error('Invalid licensing fee!', {
+      description: 'Public IP requires a licensing fee'
+    });
+    return;
+  }
 
-    if (formData.isPublic && formData.licensingFee < 0.50) {
-      toast.error('Licensing fee too low!', {
-        description: 'Minimum licensing fee is $0.50 per use'
-      });
-      return;
-    }
+  if (formData.isPublic && formData.licensingFee < 0.50) {
+    toast.error('Licensing fee too low!', {
+      description: 'Minimum licensing fee is $0.50 per use'
+    });
+    return;
+  }
 
-    if (formData.isPublic && formData.licensingFee > 20.00) {
-      toast.warning('High licensing fee', {
-        description: 'High fees may discourage usage. Consider market rates.'
-      });
+  if (formData.isPublic && formData.licensingFee > 20.00) {
+    toast.warning('High licensing fee', {
+      description: 'High fees may discourage usage. Consider market rates.'
+    });
+  }
+
+  try {
+    toast.loading('Saving changes...', { id: 'save' });
+
+    const response = await fetch(`/api/ip/${ipAsset.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${document.cookie.split('auth_token=')[1]?.split(';')[0] || ''}`
+      },
+      body: JSON.stringify({
+        name: formData.name,
+        description: formData.description,
+        category: formData.category,
+        tags: typeof formData.tags === 'string' 
+  ? formData.tags.split(',').map(t => t.trim()).filter(Boolean)
+  : [],
+
+        licensingFee: formData.licensingFee,
+        isPublic: formData.isPublic
+      })
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to update');
     }
 
     // Check if changing from public to private
     if (ipAsset?.isPublic && !formData.isPublic) {
       toast.success('IP set to private!', {
-        description: 'Removed from library. Existing licenses remain active.'
+        description: 'Removed from library. Existing licenses remain active.',
+        id: 'save'
       });
     } else if (!ipAsset?.isPublic && formData.isPublic) {
       toast.success('IP set to public!', {
-        description: 'Will be available in library after approval.'
+        description: 'Now available in library for licensing.',
+        id: 'save'
       });
     } else {
       toast.success('IP updated successfully!', {
-        description: 'Your changes have been saved'
+        description: 'Your changes have been saved',
+        id: 'save'
       });
     }
     
-    onOpenChange(false);
-  };
+    } catch (error) {
+    console.error('Save error:', error);
+    toast.error('Failed to save changes', {
+      description: error.message,
+      id: 'save'
+    });
+  }
+};
+
 
   if (!ipAsset) return null;
 
@@ -136,20 +223,7 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
                     alt={ipAsset.name}
                     className="object-cover w-full h-full"
                   />
-                  <div className="absolute top-2 right-2">
-                    <Badge className={
-                      ipAsset.status === 'approved' ? 'bg-green-600' :
-                      ipAsset.status === 'pending' ? 'bg-yellow-600' : 'bg-red-600'
-                    }>
-                      {ipAsset.status === 'approved' ? 'Approved' :
-                       ipAsset.status === 'pending' ? 'Pending' : 'Rejected'}
-                    </Badge>
-                  </div>
                 </div>
-                <Button variant="outline" className="w-full" size="sm">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload New Version
-                </Button>
               </CardContent>
             </Card>
 
@@ -228,20 +302,87 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
               </div>
 
               <div className="space-y-2" id="ip-category-field">
-                <Label htmlFor="category">Category *</Label>
-                <Select value={formData.category} onValueChange={(value) => setFormData({ ...formData, category: value })}>
-                  <SelectTrigger className="bg-background border-border">
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Logo">Logo</SelectItem>
-                    <SelectItem value="Artwork">Artwork</SelectItem>
-                    <SelectItem value="Pattern">Pattern</SelectItem>
-                    <SelectItem value="Typography">Typography</SelectItem>
-                    <SelectItem value="Photography">Photography</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+  <Label htmlFor="category">Categories * (select multiple)</Label>
+  <Select 
+    value={formData.category} 
+    onValueChange={(value) => {
+      // Toggle category in/out of array
+      const current = formData.category ? formData.category.split(',') : [];
+      const newCategories = current.includes(value)
+        ? current.filter(c => c !== value)
+        : [...current, value];
+      setFormData({ ...formData, category: newCategories.join(',') });
+    }}
+  >
+    <SelectTrigger className="bg-background border-border">
+      <SelectValue placeholder="Select categories" />
+    </SelectTrigger>
+    <SelectContent className="max-h-[300px]">
+      <SelectItem value="anime-cartoons">Anime & Cartoons</SelectItem>
+      <SelectItem value="combat-sports">Combat Sports</SelectItem>
+      <SelectItem value="clubs-organizations">Clubs & Organizations</SelectItem>
+      <SelectItem value="photography">Photography</SelectItem>
+      <SelectItem value="nature">Nature</SelectItem>
+      <SelectItem value="wildlife">Wildlife</SelectItem>
+      <SelectItem value="water">Water</SelectItem>
+      <SelectItem value="people">People</SelectItem>
+      <SelectItem value="landscapes">Landscapes</SelectItem>
+      <SelectItem value="urban">Urban</SelectItem>
+      <SelectItem value="mountains-hills">Mountains & Hills</SelectItem>
+      <SelectItem value="animals">Animals</SelectItem>
+      <SelectItem value="plants">Plants</SelectItem>
+      <SelectItem value="drawings-paintings">Drawings & Paintings</SelectItem>
+    </SelectContent>
+  </Select>
+  
+  {/* Selected Categories Pills */}
+  {formData.category && (
+    <div className="flex flex-wrap gap-2 mt-2">
+      {formData.category.split(',').map(cat => {
+        const label = {
+          'anime-cartoons': 'Anime & Cartoons',
+          'combat-sports': 'Combat Sports',
+          'clubs-organizations': 'Clubs & Organizations',
+          'photography': 'Photography',
+          'nature': 'Nature',
+          'wildlife': 'Wildlife',
+          'water': 'Water',
+          'people': 'People',
+          'landscapes': 'Landscapes',
+          'urban': 'Urban',
+          'mountains-hills': 'Mountains & Hills',
+          'animals': 'Animals',
+          'plants': 'Plants',
+          'drawings-paintings': 'Drawings & Paintings'
+        }[cat] || cat;
+        
+        return (
+          <Badge 
+            key={cat} 
+            variant="secondary"
+            className="pl-2 pr-1 py-1 flex items-center gap-1"
+          >
+            {label}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const current = formData.category.split(',');
+                const updated = current.filter(c => c !== cat).join(',');
+                setFormData({ ...formData, category: updated });
+              }}
+              className="ml-1 hover:bg-muted rounded-full p-0.5"
+            >
+              ✕
+            </button>
+          </Badge>
+        );
+      })}
+    </div>
+  )}
+</div>
+
+
 
               <div className="space-y-2" id="ip-tags-field">
                 <Label htmlFor="tags">Tags (comma separated)</Label>
@@ -259,228 +400,247 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, tutorialStep
             </div>
           </div>
 
-          {/* Right Column - Licensing & Analytics */}
-          <div className="space-y-6">
-            {/* Licensing Fee (only for public IP) */}
-            {formData.isPublic && (
-              <Card className="border-border bg-card" id="ip-licensing-fee">
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <DollarSign className="h-5 w-5 text-primary" />
-                    Licensing Fee
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="fee">Per-Use Royalty *</Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                      <Input
-                        id="fee"
-                        type="number"
-                        step="0.25"
-                        min="0.50"
-                        max="20.00"
-                        value={formData.licensingFee}
-                        onChange={(e) => setFormData({ ...formData, licensingFee: parseFloat(e.target.value) || 0 })}
-                        className="pl-7 bg-background border-border"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Amount earned each time this IP is used on a product
-                    </p>
-                  </div>
+          {/* RIGHT COLUMN - Stats & Controls */}
+<div className="space-y-4">
+  
+  {/* VAULT CONTROL - ALWAYS VISIBLE AT TOP */}
+  <Card className="border-emerald-500/30 bg-emerald-500/5 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
+    <CardHeader className="pb-3">
+      <CardTitle className="text-sm font-black uppercase tracking-widest text-emerald-500 flex items-center gap-2">
+        <Lock className="h-4 w-4" /> Revenue Vault
+      </CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <div className="flex justify-between items-end">
+        <div>
+          <p className="text-[10px] text-muted-foreground uppercase font-bold">Claimable Balance</p>
+          <p className="text-3xl font-black text-white">
+            ${ipAsset.revenuePool?.claimableAmount?.toFixed(2) || '0.00'}
+          </p>
+        </div>
+        <Button 
+          onClick={handleClaimRevenue}
+          disabled={!ipAsset.revenuePool?.claimableAmount || ipAsset.revenuePool.claimableAmount <= 0}
+          className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-6"
+        >
+          CLAIM REVENUE
+        </Button>
+      </div>
+      
+      {/* Genesis Split */}
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-2">Revenue Split (On-Chain)</div>
+        <div className="flex justify-between text-sm font-semibold mb-1">
+          <span>Creator</span><span>80%</span>
+        </div>
+        <div className="flex justify-between text-sm opacity-50">
+          <span>Platform</span><span>20%</span>
+        </div>
+      </div>
+      
+      {/* Blockchain Link */}
+      {ipAsset.revenuePool?.appId && (
+        <a 
+          href={`https://testnet.explorer.perawallet.app/application/${ipAsset.revenuePool.appId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[10px] font-mono text-emerald-500/70 hover:text-emerald-400 break-all bg-black/20 p-2 rounded block transition-colors"
+        >
+          🔗 Smart Contract: {ipAsset.revenuePool.appId}
+        </a>
+      )}
+    </CardContent>
+  </Card>
 
-                  {/* Fee Guidance */}
-                  <div className="p-3 bg-muted/50 rounded-lg space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Recommended Range:</span>
-                      <span className="font-semibold text-foreground">$1.50 - $5.00</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {formData.licensingFee < 1.50 ? '⚠️ Lower fees encourage more usage' :
-                       formData.licensingFee > 5.00 ? '⚠️ Higher fees may limit adoption' :
-                       '✓ This is within the optimal range'}
-                    </div>
-                  </div>
+  {/* LICENSING FEE - ALWAYS VISIBLE */}
+  <Card className="border-border bg-card">
+    <CardHeader className="pb-3">
+      <CardTitle className="text-lg flex items-center gap-2">
+        <DollarSign className="h-5 w-5 text-primary" />
+        Licensing Fee
+      </CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor="fee">Per-Use Royalty *</Label>
+        <div className="relative">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+          <Input
+            id="fee"
+            type="number"
+            step="0.25"
+            min="0.50"
+            max="20.00"
+            value={formData.licensingFee}
+            onChange={(e) => setFormData({ ...formData, licensingFee: parseFloat(e.target.value) || 0 })}
+            className="pl-7 bg-background border-border"
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          This fee is added to each product's base cost when using this IP
+        </p>
+      </div>
 
-                  {/* Impact Analysis */}
-                  {currentUsageCount > 0 && (
-                    <div className="p-3 rounded-lg border border-border bg-background">
-                      <div className="flex items-center gap-2 mb-2">
-                        <AlertCircle className="h-4 w-4 text-blue-500" />
-                        <span className="text-sm font-medium">Impact Analysis</span>
-                      </div>
-                      <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Current avg earnings/use:</span>
-                          <span className="font-semibold">${averageEarningsPerUse.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">New earnings/use:</span>
-                          <span className="font-semibold">${projectedEarningsPerUse.toFixed(2)}</span>
-                        </div>
-                        {Math.abs(potentialIncrease) > 1 && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Change:</span>
-                            <span className={`font-semibold ${potentialIncrease > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                              {potentialIncrease > 0 ? '+' : ''}{potentialIncrease}%
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+      {/* Fee Guidance */}
+      <div className="p-3 bg-muted/50 rounded-lg">
+        <div className="flex items-center justify-between text-sm mb-1">
+          <span className="text-muted-foreground">Recommended:</span>
+          <span className="font-semibold">$1.50 - $5.00</span>
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {formData.licensingFee < 1.50 ? '⚠️ Lower fees encourage more usage' :
+           formData.licensingFee > 5.00 ? '⚠️ Higher fees may limit adoption' :
+           '✓ Optimal pricing range'}
+        </div>
+      </div>
+    </CardContent>
+  </Card>
 
-            {/* Private IP Info */}
-            {!formData.isPublic && (
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Lock className="h-5 w-5 text-primary" />
-                    Private IP Benefits
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex items-start gap-2 text-sm">
-                    <div className="rounded-full bg-green-500/20 p-1 mt-0.5">
-                      <div className="h-2 w-2 rounded-full bg-green-500" />
-                    </div>
-                    <span className="text-muted-foreground">Free to use in all your products</span>
-                  </div>
-                  <div className="flex items-start gap-2 text-sm">
-                    <div className="rounded-full bg-green-500/20 p-1 mt-0.5">
-                      <div className="h-2 w-2 rounded-full bg-green-500" />
-                    </div>
-                    <span className="text-muted-foreground">No licensing costs deducted</span>
-                  </div>
-                  <div className="flex items-start gap-2 text-sm">
-                    <div className="rounded-full bg-green-500/20 p-1 mt-0.5">
-                      <div className="h-2 w-2 rounded-full bg-green-500" />
-                    </div>
-                    <span className="text-muted-foreground">Hidden from public library</span>
-                  </div>
-                  <div className="flex items-start gap-2 text-sm">
-                    <div className="rounded-full bg-green-500/20 p-1 mt-0.5">
-                      <div className="h-2 w-2 rounded-full bg-green-500" />
-                    </div>
-                    <span className="text-muted-foreground">Exclusive to your brand</span>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+  {/* USAGE ANALYTICS - COLLAPSIBLE */}
+<details className="group" open>
+  <summary className="cursor-pointer list-none">
+    <Card className="border-border bg-card hover:bg-muted/50 transition-colors">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Usage Analytics
+          </span>
+          <span className="text-xs text-muted-foreground group-open:rotate-180 transition-transform">▼</span>
+        </CardTitle>
+      </CardHeader>
+    </Card>
+  </summary>
+  <CardContent className="pt-3 space-y-4">
+    {/* Key Metrics Grid */}
+    <div className="grid grid-cols-2 gap-3">
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Total Uses</div>
+        <div className="text-2xl font-bold">{ipAsset.usageCount || 0}</div>
+        <div className="text-xs text-muted-foreground">products</div>
+      </div>
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Total Earnings</div>
+        <div className="text-2xl font-bold text-green-500">
+          ${ipAsset.revenuePool?.accumulatedRevenue?.toFixed(2) || '0.00'}
+        </div>
+        <div className="text-xs text-muted-foreground">all-time</div>
+      </div>
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Avg per Product</div>
+        <div className="text-2xl font-bold">
+          ${ipAsset.usageCount > 0 ? (ipAsset.revenuePool?.accumulatedRevenue / ipAsset.usageCount).toFixed(2) : '0.00'}
+        </div>
+        <div className="text-xs text-muted-foreground">per use</div>
+      </div>
+      
+      <div className="p-3 rounded-lg bg-muted/50 border border-border">
+        <div className="text-xs text-muted-foreground mb-1">Units Sold</div>
+        <div className="text-2xl font-bold">
+          {ipAsset.totalUnitsSold || 0}
+        </div>
+        <div className="text-xs text-muted-foreground">across all products</div>
+      </div>
+    </div>
 
-            {/* Usage Analytics */}
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-primary" />
-                  Usage Analytics
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Total Uses</span>
-                  <span className="font-semibold text-foreground">{ipAsset.usageCount} products</span>
+    <Separator className="bg-border my-3" />
+
+    {/* Revenue Split Info */}
+    <div className="p-3 rounded-lg bg-muted/50 border border-border">
+      <div className="text-xs text-muted-foreground mb-2">Revenue Split (On-Chain)</div>
+      <div className="flex justify-between text-sm font-semibold mb-1">
+        <span>Creator</span><span>80%</span>
+      </div>
+      <div className="flex justify-between text-sm opacity-50">
+        <span>Platform</span><span>20%</span>
+      </div>
+    </div>
+
+    <Separator className="bg-border my-3" />
+
+    {/* Products Using This IP */}
+    {ipAsset.usageCount > 0 ? (
+      <div className="space-y-2">
+        <div className="text-sm font-semibold flex items-center justify-between">
+          <span>Products Using This IP</span>
+          <Badge variant="secondary">{ipAsset.usageCount}</Badge>
+        </div>
+        <div className="space-y-1 max-h-[200px] overflow-y-auto">
+          {ipAsset.products?.map((product) => (
+            <button
+              key={product.id}
+              onClick={() => window.open(`/products/${product.id}`, '_blank')}
+              className="w-full p-2 rounded bg-muted/30 hover:bg-muted/50 transition-colors text-left flex items-center justify-between group"
+            >
+              <div className="flex items-center gap-2">
+                {product.thumbnailUrl && (
+                  <img 
+                    src={product.thumbnailUrl} 
+                    alt={product.title}
+                    className="w-8 h-8 rounded object-cover"
+                  />
+                )}
+                <div>
+                  <div className="text-sm font-medium truncate max-w-[180px]">
+                    {product.title}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {product.sales || 0} sales · ${product.price}
+                  </div>
                 </div>
-                {formData.isPublic && (
-                  <>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Total Earnings</span>
-                      <span className="font-semibold text-green-500">${ipAsset.earnings.toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Avg per Product</span>
-                      <span className="font-semibold text-foreground">
-                        ${ipAsset.usageCount > 0 ? (ipAsset.earnings / ipAsset.usageCount).toFixed(2) : '0.00'}
-                      </span>
-                    </div>
-                  </>
-                )}
-                
-                <Separator className="bg-border my-3" />
-                
-                {/* Potential Earnings */}
-                {formData.isPublic ? (
-                  <div className="p-3 rounded-lg bg-gradient-to-br from-blue-500/10 to-purple-500/10 border border-blue-500/20">
-                    <div className="text-xs text-muted-foreground mb-1">Potential Monthly Earnings</div>
-                    <div className="text-2xl font-bold text-foreground">
-                      ${(formData.licensingFee * Math.max(ipAsset.usageCount, 10)).toFixed(2)}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Based on {Math.max(ipAsset.usageCount, 10)} uses per month
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3 rounded-lg bg-muted/50 border border-border">
-                    <div className="text-xs text-muted-foreground mb-1">Cost Savings</div>
-                    <div className="text-2xl font-bold text-green-500">
-                      ${(2.50 * ipAsset.usageCount).toFixed(2)}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Saved by keeping IP private (vs $2.50/use)
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              </div>
+              <span className="text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                View →
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div className="p-4 text-center border-2 border-dashed rounded-lg">
+        <p className="text-sm text-muted-foreground">
+          No products using this IP yet
+        </p>
+      </div>
+    )}
 
-            {/* IP Status Info */}
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="text-lg">Status Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Approval Status</span>
-                  <Badge className={
-                    ipAsset.status === 'approved' ? 'bg-green-600' :
-                    ipAsset.status === 'pending' ? 'bg-yellow-600' : 'bg-red-600'
-                  }>
-                    {ipAsset.status === 'approved' ? 'Approved' :
-                     ipAsset.status === 'pending' ? 'Pending Review' : 'Rejected'}
-                  </Badge>
-                </div>
-                
-                {ipAsset.status === 'pending' && formData.isPublic && (
-                  <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-                    <p className="text-xs text-muted-foreground">
-                      Your IP is currently under review. You'll be notified once it's approved.
-                      Typical review time: 24-48 hours.
-                    </p>
-                  </div>
-                )}
-                
-                {ipAsset.status === 'rejected' && (
-                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
-                    <p className="text-xs text-muted-foreground">
-                      This IP was rejected. Please review our guidelines and upload a new version
-                      that meets our quality standards.
-                    </p>
-                  </div>
-                )}
-                
-                {ipAsset.status === 'approved' && formData.isPublic && (
-                  <div className="p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
-                    <p className="text-xs text-muted-foreground">
-                      ✓ This IP is approved and available in the global library.
-                    </p>
-                  </div>
-                )}
-                
-                {!formData.isPublic && (
-                  <div className="p-3 bg-gray-500/10 border border-gray-500/20 rounded-lg">
-                    <p className="text-xs text-muted-foreground">
-                      🔒 This IP is private. Only you can see and use it.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+    {/* Performance Insights */}
+    {ipAsset.usageCount > 0 && (
+      <>
+        <Separator className="bg-border my-3" />
+        <div className="space-y-2">
+          <div className="text-sm font-semibold">Performance Insights</div>
+          <div className="space-y-2 text-sm">
+            {ipAsset.revenuePool?.accumulatedRevenue > 100 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-green-500/10 text-green-500">
+                <span>🎉</span>
+                <span>Top performer - Over $100 earned!</span>
+              </div>
+            )}
+            {ipAsset.usageCount >= 5 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-blue-500/10 text-blue-500">
+                <span>🔥</span>
+                <span>Popular IP - Used in {ipAsset.usageCount} products</span>
+              </div>
+            )}
+            {ipAsset.usageCount === 0 && (
+              <div className="flex items-center gap-2 p-2 rounded bg-yellow-500/10 text-yellow-500">
+                <span>💡</span>
+                <span>Tip: Lower your licensing fee to encourage adoption</span>
+              </div>
+            )}
           </div>
+        </div>
+      </>
+    )}
+  </CardContent>
+</details>
+
+</div>
+
+
         </div>
 
         {/* Action Buttons */}

@@ -79,21 +79,25 @@ export async function POST(request) {
     // 2. Prepare IPFS URLs
     const imageUrl = imageCid.startsWith('ipfs://') ? imageCid : `ipfs://${imageCid}`;
 
+    // 3. Prepare Database Record
+    const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+
     // Create and upload only the ARC3 Metadata JSON
     const meta = createARC3Metadata({ 
         name, 
         description, 
         imageUrl, 
-        category, 
-        creator: user.walletAddress 
+        ipAssetId, // Pass the ID here
+        properties: { // Ensure you've updated the helper to accept a 'properties' object
+            category, 
+            creator: user.walletAddress 
+        }
     });
     
     const metaRes = await uploadJsonToPinata(meta, name + "_meta");
     const metadataHash = crypto.createHash("sha256").update(JSON.stringify(meta)).digest("base64");
 
-    // 3. Prepare Database Record
-    const ipAssetId = `ip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-
+    
 // 4. Create NFT Mint Transaction
     const params = await getTransactionParams();
     

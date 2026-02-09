@@ -1,192 +1,174 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
+import { ObjectId } from 'mongodb';
 
-// Get single IP asset details
 export async function GET(request, { params }) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const cookieToken = request.cookies.get('auth_token')?.value;
-    const token = authHeader?.substring(7) || cookieToken;
-    
-    if (!token) {
-      return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
-    }
-    
-    const decoded = verifyToken(token);
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-    
-const { id } = await params; // Keep the 'await' if using Next.js 15+
+    const { id } = await params;
     const { db } = await connectToDatabase();
 
-    // Flexible query to find by String ID, Mongo Object ID, or Numeric Asset ID
-    const query = {
-      $and: [
-        { ownerId: decoded.userId }, // Security: ensure user owns the asset
-        {
-          $or: [
-            { id: id },
-            { revenueTokenAssetId: !isNaN(id) ? Number(id) : null }
-          ].filter(q => q.revenueTokenAssetId !== null || q.id)
-        }
+    // Build match query supporting _id, id, and revenueTokenAssetId
+    const matchQuery = {
+      $or: [
+        { id: id },
+        { revenueTokenAssetId: parseInt(id) || -1 }
       ]
     };
-
-    const ipAsset = await db.collection("ip_assets").findOne(query);
     
+    // Add _id match if id is a valid ObjectId string
+    if (ObjectId.isValid(id)) {
+      matchQuery.$or.push({ _id: new ObjectId(id) });
+    }
+
+    // 1. Join IP with Revenue Pool (Blockchain Data)
+    const results = await db.collection('ip_assets').aggregate([
+      { $match: matchQuery },
+      {
+        $lookup: {
+          from: 'revenue_pools',
+          localField: 'id', 
+          foreignField: 'ipAssetId', 
+          as: 'revenuePool'
+        }
+      },
+      { $unwind: { path: '$revenuePool', preserveNullAndEmptyArrays: true } }
+    ]).toArray();
+
+    const ipAsset = results[0];
+
     if (!ipAsset) {
       return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
     }
-    
-    // Get ownership history
-    const ownershipHistory = await db.collection('ip_ownership_history')
-      .find({ ipAssetId: id })
-      .sort({ timestamp: -1 })
-      .toArray();
-    
-    // Get products using this IP
-    const products = await db.collection('products')
-      .find({ ipAssetId: id })
-      .toArray();
-    
+
+    // 2. Auth Logic: Determine if the visitor is the owner
+    const authHeader = request.headers.get('authorization');
+    const token = authHeader?.substring(7);
+    let isOwner = false;
+
+    if (token) {
+      try {
+        const decoded = verifyToken(token);
+        if (decoded?.userId === ipAsset.ownerId) {
+          isOwner = true;
+        }
+      } catch (e) { /* Invalid token, proceed as guest */ }
+    }
+
+    // 3. Data Integrity: BigInt to String conversion for JSON safety
+    if (ipAsset.revenueTokenAssetId) ipAsset.revenueTokenAssetId = String(ipAsset.revenueTokenAssetId);
+    if (ipAsset.revenuePool?.appId) ipAsset.revenuePool.appId = String(ipAsset.revenuePool.appId);
+
+    // 4. Usage Stats: Fetch history, products, and owner info
+const [ownershipHistory, products, owner] = await Promise.all([
+  db.collection('ip_ownership_history')
+    .find({ ipAssetId: String(ipAsset.id) })
+    .toArray(),
+  db.collection('products')
+    .find({ ipAssetId: String(ipAsset.id) })
+    .toArray(),
+  db.collection('users').findOne({ id: ipAsset.ownerId })
+]);
+
+// Add owner info to ipAsset (for creator button)
+if (owner) {
+  ipAsset.ownerName = owner.name || owner.username;
+  ipAsset.ownerUsername = owner.username;
+  ipAsset.ownerAvatar = owner.avatar || owner.profileImage;
+}
+
+// Calculate comprehensive stats
+ipAsset.usageCount = products.length;
+ipAsset.earnings = ipAsset.revenuePool?.accumulatedRevenue || 0;
+
+// Calculate total revenue from products using this IP
+const totalRevenue = products.reduce(
+  (sum, product) => sum + (product.totalRevenue || 0),
+  0
+);
+ipAsset.totalRevenue = totalRevenue;
+
+// Calculate average product price
+const avgPrice =
+  products.length > 0
+    ? products.reduce(
+        (sum, product) => sum + (product.price || 0),
+        0
+      ) / products.length
+    : 0;
+ipAsset.avgProductPrice = avgPrice;
+
+// Get view count (placeholder)
+ipAsset.viewCount =
+  ipAsset.viewCount || Math.floor(products.length * 12.5);
+
     return NextResponse.json({
+      success: true,
       ipAsset,
       ownershipHistory,
-      products
+      products,
+      isOwner // Gatekeeper state for 'Claim' button visibility
     });
+
   } catch (error) {
-    console.error('Get IP asset error:', error);
-    return NextResponse.json({ error: 'Failed to fetch IP asset' }, { status: 500 });
+    console.error("GET IP Error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
-// Update IP asset (licensing settings)
+// PUT - Update IP asset
 export async function PUT(request, { params }) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const cookieToken = request.cookies.get('auth_token')?.value;
-    const token = authHeader?.substring(7) || cookieToken;
-    
-    if (!token) {
-      return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
-    }
+    const token = request.cookies.get('auth_token')?.value;
+    if (!token) return NextResponse.json({ error: 'Auth required' }, { status: 401 });
     
     const decoded = verifyToken(token);
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
+    if (!decoded?.userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
-    const { name, description, licensable, licenseFeeUsd, tags, userTags, category, systemCategory, isPublic } = body;
-    
-    // Validate systemCategory if provided
-    const allowedCategories = ['artwork', 'logo', 'pattern', 'typography', 'photography', 'illustration', 'other'];
     
     const { db } = await connectToDatabase();
     
-    const ipAsset = await db.collection('ip_assets').findOne({
-      id,
+    // Build the match query - handle different ID formats
+    const matchQuery = {
+      $or: [
+        { id: id },
+        { revenueTokenAssetId: parseInt(id) || -1 }
+      ],
       ownerId: decoded.userId
-    });
+    };
+    
+    // Try ObjectId format if it's a valid ObjectId string
+    if (ObjectId.isValid(id)) {
+      matchQuery.$or.push({ _id: new ObjectId(id) });
+    }
+    
+    const ipAsset = await db.collection('ip_assets').findOne(matchQuery);
     
     if (!ipAsset) {
-      return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
+      return NextResponse.json({ error: 'IP not found or unauthorized' }, { status: 404 });
     }
     
-    const updateData = { updatedAt: new Date() };
-    if (name !== undefined) updateData.name = name;
-    if (description !== undefined) updateData.description = description;
-    if (licensable !== undefined) updateData.licensable = licensable;
-    if (licenseFeeUsd !== undefined) updateData.licenseFeeUsd = licenseFeeUsd;
-    
-    // Handle tags and userTags
-    if (userTags !== undefined) {
-      const normalizedTags = Array.isArray(userTags) 
-        ? userTags.map(t => String(t).trim().toLowerCase()).filter(Boolean)
-        : [];
-      updateData.userTags = normalizedTags;
-      updateData.tags = normalizedTags; // Keep both in sync
-    } else if (tags !== undefined) {
-      const normalizedTags = Array.isArray(tags) 
-        ? tags.map(t => String(t).trim().toLowerCase()).filter(Boolean)
-        : [];
-      updateData.tags = normalizedTags;
-      updateData.userTags = normalizedTags; // Keep both in sync
-    }
-    
-    // Handle category and systemCategory
-    if (systemCategory !== undefined && allowedCategories.includes(systemCategory.toLowerCase())) {
-      updateData.systemCategory = systemCategory.toLowerCase();
-      updateData.category = systemCategory.toLowerCase(); // Keep both in sync
-    } else if (category !== undefined && allowedCategories.includes(category.toLowerCase())) {
-      updateData.category = category.toLowerCase();
-      updateData.systemCategory = category.toLowerCase(); // Keep both in sync
-    }
-    
-    if (isPublic !== undefined) updateData.isPublic = isPublic;
-    
+    // Update the IP asset using the internal _id
     await db.collection('ip_assets').updateOne(
-      { id },
-      { $set: updateData }
+      { _id: ipAsset._id },
+      {
+        $set: {
+          name: body.name,
+          description: body.description,
+          category: body.category,
+          tags: body.tags,
+          licensingFee: body.licensingFee,
+          isPublic: body.isPublic,
+          updatedAt: new Date()
+        }
+      }
     );
     
-    const updated = await db.collection('ip_assets').findOne({ id });
-    
-    return NextResponse.json({ success: true, ipAsset: updated });
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Update IP asset error:', error);
-    return NextResponse.json({ error: 'Failed to update IP asset' }, { status: 500 });
-  }
-}
-
-// Delete IP asset
-export async function DELETE(request, { params }) {
-  try {
-    const authHeader = request.headers.get('authorization');
-    const cookieToken = request.cookies.get('auth_token')?.value;
-    const token = authHeader?.substring(7) || cookieToken;
-    
-    if (!token) {
-      return NextResponse.json({ error: 'Authorization required' }, { status: 401 });
-    }
-    
-    const decoded = verifyToken(token);
-    if (!decoded?.userId) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-    
-    const { id } = params;
-    const { db } = await connectToDatabase();
-    
-    const ipAsset = await db.collection('ip_assets').findOne({
-      id,
-      ownerId: decoded.userId
-    });
-    
-    if (!ipAsset) {
-      return NextResponse.json({ error: 'IP asset not found' }, { status: 404 });
-    }
-    
-    // Check if IP is used in any products
-    const productsUsingIP = await db.collection('products')
-      .find({ ipAssetId: id })
-      .toArray();
-    
-    if (productsUsingIP.length > 0) {
-      return NextResponse.json({ 
-        error: 'Cannot delete IP that is used in products',
-        productsCount: productsUsingIP.length 
-      }, { status: 400 });
-    }
-    
-    await db.collection('ip_assets').deleteOne({ id });
-    
-    return NextResponse.json({ success: true, message: 'IP asset deleted' });
-  } catch (error) {
-    console.error('Delete IP asset error:', error);
-    return NextResponse.json({ error: 'Failed to delete IP asset' }, { status: 500 });
+    console.error('IP update error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

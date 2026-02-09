@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 
 export default function ShopByIP({ items }) {
   if (!items?.length) return <p className="text-center text-gray-500">No IP assets found.</p>;
@@ -9,13 +10,21 @@ export default function ShopByIP({ items }) {
         // Find the creator from the stakeholders array provided in your schema
         const creator = asset.stakeholders?.find(s => s.role === 'creator') || asset.stakeholders?.[0];
 
+        // Use MongoDB _id or custom id field
+        const assetId = asset._id || asset.id;
+
         return (
-          <div key={asset.id} className="bg-gray-900 rounded-xl overflow-hidden border border-gray-800 hover:border-emerald-500 transition-all">
+          <Link 
+  key={asset.id} 
+  href={`/showroom/ip/${assetId}`}  // <-- Changed from /vault/ to /ip/
+  className="bg-gray-900 rounded-xl overflow-hidden border border-gray-800 hover:border-emerald-500 transition-all cursor-pointer group"
+>
+
             <div className="aspect-square relative">
               <img 
                 src={asset.imageUrl} 
                 alt={asset.name} 
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute top-2 right-2 bg-black/60 px-2 py-1 rounded text-xs uppercase tracking-widest text-emerald-400">
                 {asset.licensingTerms || 'Standard'}
@@ -23,7 +32,7 @@ export default function ShopByIP({ items }) {
             </div>
             
             <div className="p-4">
-              <h3 className="font-bold text-lg truncate">{asset.name}</h3>
+              <h3 className="font-bold text-lg truncate group-hover:text-emerald-400 transition-colors">{asset.name}</h3>
               <p className="text-gray-400 text-sm mb-4 line-clamp-2">{asset.description}</p>
               
               <div className="flex justify-between items-center pt-4 border-t border-gray-800">
@@ -33,9 +42,8 @@ export default function ShopByIP({ items }) {
                 </span>
               </div>
             </div>
-          </div>
+          </Link>
         );
-      })}
-    </div>
+      })}</div>
   );
 }

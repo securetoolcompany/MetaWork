@@ -1,15 +1,13 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useProductDialog } from '@/app/providers/ProductDialogProvider';
+import Link from 'next/link';
 
 const ITEMS_PER_PAGE = 12; // 4 cols x 3 rows
 
 export default function ShopByProduct({ items }) {
-  const { openProduct } = useProductDialog();
   const [page, setPage] = useState(1);
   const gridRef = useRef(null);
-
 
   const visibleItems = useMemo(
     () => (items?.filter((product) => product.isVisible === true) || []),
@@ -50,14 +48,13 @@ export default function ShopByProduct({ items }) {
     <div className="space-y-6 scroll-mt-16" ref={gridRef}>
       {/* Grid: 4 columns on desktop, 12 items max per page */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {pageItems.map((product) => (
-          <div
+                {pageItems.map((product) => (
+          <Link
             key={product.id || product._id?.toString()}
-            onClick={() =>
-              openProduct(product.id || product._id?.toString())
-            }
-            className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all cursor-pointer"
+            href={`/showroom/product/${product.id || product._id?.toString()}`}
+            className="bg-[#111] rounded-2xl overflow-hidden border border-white/5 flex flex-col h-full hover:border-emerald-500/30 transition-all cursor-pointer block"
           >
+
             {/* Image */}
             <div className="relative w-full pt-[100%] overflow-hidden">
               <img
@@ -96,20 +93,14 @@ export default function ShopByProduct({ items }) {
                   {product.catalogProductName?.split('|')[0] || 'Apparel'}
                 </span>
               </div>
-                <div className="mt-3">
-    <div className="mt-3">
-<div
-  className="w-full text-[18px] font-bold py-2 rounded-md bg-emerald-500 text-white text-center"
->
-  Details &amp; Ordering
-</div>
-</div>
-
-
-  </div>
-
+              
+              <div className="mt-3">
+                <div className="w-full text-[18px] font-bold py-2 rounded-md bg-emerald-500 text-white text-center">
+                  Details &amp; Ordering
+                </div>
+              </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 

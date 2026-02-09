@@ -67,21 +67,28 @@ function MyProductsInner() {
         }
 
         // --- Data Adapter: Map DB fields to UI expectations ---
-        const mappedProducts = (data.products || []).map(p => ({
-            ...p,
-            // UI expects 'name', DB has 'title'
-            name: p.title || 'Untitled Product',
-            // UI expects 'imageUrl', DB has 'ipUsages' (we use the first IP image as fallback)
-            imageUrl: p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
-            // UI expects 'baseProduct', DB has 'catalogProductName'
-            baseProduct: p.catalogProductName || 'Custom Product',
-            // Ensure numbers
-            price: parseFloat(p.price) || 0,
-            salesCount: p.salesCount || 0,
-            earnings: p.earnings || 0, // Not calculated in DB yet
-            status: p.status || 'draft',
-            isPublic: p.isPublic || false
-        }));
+const mappedProducts = (data.products || []).map(p => {
+  // 1. First, establish the ID
+  const internalId = p.id || p._id?.toString(); 
+  
+  // 2. Then return the full object
+  return {
+    ...p,
+    id: internalId, // Now 'id' is guaranteed for the UI
+    // UI expects 'name', DB has 'title'
+    name: p.title || 'Untitled Product',
+    // UI expects 'imageUrl'
+    imageUrl: p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
+    // UI expects 'baseProduct'
+    baseProduct: p.catalogProductName || 'Custom Product',
+    // Ensure numbers
+    price: parseFloat(p.price) || 0,
+    salesCount: p.salesCount || 0,
+    earnings: p.earnings || 0, 
+    status: p.status || 'draft',
+    isPublic: p.isPublic || false
+  };
+});
 
         setProducts(mappedProducts);
       } catch (err) {
@@ -237,7 +244,7 @@ function MyProductsInner() {
             <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {sortedProducts.map((product, index) => (
                 <Card
-                  key={product.id}
+                  key={product._id || product.id || `fallback-${index}`}
                   id={`product-card-${index}`}
                   className="group border-border bg-card hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
                 >

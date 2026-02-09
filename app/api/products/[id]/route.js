@@ -188,3 +188,53 @@ export async function GET(request, { params }) {
     );
   }
 }
+
+/**
+ * PATCH /api/products/[id]
+ * Update product fields
+ */
+export async function PATCH(request, { params }) {
+  try {
+    const { id } = await params;
+    const updates = await request.json();
+    const { db } = await connectToDatabase();
+
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
+    }
+
+    // Determine query filter (handle both raw ObjectId and string ID)
+    const filter = isValidObjectId(id) 
+      ? { $or: [{ _id: new ObjectId(id) }, { id: id }] }
+      : { id: id };
+
+    // Perform the update
+    const result = await db.collection('products').updateOne(
+      filter,
+      { 
+        $set: { 
+          ...updates, 
+          updatedAt: new Date() 
+        } 
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+    }
+
+    // CRITICAL: Return a valid JSON object so the frontend doesn't crash
+    return NextResponse.json({ 
+      success: true, 
+      message: 'Product updated successfully',
+      result 
+    });
+
+  } catch (error) {
+    console.error('❌ PATCH Error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to update product' },
+      { status: 500 }
+    );
+  }
+}

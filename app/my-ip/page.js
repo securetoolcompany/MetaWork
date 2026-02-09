@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Plus, CheckCircle, Clock, Loader2, Trash2, AlertTriangle, Wallet } from 'lucide-react';
 import algosdk from 'algosdk';
+import IPEditDialog from '@/components/ip/IPEditDialog';
 
 // Helper to prevent JSON stringify crashes on BigInts
 const bigintReplacer = (_key, value) =>
@@ -49,7 +50,9 @@ function MyIPPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-
+  const [selectedIP, setSelectedIP] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  
   // Minting Steps: 1 = Details, 2 = Stakeholders
   const [mintStep, setMintStep] = useState(1);
 
@@ -599,35 +602,67 @@ const handleCreateIP = async (e) => {
               <Card 
   key={ip.id} 
   className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted cursor-pointer"
-  // Use the Blockchain Asset ID (revenueTokenAssetId) instead of the Mongo ID
 onClick={() => {
-    // Priority: 1. Blockchain ID (Number), 2. Internal ID (String)
-    const identifier = ip.revenueTokenAssetId || ip.id;
-    
-    if (!identifier) {
-      return toast.error("Asset not ready for viewing");
-    }
-    
-    router.push(`/vault/${identifier}`);
-  }}
+  setSelectedIP(ip);        // Set the selected IP
+  setDialogOpen(true);      // Open the dialog
+}}
+
 >
   <div className="aspect-square relative bg-muted overflow-hidden">
 <img 
   src={(() => {
-    const url = ip.imageUrl || "";
-    // If it's already a full URL, just return it
-    if (url.startsWith('http')) return url;
-    // Otherwise, treat it as a CID and prepend your dedicated gateway
-    const cid = url.replace("ipfs://", "");
-    return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`;
+    // 1. Try multiple potential image sources
+    const rawUrl = ip.imageUrl || ip.ipAsset?.imageUrl || ip.image || "";
+    
+    // Debug logging (remove after fixing)
+    console.log('IP Image Debug:', { 
+      id: ip.id, 
+      rawUrl, 
+      fullIp: ip 
+    });
+    
+    // 2. Return placeholder if no URL
+    if (!rawUrl) return "/placeholder.png";
+    
+    // 3. Handle full web links (Cloudinary, IPFS gateways, etc)
+    if (rawUrl.startsWith('http')) return rawUrl;
+    
+    // 4. Handle IPFS protocol format
+    if (rawUrl.startsWith('ipfs://')) {
+      const cid = rawUrl.replace("ipfs://", "").split('?')[0];
+      return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${cid}`;
+    }
+    
+    // 5. Handle raw CID (no protocol prefix)
+    // Check if it looks like a valid IPFS CID (starts with Qm or b)
+    if (rawUrl.match(/^(Qm[a-zA-Z0-9]{44}|b[a-zA-Z2-7]{58})$/)) {
+      return `https://coffee-far-haddock-423.mypinata.cloud/ipfs/${rawUrl}`;
+    }
+    
+    // 6. If it contains 'cloudinary' anywhere, treat as Cloudinary URL
+    if (rawUrl.includes('cloudinary')) {
+      return rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
+    }
+    
+    // 7. Fallback to placeholder
+    console.warn('Image URL format not recognized:', rawUrl);
+    return "/placeholder.png";
   })()} 
   alt={ip.name || "Asset"} 
   onLoad={(e) => {
     e.currentTarget.classList.remove('opacity-0'); 
     e.currentTarget.classList.add('opacity-100');
   }}
+  onError={(e) => {
+    // Fallback to placeholder on error
+    console.error('Image failed to load:', e.currentTarget.src);
+    e.currentTarget.src = "/placeholder.png";
+    e.currentTarget.classList.remove('opacity-0'); 
+    e.currentTarget.classList.add('opacity-100');
+  }}
   className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
 />
+
     <div className="absolute top-2 right-2 flex gap-1">
       {getStatusBadge(ip)}
     </div>
@@ -649,24 +684,18 @@ onClick={() => {
     
     {/* Add action buttons */}
     <div className="mt-3 flex gap-2">
-      <Button 
-        size="sm" 
-        variant="outline" 
-        className="flex-1"
-        onClick={(e) => {
-  e.stopPropagation();
-  // Try the blockchain ID first, then fall back to the MongoDB ID
-  const identifier = ip.revenueTokenAssetId || ip.id || ip._id;
-  
-  if (!identifier) {
-    return toast.error("Asset identifier not found");
-  }
-  
-  router.push(`/vault/${identifier}`);
-}}
-      >
-        View Details
-      </Button>
+<Button 
+  size="sm" 
+  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold"
+  onClick={(e) => {
+    e.stopPropagation();
+    setSelectedIP(ip);
+    setDialogOpen(true);
+  }}
+>
+  View Details
+</Button>
+
     </div>
   </CardContent>
 </Card>
@@ -674,6 +703,15 @@ onClick={() => {
             ))}
           </div>
         )}
+        {/* IP Edit Dialog */}
+{selectedIP && (
+  <IPEditDialog
+    ipAsset={selectedIP}
+    open={dialogOpen}
+    onOpenChange={setDialogOpen}
+  />
+)}
+
       </div>
     </div>
   );
