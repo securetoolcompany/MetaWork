@@ -33,6 +33,7 @@ function normalizeCategories(product) {
 }
 
 const PILLAR_CONFIG = {
+  
   ACCESSORIES: {
     title: 'Accessories & Apparel',
     description:
@@ -94,6 +95,58 @@ const PILLAR_CONFIG = {
     allowedCategories: ['Backpacks', 'School', 'Schoolwear'],
   },
 };
+
+// ===== IP ASSET CATEGORIES & FILTERS =====
+const IP_CATEGORIES = [
+  { value: 'anime-cartoons', label: 'Anime & Cartoons', icon: '🎨' },
+  { value: 'combat-sports', label: 'Combat Sports', icon: '🥊' },
+  { value: 'clubs-organizations', label: 'Clubs & Organizations', icon: '🏢' },
+  { value: 'photography', label: 'Photography', icon: '📸' },
+  { value: 'nature', label: 'Nature', icon: '🌿' },
+  { value: 'wildlife', label: 'Wildlife', icon: '🦁' },
+  { value: 'water', label: 'Water', icon: '🌊' },
+  { value: 'people', label: 'People', icon: '👥' },
+  { value: 'landscapes', label: 'Landscapes', icon: '🏞️' },
+  { value: 'urban', label: 'Urban', icon: '🌆' },
+  { value: 'mountains-hills', label: 'Mountains & Hills', icon: '⛰️' },
+  { value: 'animals', label: 'Animals', icon: '🐾' },
+  { value: 'plants', label: 'Plants', icon: '🌱' },
+  { value: 'drawings-paintings', label: 'Drawings & Paintings', icon: '🖼️' },
+];
+
+// Extract unique categories and tags from IP assets
+function extractIPFilters(ipAssets) {
+  const categories = new Set();
+  const tags = new Set();
+  
+  ipAssets.forEach(asset => {
+    // Handle category (can be string or comma-separated)
+    if (asset.category) {
+      const cats = typeof asset.category === 'string' 
+        ? asset.category.split(',').map(c => c.trim()) 
+        : Array.isArray(asset.category) 
+          ? asset.category 
+          : [asset.category];
+      cats.forEach(c => c && categories.add(c));
+    }
+    
+    // Handle tags (array or comma-separated string)
+    if (asset.tags) {
+      const assetTags = Array.isArray(asset.tags)
+        ? asset.tags
+        : typeof asset.tags === 'string'
+          ? asset.tags.split(',').map(t => t.trim())
+          : [];
+      assetTags.forEach(t => t && tags.add(t.toLowerCase()));
+    }
+  });
+  
+  return {
+    categories: Array.from(categories),
+    tags: Array.from(tags)
+  };
+}
+
 
 function PillarSection({ config, items, activeFilter, setFilter }) {
   const filtered = items.filter((p) => {
@@ -186,6 +239,13 @@ export default function ShowroomClient() {
     school: 'All',
   });
 
+  // IP Asset filters
+  const [ipFilters, setIpFilters] = useState({
+    activeCategories: [], // Changed to array
+    activeTag: [],
+  });
+
+
   useEffect(() => {
     const fetchShowroomData = async () => {
       try {
@@ -270,6 +330,80 @@ export default function ShowroomClient() {
       school: filterItems(PILLAR_CONFIG.SCHOOL.allowedCategories, 'school'),
     };
   }, [data.products, activeCategory]);
+
+    // Compute available IP filters and filtered IP assets
+  const ipData = useMemo(() => {
+    const filters = extractIPFilters(data.ipAssets);
+
+        // DEBUG: Log what we found
+    console.log('🔍 IP Assets Debug:', {
+      totalAssets: data.ipAssets.length,
+      sampleAsset: data.ipAssets[0],
+      extractedCategories: filters.categories,
+      extractedTags: filters.tags
+    });
+    
+    // Filter IP assets based on active filters
+    const filteredAssets = data.ipAssets.filter(asset => {
+      // Category filter - check if asset matches ANY selected category
+      if (ipFilters.activeCategories.length > 0) {
+        const assetCategories = typeof asset.category === 'string'
+          ? asset.category.split(',').map(c => c.trim())
+          : Array.isArray(asset.category)
+            ? asset.category
+            : [];
+        
+        // Asset must have at least one of the selected categories
+        const hasMatch = ipFilters.activeCategories.some(selectedCat => 
+          assetCategories.includes(selectedCat)
+        );
+        
+        if (!hasMatch) {
+          return false;
+        }
+      }
+
+      
+            // Tag filter - check if asset matches ANY selected tag
+      if (ipFilters.activeTag.length > 0) {
+        const assetTags = Array.isArray(asset.tags)
+          ? asset.tags
+          : typeof asset.tags === 'string'
+            ? asset.tags.split(',').map(t => t.trim())
+            : [];
+        
+        const normalizedTags = assetTags.map(t => 
+          typeof t === 'string' ? t.toLowerCase().trim() : ''
+        ).filter(Boolean);
+        
+        // Asset must have at least one of the selected tags
+        const hasMatch = ipFilters.activeTag.some(selectedTag => 
+          normalizedTags.includes(selectedTag.toLowerCase().trim())
+        );
+        
+        if (!hasMatch) {
+          return false;
+        }
+      }
+      
+      return true;
+    });
+    
+    console.log('🔍 Filtering Result:', {
+      activeCategories: ipFilters.activeCategories,
+      activeTag: ipFilters.activeTag,
+      totalAssets: data.ipAssets.length,
+      filteredCount: filteredAssets.length
+    });
+
+    return {
+      availableCategories: filters.categories,
+      availableTags: filters.tags,
+      filteredAssets: filteredAssets,
+    };
+  }, [data.ipAssets, ipFilters]);
+
+
 
   const stats = useMemo(() => {
     const productCreators = data.products
@@ -396,8 +530,41 @@ export default function ShowroomClient() {
           </div>
         )}
 
-        {activeTab === 'aisles' && <ShopByAisle items={data.aisles} />}
-        {activeTab === 'ip' && <ShopByIP items={data.ipAssets} />}
+                {activeTab === 'ip' && (
+          <ShopByIP 
+            items={ipData.filteredAssets}
+            categories={IP_CATEGORIES}
+            availableCategories={ipData.availableCategories}
+            availableTags={ipData.availableTags}
+            activeCategories={ipFilters.activeCategories}
+            activeTags={ipFilters.activeTag}
+            onCategoryToggle={(category) => 
+              setIpFilters(prev => ({
+                ...prev,
+                activeCategories: prev.activeCategories.includes(category)
+                  ? prev.activeCategories.filter(c => c !== category)
+                  : [...prev.activeCategories, category]
+              }))
+            }
+            onClearCategories={() =>
+              setIpFilters(prev => ({ ...prev, activeCategories: [] }))
+            }
+            onTagToggle={(tag) => 
+              setIpFilters(prev => ({
+                ...prev,
+                activeTag: prev.activeTag.includes(tag)
+                  ? prev.activeTag.filter(t => t !== tag)
+                  : [...prev.activeTag, tag]
+              }))
+            }
+            onClearTags={() =>
+              setIpFilters(prev => ({ ...prev, activeTag: [] }))
+            }
+          />
+        )}
+
+
+
       </div>
     </div>
   );
