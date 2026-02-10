@@ -18,6 +18,7 @@ export default function ShopByIP({
   onClearTags = () => {}
 }) {
 
+  const [tagQuery, setTagQuery] = useState('');
 
   const [page, setPage] = useState(1);
   const gridRef = useRef(null);
@@ -171,35 +172,49 @@ export default function ShopByIP({
             </div>
           )}
 
-          {/* Tag Filters */}
+                    {/* Tag search with autocomplete dropdown */}
           {availableTags.length > 0 && (
-            <div className="bg-[#0f172a] rounded-lg p-4 border border-white/10">
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
-                Popular Tags
-              </div>
-              <div className="space-y-1">
-                {availableTags.slice(0, 30).map((tag) => {
-                  const isActive = activeTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      onClick={() => onTagToggle(tag)}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs transition-all ${
-                        isActive
-                          ? 'bg-emerald-500 text-white font-semibold'
-                          : 'hover:bg-white/5 text-gray-400'
-                      }`}
-                    >
-                      #{tag}
-                    </button>
-                  );
-                })}
-                {availableTags.length > 30 && (
-                  <div className="px-3 py-2 text-[10px] text-gray-500 italic">
-                    +{availableTags.length - 30} more tags available
-                  </div>
-                )}
-              </div>
+            <div className="bg-[#0f172a] rounded-lg p-2 border border-white/10 relative">
+              <input
+                type="text"
+                value={tagQuery}
+                onChange={(e) => setTagQuery(e.target.value)}
+                placeholder="Search tags…"
+                className="w-full px-3 py-2 rounded-md bg-[#020617] border border-white/10 text-xs text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+
+              {/* Dropdown suggestions */}
+              {tagQuery.trim().length > 0 && (
+                <div className="absolute left-2 right-2 mt-1 max-h-56 overflow-y-auto rounded-md bg-[#020617] border border-white/10 shadow-xl z-30">
+                  {availableTags
+                    .filter((tag) =>
+                      tag
+                        .toLowerCase()
+                        .includes(tagQuery.toLowerCase().trim())
+                    )
+                    .slice(0, 8)
+                    .map((tag) => {
+                      const isActive = activeTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            onTagToggle(tag);
+                            setTagQuery(''); // collapse after selection
+                          }}
+                          className={`w-full text-left px-3 py-2 text-xs transition-all ${
+                            isActive
+                              ? 'bg-emerald-500 text-white font-semibold'
+                              : 'text-gray-200 hover:bg-white/5'
+                          }`}
+                        >
+                          #{tag}
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           )}
         </div>
