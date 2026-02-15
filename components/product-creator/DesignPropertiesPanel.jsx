@@ -141,8 +141,9 @@ export default function DesignPropertiesPanel({
               <Select value={selectedVariantId ? String(selectedVariantId) : ''} onValueChange={(val) => setSelectedVariantId(Number(val))}>
                 <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200"><SelectValue placeholder="Select Size" /></SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700 text-slate-200 max-h-[200px]">
-                  {variants.map((v) => (
-                    <SelectItem key={v.id || v.variant_id} value={String(v.id || v.variant_id)} className="text-xs">
+  {variants.map((v, index) => (
+    <SelectItem key={v.id || v.variant_id || index} value={String(v.id || v.variant_id || index)} className="text-xs">
+
                       <span className="flex justify-between w-full gap-4">
                         <span>{v.size} {v.color && `/ ${v.color}`}</span>
                         <span className="font-mono">${Number(v.retail_price || v.price).toFixed(2)}</span>

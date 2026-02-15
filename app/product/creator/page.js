@@ -14,6 +14,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
 import { sortSizes, cn } from "@/lib/utils";
+import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel'; // Adjust path
+import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel'; // Your provided component
 
 const CATEGORY_ID_MAP = {
   "Activewear": ["leggings", "sports bra", "athletic", "joggers", "active"],
@@ -57,6 +59,16 @@ function ProductCreatorInner() {
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
+
+  const [selectedIPs, setSelectedIPs] = useState([]);
+  const addIP = useCallback((ip) => {
+    setSelectedIPs(prev => [...prev, ip]);
+  }, []);
+  
+  const removeIP = useCallback((id) => {
+    setSelectedIPs(prev => prev.filter(ip => ip.id !== id));
+  }, []);
+
 
   useEffect(() => {
     const fetchCatalog = async () => {
@@ -243,6 +255,45 @@ function ProductCreatorInner() {
             </div>
           </main>
         )}
+        {step === 'design' && (
+  <div className="h-full flex bg-black">
+    {/* Left: IP Library */}
+    <div className="w-80 border-r border-zinc-800 shrink-0 hidden lg:block">
+      <IPLibraryPanel 
+        selectedIPs={selectedIPs}
+        onAddIP={addIP}
+        onRemoveIP={removeIP}
+        product={selectedBlank}
+      />
+    </div>
+    
+    {/* Center: Printful EDM */}
+    <div className="flex-1 min-h-0">
+      {edmLoading ? (
+        <div className="flex items-center justify-center h-full bg-black text-white">
+          <div className="text-center space-y-4">
+            <Loader2 className="animate-spin h-12 w-12 text-indigo-500 mx-auto" />
+            <p className="text-lg font-semibold">Loading Design Studio...</p>
+          </div>
+        </div>
+      ) : (
+        <div id="printful-designer-container" className="w-full h-full" />
+      )}
+    </div>
+    
+    {/* Right: Properties */}
+    <div className="w-80 border-l border-zinc-800 shrink-0">
+      <DesignPropertiesPanel
+        selectedIPs={selectedIPs}
+        onRemoveIP={removeIP}
+        product={selectedBlank}
+        baseProductPrice={selectedBlank?.variants?.[0]?.price || 0}
+      />
+    </div>
+  </div>
+)}
+
+
       </div>
 
 {/* --- REARRANGED SPECS INSPECTOR --- */}
