@@ -1,13 +1,13 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Wallet, Store, LogIn } from 'lucide-react';
+import { Wallet, Store, LogIn, LayoutDashboard, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import MobileSidebar from './MobileSidebar';
 import CartButton from '@/components/cart/CartButton';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
 import { useEffect } from 'react';
@@ -19,8 +19,10 @@ type HeaderProps = {
 
 export default function Header({ title }: HeaderProps) {
   const router = useRouter();
-  const { isAuthenticated, user } = useAuth();
+const { isAuthenticated, user, loading } = useAuth();
   const { accountAddress, isConnected, connect, isConnecting } = useWallet();
+  const pathname = usePathname();
+const isShowroom = pathname?.startsWith('/showroom');
 
   const truncateAddress = (address?: string) => {
     if (!address) return '';
@@ -47,6 +49,15 @@ export default function Header({ title }: HeaderProps) {
     }
   };
 
+console.log('Header Debug:', {
+  pathname,
+  isShowroom,
+  isAuthenticated,
+  isConnected,
+  user
+});
+
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
       <div className="grid h-16 grid-cols-[auto,minmax(0,1fr),auto] items-center px-4 md:px-8 gap-4">
@@ -64,19 +75,51 @@ export default function Header({ title }: HeaderProps) {
         </div>
 
         <div className="flex items-center gap-2 justify-end">
-          <Link href="/showroom" target="_blank">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
-            >
-              <Store className="h-4 w-4" />
-              <span className="hidden md:inline">Showroom</span>
-            </Button>
-          </Link>
+  {/* Dynamic button based on location and auth */}
+  {loading ? (
+    // Show nothing while loading (prevents flash)
+    <div className="w-[180px]" /> // Empty space to prevent layout shift
+  ) : isShowroom ? (
+    // On showroom: show Dashboard or Get Account button
+    isAuthenticated ? (
+      <Link href="/">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          <span className="hidden md:inline">Dashboard</span>
+        </Button>
+      </Link>
+    ) : (
+      <Link href="/register">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
+        >
+          <UserPlus className="h-4 w-4" />
+          <span className="hidden md:inline">Get a Free Creator Account</span>
+          <span className="md:hidden">Sign Up</span>
+        </Button>
+      </Link>
+    )
+  ) : (
+    // On dashboard: show Showroom button
+    <Link href="/showroom" target="_blank">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
+      >
+        <Store className="h-4 w-4" />
+        <span className="hidden md:inline">Showroom</span>
+      </Button>
+    </Link>
+  )}
 
-          <CartButton />
-
+  <CartButton />
           <div className="text-[10px] md:text-xs text-muted-foreground hidden md:block">
             Auth: {isAuthenticated ? '✓' : '✗'}
           </div>
