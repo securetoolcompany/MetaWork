@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Sparkles, User, ShoppingCart } from 'lucide-react';
+import { Sparkles, User, ShoppingCart, LayoutDashboard } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/lib/AuthContext';
 import { useState } from 'react';
 import CartDrawer from '@/components/cart/CartDrawer';
 
 export default function ShowroomNav() {
-const { cart } = useCart();
-const [drawerOpen, setDrawerOpen] = useState(false);
-const cartCount = cart?.itemCount || 0;
+  const { cart } = useCart();
+  const { isAuthenticated } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const cartCount = cart?.itemCount || 0;
 
   return (
     <>
@@ -40,16 +42,27 @@ const cartCount = cart?.itemCount || 0;
                   </Badge>
                 )}
               </Button>
-              <Link href="/">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <User className="w-4 h-4" />
-                  <span className="hidden md:inline">Creator Dashboard</span>
-                </Button>
-              </Link>
+
+              {isAuthenticated ? (
+                <Link href="/">
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <LayoutDashboard className="w-4 h-4" />
+                    <span className="hidden md:inline">Dashboard</span>
+                  </Button>
+                </Link>
+              ) : (
+                <Link href="/login">
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <User className="w-4 h-4" />
+                    <span className="hidden md:inline">Sign In</span>
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
       </nav>
+
       <CartDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </>
   );

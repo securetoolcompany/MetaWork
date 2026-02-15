@@ -260,7 +260,8 @@ export default function ShopByProduct({
                   {/* Image */}
                   <div className="relative w-full pt-[100%] overflow-hidden">
                     <img
-                      src={product.imageUrl || product.image}
+  src={product.images?.[0] || product.mockupImages?.[0] || product.imageUrl || product.image}
+
                       alt={product.name || product.title}
                       className="absolute inset-0 w-full h-full object-cover"
                       onError={(e) => {
