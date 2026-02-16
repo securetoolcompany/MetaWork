@@ -261,8 +261,34 @@ const initializeEDM = useCallback(async (extId, catId) => {
         toast.error('Design Maker error: ' + error);
         setEdmLoading(false);
       },
-      onTemplateSaved: (templateId) => {
-        console.log('💾 Template saved:', templateId);
+      onTemplateSaved: async (templateId) => {
+        console.log('💾 Template saved with ID:', templateId);
+        try {
+          // Save the design to your database
+          const response = await fetch('/api/products/save-design', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              templateId: templateId,
+              externalProductId: extId,
+              catalogProductId: catId,
+              blankProduct: selectedBlank,
+              selectedIPs: selectedIPs,
+              walletAddress: accountAddress
+            }),
+          });
+          
+          const data = await response.json();
+          if (response.ok) {
+            toast.success('Design saved successfully!');
+            console.log('✅ Design saved to database:', data);
+          } else {
+            throw new Error(data.error || 'Failed to save');
+          }
+        } catch (error) {
+          console.error('❌ Failed to save design:', error);
+          toast.error('Failed to save design: ' + error.message);
+        }
       }
     });
     
@@ -273,7 +299,7 @@ const initializeEDM = useCallback(async (extId, catId) => {
     toast.error('Failed to load designer: ' + e.message);
     setEdmLoading(false); 
   }
-}, [accountAddress]);
+}, [accountAddress, selectedBlank, selectedIPs]);
 
 
 

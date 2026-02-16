@@ -11,27 +11,40 @@ import IPLibraryDialog from './IPLibraryDialog';
  * IP Discovery Panel
  * Shows curated/trending IP and allows opening the full browser
  */
-export default function IPLibraryPanel({ onSelectIP, isConnected }) {
+export default function IPLibraryPanel({
+  onSelectIP,
+  onAddIP,
+  selectedIPs,
+  onRemoveIP,
+  product,
+  isConnected,
+}) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [trendingIPs, setTrendingIPs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Initial fetch for "Discovery" items
+  // normalize click handler
+  const handleClickIP = (ip) => {
+    console.log('🧩 IPLibraryPanel click:', ip);
+    if (onSelectIP) onSelectIP(ip);
+    else if (onAddIP) onAddIP(ip);
+  };
+
   useEffect(() => {
     const fetchTrending = async () => {
       try {
-        // Fetch a small batch of popular items
         const res = await fetch('/api/ip/library?limit=6');
         const data = await res.json();
         if (data.success) setTrendingIPs(data.ipAssets);
       } catch (e) {
-        console.error("Failed to load trending IP", e);
+        console.error('Failed to load trending IP', e);
       } finally {
         setLoading(false);
       }
     };
     fetchTrending();
   }, []);
+
 
   return (
     <div className="flex flex-col h-full bg-card border-r border-border">
@@ -68,7 +81,7 @@ export default function IPLibraryPanel({ onSelectIP, isConnected }) {
                 <div 
                   key={ip.id} 
                   className="group relative aspect-square bg-muted rounded-md overflow-hidden cursor-pointer border hover:border-primary/50 transition-all shadow-sm hover:shadow-md"
-                  onClick={() => onSelectIP(ip)}
+                  onClick={() => handleClickIP(ip)}
                 >
                   {ip.thumbnailUrl || ip.imageUrl ? (
                     <img 

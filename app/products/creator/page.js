@@ -14,6 +14,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { BlankProductCard } from '@/components/product-creator/BlankProductCard';
 import { sortSizes, cn } from "@/lib/utils";
+import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel'; // Adjust path
+import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel'; // Your provided component
 
 const CATEGORY_ID_MAP = {
   "Activewear": ["leggings", "sports bra", "athletic", "joggers", "active"],
@@ -43,8 +45,6 @@ const TOP_LEVEL_GROUPS = {
 };
 
 function ProductCreatorInner() {
-console.log('🚀 ProductCreatorInner component mounted!');
-
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
@@ -59,12 +59,57 @@ console.log('🚀 ProductCreatorInner component mounted!');
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
+  const hasInitializedRef = useRef(false);
 
-  // Load Printful EDM SDK
+  const [selectedIPs, setSelectedIPs] = useState([]);
+  
+ 
+const addIPToDesign = useCallback(
+  (ip) => {
+    console.log('🎨 addIPToDesign called with:', ip);
+
+    const instance = pfDesignMakerRef.current;
+    if (!instance) {
+      console.warn('⚠️ EDM not ready, aborting image send');
+      return;
+    }
+
+    const imageUrl = ip.imageUrl || ip.thumbnailUrl;
+    if (!imageUrl) {
+      console.warn('⚠️ No image URL for IP', ip);
+      return;
+    }
+
+    setSelectedIPs((prev) =>
+      prev.some((p) => p.id === ip.id) ? prev : [...prev, ip]
+    );
+
+    try {
+      console.log('📤 sendMessage setUrlImageLayer:', imageUrl);
+      instance.sendMessage({
+        event: 'setUrlImageLayer',
+        imageUrl,
+      });
+    } catch (err) {
+      console.error('❌ sendMessage failed:', err);
+      toast.error('Failed to add image to designer');
+    }
+  },
+  []
+);
+
+
+
+  
+  const removeIP = useCallback((id) => {
+    setSelectedIPs(prev => prev.filter(ip => ip.id !== id));
+  }, []);
+
+    // 🔥 ADD THIS: Load Printful EDM SDK
   useEffect(() => {
     console.log('🔧 Loading Printful EDM SDK...');
     const script = document.createElement('script');
-    script.src = 'https://files.cdn.printful.com/upload/edm-library/embed.js';
+    script.src = 'https://files.cdn.printful.com/embed/embed.js';
     script.async = true;
     script.onload = () => {
       console.log('✅ Printful EDM SDK loaded successfully');
@@ -141,88 +186,126 @@ console.log('🚀 ProductCreatorInner component mounted!');
     return list;
   }, [catalogProducts, selectedCategory, searchQuery]);
 
-  const initializeEDM = useCallback(async (extId, catId) => {
+const selectedBlankId = selectedBlank?.catalogProductId;
+
+// EDM init that does *not* depend on selectedBlank object
+const initializeEDM = useCallback(
+  async (extId, catId) => {
+    if (!extId || !catId || !accountAddress) return;
+
     console.log('🎨 Initializing EDM with:', { extId, catId, accountAddress });
     setEdmLoading(true);
-    
+
     try {
-      // Step 1: Get nonce
+      // Cleanup existing instance
+      if (pfDesignMakerRef.current) {
+        console.log('🧹 Cleaning up existing EDM instance...');
+        try {
+          if (typeof pfDesignMakerRef.current.destroy === 'function') {
+            pfDesignMakerRef.current.destroy();
+          }
+        } catch (e) {
+          console.warn('⚠️ Error destroying EDM:', e);
+        }
+        pfDesignMakerRef.current = null;
+      }
+
+      const container = document.getElementById('printful-designer-container');
+      if (container) container.innerHTML = '';
+
       console.log('📡 Fetching EDM nonce...');
       const res = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          externalProductId: extId, 
-          externalCustomerId: accountAddress 
+        body: JSON.stringify({
+          externalProductId: extId,
+          externalCustomerId: accountAddress,
         }),
       });
-      
+
       const json = await res.json();
       console.log('📦 Nonce response:', json);
-      
-      if (!res.ok) {
-        throw new Error(json.error || 'Failed to get nonce');
-      }
-      
-      // Step 2: Wait for SDK
+      if (!res.ok) throw new Error(json.error || 'Failed to get nonce');
+
       console.log('⏳ Waiting for PFDesignMaker SDK...');
-      const poll = (resolve, reject) => {
-        const sdk = window.PFDesignMaker;
-        if (sdk) {
-          console.log('✅ SDK found!');
-          resolve({ sdk });
-        } else {
-          setTimeout(() => poll(resolve, reject), 200);
-        }
-      };
-      
-      const { sdk } = await new Promise(poll);
-      
-      // Step 3: Check container exists
-      const container = document.getElementById('printful-designer-container');
-      console.log('📦 Container element:', container);
-      
-      if (!container) {
-        throw new Error('Container element not found');
-      }
-      
-      // Step 4: Initialize EDM
+      const { sdk } = await new Promise((resolve) => {
+        const poll = () => {
+          if (window.PFDesignMaker) {
+            console.log('✅ SDK found!');
+            resolve({ sdk: window.PFDesignMaker });
+          } else {
+            setTimeout(poll, 200);
+          }
+        };
+        poll();
+      });
+
+      const containerCheck = document.getElementById('printful-designer-container');
+      console.log('📦 Container element:', containerCheck);
+      if (!containerCheck) throw new Error('Container element not found');
+
       console.log('🚀 Creating EDM instance...');
-      pfDesignMakerRef.current = new sdk({
+      const instance = new sdk({
         elemId: 'printful-designer-container',
         nonce: String(json.nonce),
-        externalProductId: extId, 
+        externalProductId: extId,
         initProduct: { productId: catId },
-        onReady: () => { 
+        onReady: () => {
           console.log('✅ EDM Ready!');
-          setEdmLoading(false); 
+          setEdmLoading(false);
         },
         onError: (error) => {
           console.error('❌ EDM Error:', error);
           toast.error('Design Maker error: ' + error);
           setEdmLoading(false);
         },
-        onTemplateSaved: (templateId) => {
-          console.log('💾 Template saved:', templateId);
-        }
+        onTemplateSaved: async (templateId) => {
+          console.log('💾 Template saved with ID:', templateId);
+          // ... your save logic ...
+        },
       });
-      
-      console.log('✅ EDM instance created:', pfDesignMakerRef.current);
-      
-    } catch (e) { 
+
+      pfDesignMakerRef.current = instance;
+      // Optional: expose for debugging
+      window.PFDesignMakerInstance = instance;
+      console.log('✅ EDM instance created:', instance);
+    } catch (e) {
       console.error('❌ EDM initialization failed:', e);
       toast.error('Failed to load designer: ' + e.message);
-      setEdmLoading(false); 
+      setEdmLoading(false);
     }
-  }, [accountAddress]);
+  },
+  [accountAddress]
+);
 
-  useEffect(() => {
-    console.log('👀 Step changed:', step, { externalProductId, hasBlank: !!selectedBlank });
-    if (step === 'design' && externalProductId && selectedBlank) {
-      console.log('🎯 Triggering EDM initialization...');
-      initializeEDM(externalProductId, selectedBlank.catalogProductId);
-    }
-  }, [step, externalProductId, selectedBlank, initializeEDM]);
+// Initialize ONLY when entering design with a new blank
+useEffect(() => {
+  console.log('👀 EDM effect run', {
+    step,
+    externalProductId,
+    selectedBlankId,
+    hasInitialized: hasInitializedRef.current,
+  });
+
+  if (hasInitializedRef.current) return;
+
+  if (step === 'design' && externalProductId && selectedBlankId) {
+    hasInitializedRef.current = true;
+    console.log('🎯 Triggering EDM initialization (first time only)...');
+    initializeEDM(externalProductId, selectedBlankId);
+
+    const timeout = setTimeout(() => {
+      console.log('⏰ Timeout: Forcing loading to false after 5 seconds');
+      setEdmLoading(false);
+    }, 5000);
+
+    return () => clearTimeout(timeout);
+  }
+}, [step, externalProductId, selectedBlankId, initializeEDM]);
+
+
+
+
 
 
   return (
@@ -230,12 +313,21 @@ console.log('🚀 ProductCreatorInner component mounted!');
       {/* --- TOP HEADER --- */}
       <header className="h-16 border-b flex items-center justify-between px-6 bg-card z-50 shadow-sm relative">
         <div className="flex items-center gap-6">
-          <Button variant="outline" size="sm" onClick={() => setStep('catalog')} className="gap-2 border-zinc-800 hover:bg-zinc-800">
-            <ArrowLeft className="h-4 w-4" /> Exit
-          </Button>
-          <div className="h-8 w-px bg-zinc-800 hidden md:block" />
-          <h1 className="text-sm font-bold uppercase tracking-tight">Metawork</h1>
-        </div>
+  <Button
+    variant="outline"
+    size="sm"
+    onClick={() => {
+      setStep('catalog');
+      hasInitializedRef.current = false;
+    }}
+    className="gap-2 border-zinc-800 hover:bg-zinc-800"
+  >
+    <ArrowLeft className="h-4 w-4" /> Exit
+  </Button>
+  <div className="h-8 w-px bg-zinc-800 hidden md:block" />
+  <h1 className="text-sm font-bold uppercase tracking-tight">Metawork</h1>
+</div>
+
         <div className="hidden lg:flex items-center gap-8 text-white">
             <div className={cn("flex items-center gap-2 text-xs font-semibold", step === 'catalog' ? "opacity-100" : "opacity-40")}>
                 <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]">1</span>
@@ -321,20 +413,52 @@ console.log('🚀 ProductCreatorInner component mounted!');
             </div>
           </main>
         )}
-
         {step === 'design' && (
-          <div className="h-full w-full relative bg-black">
-            {edmLoading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50">
-                <div className="flex flex-col items-center gap-4">
-                  <Loader2 className="animate-spin h-10 w-10 text-indigo-500" />
-                  <p className="text-white font-bold">Loading Design Studio...</p>
-                </div>
-              </div>
-            )}
-            <div id="printful-designer-container" className="w-full h-full" />
+  <div className="h-full flex bg-black">
+    {/* Left: IP Library */}
+    <div className="w-80 border-r border-zinc-800 shrink-0 hidden lg:block">
+      <IPLibraryPanel 
+        selectedIPs={selectedIPs}
+        onIPClick={addIPToDesign}        
+        onRemoveIP={removeIP}
+        product={selectedBlank}
+        isConnected={true}
+      />
+    </div>
+    
+    {/* Center: Printful EDM */}
+    <div className="flex-1 min-h-0 relative">
+      {/* Loading overlay */}
+      {edmLoading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black text-white z-10">
+          <div className="text-center space-y-4">
+            <Loader2 className="animate-spin h-12 w-12 text-indigo-500 mx-auto" />
+            <p className="text-lg font-semibold">Loading Design Studio...</p>
           </div>
-        )}
+        </div>
+      )}
+      
+      {/* Container always exists, just hidden during loading */}
+      <div 
+        id="printful-designer-container" 
+        className="w-full h-full" 
+        style={{ visibility: edmLoading ? 'hidden' : 'visible' }}
+      />
+    </div>
+    
+    {/* Right: Properties */}
+    <div className="w-80 border-l border-zinc-800 shrink-0">
+      <DesignPropertiesPanel
+        selectedIPs={selectedIPs}
+        onRemoveIP={removeIP}
+        product={selectedBlank}
+        baseProductPrice={selectedBlank?.variants?.[0]?.price || 0}
+      />
+    </div>
+  </div>
+)}
+
+
 
       </div>
 
@@ -517,7 +641,13 @@ console.log('🚀 ProductCreatorInner component mounted!');
         <Button 
             size="xl" 
             className="w-full h-20 text-xl font-black bg-indigo-600 hover:bg-indigo-500 rounded-[2rem] uppercase tracking-tighter shadow-2xl shadow-indigo-600/30" 
-            onClick={() => { setSelectedBlank(inspectingProduct); setExternalProductId(uuidv4()); setStep('design'); setInspectingProduct(null); }}
+              onClick={() => {
+                setSelectedBlank(inspectingProduct);
+                setExternalProductId(uuidv4());
+                hasInitializedRef.current = false;
+                setStep('design');
+                setInspectingProduct(null);
+              }}
         >
           Enter Design Studio
         </Button>
