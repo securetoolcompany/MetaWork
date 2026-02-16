@@ -45,6 +45,9 @@ const TOP_LEVEL_GROUPS = {
 };
 
 function ProductCreatorInner() {
+console.log('🎨 ProductCreatorInner mounted');
+
+
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
@@ -69,14 +72,13 @@ const addIPToDesign = useCallback(
     console.log('🎨 addIPToDesign called with:', ip);
 
     const instance = pfDesignMakerRef.current;
-    if (!instance) {
-      console.warn('⚠️ EDM not ready, aborting image send');
-      return;
-    }
+    console.log('🎯 EDM instance present?', !!instance);
 
     const imageUrl = ip.imageUrl || ip.thumbnailUrl;
-    if (!imageUrl) {
-      console.warn('⚠️ No image URL for IP', ip);
+    console.log('🎯 imageUrl:', imageUrl);
+
+    if (!instance || !imageUrl) {
+      console.warn('⚠️ Cannot send to EDM', { hasInstance: !!instance, imageUrl });
       return;
     }
 
@@ -97,8 +99,6 @@ const addIPToDesign = useCallback(
   },
   []
 );
-
-
 
   
   const removeIP = useCallback((id) => {
@@ -190,14 +190,20 @@ const selectedBlankId = selectedBlank?.catalogProductId;
 
 // EDM init that does *not* depend on selectedBlank object
 const initializeEDM = useCallback(
+  
   async (extId, catId) => {
+
+console.log('🧪 initializeEDM entry', { extId, catId, accountAddress });
+if (!extId || !catId || !accountAddress) {
+  console.warn('🧪 initializeEDM early return', { extId, catId, accountAddress });
+  return;
+}
     if (!extId || !catId || !accountAddress) return;
 
     console.log('🎨 Initializing EDM with:', { extId, catId, accountAddress });
     setEdmLoading(true);
 
     try {
-      // Cleanup existing instance
       if (pfDesignMakerRef.current) {
         console.log('🧹 Cleaning up existing EDM instance...');
         try {
@@ -266,7 +272,6 @@ const initializeEDM = useCallback(
       });
 
       pfDesignMakerRef.current = instance;
-      // Optional: expose for debugging
       window.PFDesignMakerInstance = instance;
       console.log('✅ EDM instance created:', instance);
     } catch (e) {
@@ -278,7 +283,6 @@ const initializeEDM = useCallback(
   [accountAddress]
 );
 
-// Initialize ONLY when entering design with a new blank
 useEffect(() => {
   console.log('👀 EDM effect run', {
     step,
@@ -302,11 +306,6 @@ useEffect(() => {
     return () => clearTimeout(timeout);
   }
 }, [step, externalProductId, selectedBlankId, initializeEDM]);
-
-
-
-
-
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">

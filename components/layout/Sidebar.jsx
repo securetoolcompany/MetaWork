@@ -36,7 +36,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'My IP', href: '/my-ip', icon: Images },
   { name: 'Claim Revenue', href: '/claim', icon: Coins },
-  { name: 'Product Creator', href: '/product/creator', icon: Wand2 },
+  { name: 'Product Creator', href: '/products/creator', icon: Wand2 },
   { name: 'My Products', href: '/my-products', icon: Package },
   { name: 'Promotions', href: '/promotions', icon: Tag },
   { name: 'Profile Settings', href: '/profile-settings', icon: User },
