@@ -150,11 +150,30 @@ function ProductCreatorInner() {
     return list;
   }, [catalogProducts, selectedCategory, searchQuery]);
 
-  const initializeEDM = useCallback(async (extId, catId) => {
+const initializeEDM = useCallback(async (extId, catId) => {
   console.log('🎨 Initializing EDM with:', { extId, catId, accountAddress });
   setEdmLoading(true);
   
   try {
+    // 🔥 STEP 0: Destroy existing instance if it exists
+    if (pfDesignMakerRef.current) {
+      console.log('🧹 Cleaning up existing EDM instance...');
+      try {
+        if (typeof pfDesignMakerRef.current.destroy === 'function') {
+          pfDesignMakerRef.current.destroy();
+        }
+        pfDesignMakerRef.current = null;
+      } catch (e) {
+        console.warn('⚠️ Error destroying EDM:', e);
+      }
+    }
+    
+    // Clear the container
+    const container = document.getElementById('printful-designer-container');
+    if (container) {
+      container.innerHTML = '';
+    }
+    
     // Step 1: Get nonce
     console.log('📡 Fetching EDM nonce...');
     const res = await fetch('/api/printful/edm-nonce', {
@@ -188,10 +207,10 @@ function ProductCreatorInner() {
     const { sdk } = await new Promise(poll);
     
     // Step 3: Check container exists
-    const container = document.getElementById('printful-designer-container');
-    console.log('📦 Container element:', container);
+    const containerCheck = document.getElementById('printful-designer-container');
+    console.log('📦 Container element:', containerCheck);
     
-    if (!container) {
+    if (!containerCheck) {
       throw new Error('Container element not found');
     }
     
@@ -200,7 +219,7 @@ function ProductCreatorInner() {
     pfDesignMakerRef.current = new sdk({
       elemId: 'printful-designer-container',
       nonce: String(json.nonce),
-      externalProductId: extId, 
+      externalProductId: extId,
       initProduct: { productId: catId },
       onReady: () => { 
         console.log('✅ EDM Ready!');
@@ -226,11 +245,23 @@ function ProductCreatorInner() {
 }, [accountAddress]);
 
 
-  useEffect(() => {
-    if (step === 'design' && externalProductId && selectedBlank) {
-      initializeEDM(externalProductId, selectedBlank.catalogProductId);
-    }
-  }, [step, externalProductId, selectedBlank, initializeEDM]);
+
+useEffect(() => {
+  if (step === 'design' && externalProductId && selectedBlank) {
+    console.log('🎯 Triggering EDM initialization...');
+    initializeEDM(externalProductId, selectedBlank.catalogProductId);
+    
+    // Fallback: Force show after 5 seconds even if onReady doesn't fire
+    const timeout = setTimeout(() => {
+      console.log('⏰ Timeout: Forcing loading to false after 5 seconds');
+      setEdmLoading(false);
+    }, 5000);
+    
+    return () => clearTimeout(timeout);
+  }
+}, [step, externalProductId, selectedBlank, initializeEDM]);
+
+
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">

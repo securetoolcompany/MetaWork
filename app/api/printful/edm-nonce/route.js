@@ -8,6 +8,13 @@ export async function POST(req) {
     let origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL;
     origin = origin.trim().replace(/\/$/, ""); 
 
+    console.log('🔐 Nonce Request:', {
+      externalProductId,
+      externalCustomerId,
+      origin,
+      hasApiKey: !!process.env.PRINTFUL_API_KEY
+    });
+
     const response = await fetch('https://api.printful.com/embedded-designer/nonces', {
       method: 'POST',
       headers: {
@@ -23,13 +30,28 @@ export async function POST(req) {
     });
 
     const data = await response.json();
-    if (!response.ok) return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
+    
+    console.log('📦 Printful Response:', {
+      status: response.status,
+      ok: response.ok,
+      data: data
+    });
+    
+    if (!response.ok) {
+      console.error('❌ Printful nonce error:', data);
+      return NextResponse.json({ error: data.error?.message || 'Handshake failed' }, { status: 400 });
+    }
 
     const token = data.result?.nonce?.nonce;
-    if (!token) return NextResponse.json({ error: 'Token path mismatch' }, { status: 500 });
+    if (!token) {
+      console.error('❌ No nonce in response:', data);
+      return NextResponse.json({ error: 'Token path mismatch' }, { status: 500 });
+    }
 
+    console.log('✅ Nonce generated:', token.substring(0, 10) + '...');
     return NextResponse.json({ nonce: token, origin: origin });
   } catch (error) {
+    console.error('❌ Nonce API error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
