@@ -45,9 +45,6 @@ const TOP_LEVEL_GROUPS = {
 };
 
 function ProductCreatorInner() {
-console.log('🎨 ProductCreatorInner mounted');
-
-
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
@@ -65,9 +62,24 @@ console.log('🎨 ProductCreatorInner mounted');
   const hasInitializedRef = useRef(false);
 
   const [selectedIPs, setSelectedIPs] = useState([]);
-  
  
-const addIPToDesign = useCallback(
+    useEffect(() => {
+      setSelectedIPs([]);
+    }, [selectedBlank, externalProductId, step]);  // ✅ Uses your actual states
+
+        // 👇 NEW: Fallback timer useEffect
+    useEffect(() => {
+      if (step === 'design' && edmLoading) {
+        const timer = setTimeout(() => {
+          console.log('⏱️ Fallback: Force-hiding spinner');
+          setEdmLoading(false);
+        }, 2500);
+        return () => clearTimeout(timer);
+      }
+    }, [step, edmLoading]);  // ✅ Fresh closure
+
+
+  const addIPToDesign = useCallback(
   (ip) => {
     console.log('🎨 addIPToDesign called with:', ip);
 
@@ -297,13 +309,6 @@ useEffect(() => {
     hasInitializedRef.current = true;
     console.log('🎯 Triggering EDM initialization (first time only)...');
     initializeEDM(externalProductId, selectedBlankId);
-
-    const timeout = setTimeout(() => {
-      console.log('⏰ Timeout: Forcing loading to false after 5 seconds');
-      setEdmLoading(false);
-    }, 5000);
-
-    return () => clearTimeout(timeout);
   }
 }, [step, externalProductId, selectedBlankId, initializeEDM]);
 
