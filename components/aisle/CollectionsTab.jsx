@@ -590,7 +590,7 @@ export default function CollectionsTab({
             {allProducts.length === 0 ? (
                <div className="col-span-3 text-center py-8 text-muted-foreground">
                  <p>No products found.</p>
-                 <Button variant="link" onClick={() => window.open('/product/creator', '_blank')}>Create Products</Button>
+                 <Button variant="link" onClick={() => window.open('/products/creator', '_blank')}>Create Products</Button>
                </div>
             ) : (
               allProducts.map(product => {

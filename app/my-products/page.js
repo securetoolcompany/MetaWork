@@ -282,7 +282,7 @@ const mappedProducts = (data.products || []).map(p => {
                         <Edit className="h-3 w-3 sm:mr-1" />
                         <span className="hidden sm:inline">Edit</span>
                       </Button>
-                      <Link href={`/product/creator?productId=${product.id}`}>
+                      <Link href={`/products/creator?productId=${product.id}`}>
                         <Button size="sm" variant="outline" className="gap-1" title="Edit in Creator">
                           <Wand2 className="h-3 w-3" />
                           <span className="hidden sm:inline text-xs">Design</span>
@@ -336,7 +336,7 @@ const mappedProducts = (data.products || []).map(p => {
             <h3 className="text-xl font-semibold text-foreground mb-2">No products yet</h3>
             <p className="text-muted-foreground mb-6">Create your first product to get started</p>
             <div className="flex gap-3">
-              <Button onClick={() => router.push('/product/creator')}>
+              <Button onClick={() => router.push('/products/creator')}>
                 <Wand2 className="mr-2 h-4 w-4" />
                 Create with Printful
               </Button>

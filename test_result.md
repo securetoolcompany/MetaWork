@@ -131,7 +131,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-## user_problem_statement: "MetaWork Creator Hub - Printful EDM Integration. Implement product creation flow at /product/creator using Printful Embedded Design Maker with anonymous design mode, wallet-auth save, MongoDB-backed collections, and edit-from-card functionality."
+## user_problem_statement: "MetaWork Creator Hub - Printful EDM Integration. Implement product creation flow at /products/creator using Printful Embedded Design Maker with anonymous design mode, wallet-auth save, MongoDB-backed collections, and edit-from-card functionality."
 
 ## backend:
   - task: "Printful Catalog API"
@@ -217,14 +217,14 @@
   - task: "Product Creator Page"
     implemented: true
     working: true
-    file: "/app/app/product/creator/page.js"
+    file: "/app/app/products/creator/page.js"
     stuck_count: 0
     priority: "high"
     needs_retesting: false
     status_history:
         - working: true
         - agent: "main"
-        - comment: "Created /product/creator page with Printful catalog picker, EDM integration, anonymous design mode, auth-gated save, metadata form with categories/tags. Screenshot verified working."
+        - comment: "Created /products/creator page with Printful catalog picker, EDM integration, anonymous design mode, auth-gated save, metadata form with categories/tags. Screenshot verified working."
 
   - task: "My Products - Edit in Creator Button"
     implemented: true
@@ -236,7 +236,7 @@
     status_history:
         - working: "NA"
         - agent: "main"
-        - comment: "Added 'Edit in Creator' button (Wand2 icon) to product cards in both grid and list views. Links to /product/creator?productId=<id>."
+        - comment: "Added 'Edit in Creator' button (Wand2 icon) to product cards in both grid and list views. Links to /products/creator?productId=<id>."
 
   - task: "Collections Tab - MongoDB Sync"
     implemented: true
