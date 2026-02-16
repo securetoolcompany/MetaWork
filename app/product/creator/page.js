@@ -61,9 +61,40 @@ function ProductCreatorInner() {
   const [edmLoading, setEdmLoading] = useState(false);
 
   const [selectedIPs, setSelectedIPs] = useState([]);
-  const addIP = useCallback((ip) => {
-    setSelectedIPs(prev => [...prev, ip]);
-  }, []);
+const addIP = useCallback(async (ip) => {
+  console.log('🎨 Adding IP to design:', ip);
+  
+  // 1. Add to local state (for tracking)
+  setSelectedIPs(prev => [...prev, ip]);
+  
+  // 2. Upload to Printful EDM
+  if (pfDesignMakerRef.current && (ip.imageUrl || ip.thumbnailUrl)) {
+    try {
+      const imageUrl = ip.imageUrl || ip.thumbnailUrl;
+      console.log('📤 Sending image to EDM:', imageUrl);
+      
+      // Use sendMessage to add image to active placement
+      pfDesignMakerRef.current.sendMessage({ 
+        event: 'setUrlImageLayer', 
+        imageUrl: imageUrl
+      });
+      
+      console.log('✅ Image sent to EDM canvas');
+      toast.success(`Added ${ip.name} to design`);
+    } catch (error) {
+      console.error('❌ Failed to add image to EDM:', error);
+      toast.error('Failed to add image to designer');
+    }
+  } else {
+    console.warn('⚠️ EDM not ready or no image URL:', { 
+      hasEDM: !!pfDesignMakerRef.current, 
+      imageUrl: ip.imageUrl || ip.thumbnailUrl
+    });
+  }
+}, []);
+
+
+
   
   const removeIP = useCallback((id) => {
     setSelectedIPs(prev => prev.filter(ip => ip.id !== id));
@@ -367,6 +398,7 @@ useEffect(() => {
         selectedIPs={selectedIPs}
         onAddIP={addIP}
         onRemoveIP={removeIP}
+        onSelectIP={addIP}
         product={selectedBlank}
       />
     </div>
