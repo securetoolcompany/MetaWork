@@ -43,6 +43,8 @@ const TOP_LEVEL_GROUPS = {
 };
 
 function ProductCreatorInner() {
+console.log('🚀 ProductCreatorInner component mounted!');
+
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
@@ -57,6 +59,29 @@ function ProductCreatorInner() {
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
+
+  // Load Printful EDM SDK
+  useEffect(() => {
+    console.log('🔧 Loading Printful EDM SDK...');
+    const script = document.createElement('script');
+    script.src = 'https://files.cdn.printful.com/upload/edm-library/embed.js';
+    script.async = true;
+    script.onload = () => {
+      console.log('✅ Printful EDM SDK loaded successfully');
+      console.log('🔍 window.PFDesignMaker available:', !!window.PFDesignMaker);
+    };
+    script.onerror = () => {
+      console.error('❌ Failed to load Printful Design Maker');
+      toast.error('Failed to load Printful Design Maker');
+    };
+    document.body.appendChild(script);
+    
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const fetchCatalog = async () => {
@@ -117,35 +142,88 @@ function ProductCreatorInner() {
   }, [catalogProducts, selectedCategory, searchQuery]);
 
   const initializeEDM = useCallback(async (extId, catId) => {
+    console.log('🎨 Initializing EDM with:', { extId, catId, accountAddress });
     setEdmLoading(true);
+    
     try {
+      // Step 1: Get nonce
+      console.log('📡 Fetching EDM nonce...');
       const res = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ externalProductId: extId, externalCustomerId: accountAddress }),
+        body: JSON.stringify({ 
+          externalProductId: extId, 
+          externalCustomerId: accountAddress 
+        }),
       });
+      
       const json = await res.json();
-      const poll = (resolve) => {
-        const sdk = (window).PFDesignMaker;
-        if (sdk) resolve({ sdk });
-        else setTimeout(() => poll(resolve), 200);
+      console.log('📦 Nonce response:', json);
+      
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to get nonce');
+      }
+      
+      // Step 2: Wait for SDK
+      console.log('⏳ Waiting for PFDesignMaker SDK...');
+      const poll = (resolve, reject) => {
+        const sdk = window.PFDesignMaker;
+        if (sdk) {
+          console.log('✅ SDK found!');
+          resolve({ sdk });
+        } else {
+          setTimeout(() => poll(resolve, reject), 200);
+        }
       };
+      
       const { sdk } = await new Promise(poll);
+      
+      // Step 3: Check container exists
+      const container = document.getElementById('printful-designer-container');
+      console.log('📦 Container element:', container);
+      
+      if (!container) {
+        throw new Error('Container element not found');
+      }
+      
+      // Step 4: Initialize EDM
+      console.log('🚀 Creating EDM instance...');
       pfDesignMakerRef.current = new sdk({
         elemId: 'printful-designer-container',
         nonce: String(json.nonce),
         externalProductId: extId, 
         initProduct: { productId: catId },
-        onReady: () => { setEdmLoading(false); },
+        onReady: () => { 
+          console.log('✅ EDM Ready!');
+          setEdmLoading(false); 
+        },
+        onError: (error) => {
+          console.error('❌ EDM Error:', error);
+          toast.error('Design Maker error: ' + error);
+          setEdmLoading(false);
+        },
+        onTemplateSaved: (templateId) => {
+          console.log('💾 Template saved:', templateId);
+        }
       });
-    } catch (e) { setEdmLoading(false); }
+      
+      console.log('✅ EDM instance created:', pfDesignMakerRef.current);
+      
+    } catch (e) { 
+      console.error('❌ EDM initialization failed:', e);
+      toast.error('Failed to load designer: ' + e.message);
+      setEdmLoading(false); 
+    }
   }, [accountAddress]);
 
   useEffect(() => {
+    console.log('👀 Step changed:', step, { externalProductId, hasBlank: !!selectedBlank });
     if (step === 'design' && externalProductId && selectedBlank) {
+      console.log('🎯 Triggering EDM initialization...');
       initializeEDM(externalProductId, selectedBlank.catalogProductId);
     }
   }, [step, externalProductId, selectedBlank, initializeEDM]);
+
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">
@@ -243,6 +321,21 @@ function ProductCreatorInner() {
             </div>
           </main>
         )}
+
+        {step === 'design' && (
+          <div className="h-full w-full relative bg-black">
+            {edmLoading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50">
+                <div className="flex flex-col items-center gap-4">
+                  <Loader2 className="animate-spin h-10 w-10 text-indigo-500" />
+                  <p className="text-white font-bold">Loading Design Studio...</p>
+                </div>
+              </div>
+            )}
+            <div id="printful-designer-container" className="w-full h-full" />
+          </div>
+        )}
+
       </div>
 
 {/* --- REARRANGED SPECS INSPECTOR --- */}
