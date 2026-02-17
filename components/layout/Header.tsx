@@ -37,17 +37,28 @@ const isShowroom = pathname?.startsWith('/showroom');
   }, [isAuthenticated, user]);
 
   const handleWalletClick = async () => {
-    if (isConnected) {
-      toast.info('Wallet already connected');
-    } else if (isAuthenticated) {
+  if (isConnected) {
+    toast.info('Wallet connected!');
+    return;
+  } 
+  
+  if (isAuthenticated) {
+    try {
       const address = await connect();
       if (address) {
-        toast.success('Wallet connected!');
+        toast.success(`Wallet connected: ${truncateAddress(address)}`);
+      } else {
+        toast.error('Wallet connection failed');
       }
-    } else {
-      router.push('/login');
+    } catch (error) {
+      toast.error('Connection cancelled');
     }
-  };
+  } else {
+    toast.info('Sign in first to connect wallet');
+    router.push('/login');
+  }
+};
+
 
 console.log('Header Debug:', {
   pathname,
@@ -131,8 +142,9 @@ console.log('Header Debug:', {
               disabled={isConnecting}
               className={cn(
                 'text-xs md:text-sm',
-                isConnected ? 'bg-green-600 hover:bg-green-700' : ''
+                isConnected ? 'bg-green-600 hover:bg-green-700 border-green-500/50' : 'border-primary/50'
               )}
+              variant={isConnected ? "default" : "outline"}
             >
               <Wallet className="mr-2 h-4 w-4" />
               <span className="hidden sm:inline">
@@ -140,14 +152,14 @@ console.log('Header Debug:', {
                   ? 'Connecting...'
                   : isConnected
                   ? truncateAddress(accountAddress)
-                  : 'Connect Wallet'}
+                  : 'Connect to Mint'}
               </span>
               <span className="sm:hidden">
                 {isConnecting
                   ? '...'
                   : isConnected
-                  ? truncateAddress(accountAddress)
-                  : 'Connect'}
+                  ? 'Connected'
+                  : 'Mint'}
               </span>
             </Button>
           ) : (

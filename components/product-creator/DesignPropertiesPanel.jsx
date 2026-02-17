@@ -1,5 +1,9 @@
+"use client";
+
 import React, { useState, useEffect, useMemo } from 'react';
-import { Layers, Info, X, Loader2 } from 'lucide-react';
+import { 
+  Layers, Info, X, Loader2, Save  // 👈 Add Save here
+} from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
@@ -16,16 +20,53 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';  // 👈 Add Button
+import { toast } from 'sonner';  // 👈 Add toast
+
 
 export default function DesignPropertiesPanel({ 
   selectedIPs = [], 
   onRemoveIP, 
   product, 
-  baseProductPrice = 0
+  baseProductPrice = 0,
+  externalProductId
 }) {
   const [variants, setVariants] = useState([]);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [loadingVariants, setLoadingVariants] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+const handleSaveDraft = async () => {
+  setSaving(true);
+  try {
+    const res = await fetch('/api/products/save-draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        externalProductId,
+        printfulTemplateId: null, // we’ll fill from EDM later if needed
+        selectedIPs,
+        baseProduct: product,
+        name: product?.name,
+        costAnalysis,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Save failed');
+    }
+
+    toast.success(`Draft saved`, { description: data.externalProductId });
+  } catch (err) {
+    console.error(err);
+    toast.error(err.message || 'Save failed');
+  } finally {
+    setSaving(false);
+  }
+};
+
+
 
   useEffect(() => {
     setVariants([]);
@@ -158,12 +199,43 @@ export default function DesignPropertiesPanel({
            <span className="flex items-center gap-1">IP Licensing <TooltipProvider><Tooltip><TooltipTrigger><Info className="w-3 h-3 text-slate-600" /></TooltipTrigger><TooltipContent side="top" className="text-xs bg-slate-800 text-slate-300">Fees go directly to creators.</TooltipContent></Tooltip></TooltipProvider></span>
            <span>+${costAnalysis.ip.toFixed(2)}</span>
         </div>
-        <Separator className="bg-slate-700" />
-        <div className="flex justify-between items-center">
-           <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
-           <span className="text-sm font-bold text-slate-200 font-mono">${costAnalysis.total.toFixed(2)}</span>
-        </div>
+
+    <Separator className="bg-slate-700" />
+      <div className="flex justify-between items-center">
+        <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
+        <span className="text-sm font-bold text-slate-200 font-mono">${costAnalysis.total.toFixed(2)}</span>
       </div>
+
+
+        {/* 👇 NEW: Save Draft Button */}
+  <Separator className="my-4 bg-slate-700" />
+  <div className="space-y-2">
+    <Button 
+      onClick={handleSaveDraft}
+      disabled={saving || selectedIPs.length === 0}
+      className="w-full h-11 font-bold text-xs uppercase tracking-wider shadow-lg"
+      size="sm"
+    >
+      {saving ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Saving...
+        </>
+      ) : (
+        <>
+          <Save className="mr-2 h-4 w-4" />
+          Save Draft
+        </>
+      )}
+    </Button>
+    <p className={`text-xs text-center transition-opacity ${selectedIPs.length === 0 ? 'opacity-100' : 'opacity-50'}`}>
+      {selectedIPs.length === 0 
+        ? 'Add IP assets to enable saving' 
+        : 'Drafts appear in your dashboard'
+      }
+    </p>
+  </div>
+</div>
     </div>
   );
 }

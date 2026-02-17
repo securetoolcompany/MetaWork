@@ -16,6 +16,9 @@ import { BlankProductCard } from '@/components/product-creator/BlankProductCard'
 import { sortSizes, cn } from "@/lib/utils";
 import IPLibraryPanel from '@/components/product-creator/IPLibraryPanel'; // Adjust path
 import DesignPropertiesPanel from '@/components/product-creator/DesignPropertiesPanel'; // Your provided component
+import { Toaster } from 'sonner';
+
+import { useSearchParams } from 'next/navigation';
 
 const CATEGORY_ID_MAP = {
   "Activewear": ["leggings", "sports bra", "athletic", "joggers", "active"],
@@ -47,6 +50,9 @@ const TOP_LEVEL_GROUPS = {
 function ProductCreatorInner() {
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
+
+  const searchParams = useSearchParams();
+  const urlExternalProductId = searchParams.get('externalProductId');
 
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
@@ -202,28 +208,17 @@ const selectedBlankId = selectedBlank?.catalogProductId;
 
 // EDM init that does *not* depend on selectedBlank object
 const initializeEDM = useCallback(
-  
   async (extId, catId) => {
+    if (!extId || !catId) {
+      return;
+    }
 
-console.log('🧪 initializeEDM entry', { extId, catId, accountAddress });
-if (!extId || !catId || !accountAddress) {
-  console.warn('🧪 initializeEDM early return', { extId, catId, accountAddress });
-  return;
-}
-    if (!extId || !catId || !accountAddress) return;
-
-    console.log('🎨 Initializing EDM with:', { extId, catId, accountAddress });
     setEdmLoading(true);
 
     try {
       if (pfDesignMakerRef.current) {
-        console.log('🧹 Cleaning up existing EDM instance...');
-        try {
-          if (typeof pfDesignMakerRef.current.destroy === 'function') {
-            pfDesignMakerRef.current.destroy();
-          }
-        } catch (e) {
-          console.warn('⚠️ Error destroying EDM:', e);
+        if (typeof pfDesignMakerRef.current.destroy === 'function') {
+          pfDesignMakerRef.current.destroy();
         }
         pfDesignMakerRef.current = null;
       }
@@ -231,25 +226,21 @@ if (!extId || !catId || !accountAddress) {
       const container = document.getElementById('printful-designer-container');
       if (container) container.innerHTML = '';
 
-      console.log('📡 Fetching EDM nonce...');
       const res = await fetch('/api/printful/edm-nonce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           externalProductId: extId,
-          externalCustomerId: accountAddress,
+          externalCustomerId: accountAddress || 'guest',
         }),
       });
 
       const json = await res.json();
-      console.log('📦 Nonce response:', json);
       if (!res.ok) throw new Error(json.error || 'Failed to get nonce');
 
-      console.log('⏳ Waiting for PFDesignMaker SDK...');
       const { sdk } = await new Promise((resolve) => {
         const poll = () => {
           if (window.PFDesignMaker) {
-            console.log('✅ SDK found!');
             resolve({ sdk: window.PFDesignMaker });
           } else {
             setTimeout(poll, 200);
@@ -259,17 +250,15 @@ if (!extId || !catId || !accountAddress) {
       });
 
       const containerCheck = document.getElementById('printful-designer-container');
-      console.log('📦 Container element:', containerCheck);
       if (!containerCheck) throw new Error('Container element not found');
 
-      console.log('🚀 Creating EDM instance...');
       const instance = new sdk({
         elemId: 'printful-designer-container',
         nonce: String(json.nonce),
         externalProductId: extId,
         initProduct: { productId: catId },
         onReady: () => {
-          console.log('✅ EDM Ready!');
+          console.log('✅ EDM Ready!');  // ✅ Keep this
           setEdmLoading(false);
         },
         onError: (error) => {
@@ -279,21 +268,26 @@ if (!extId || !catId || !accountAddress) {
         },
         onTemplateSaved: async (templateId) => {
           console.log('💾 Template saved with ID:', templateId);
-          // ... your save logic ...
         },
       });
 
       pfDesignMakerRef.current = instance;
       window.PFDesignMakerInstance = instance;
-      console.log('✅ EDM instance created:', instance);
+
+      // Fallback timer
+      setTimeout(() => {
+        console.log('⏱️ Fallback: Force-hiding spinner');
+        setEdmLoading(false);
+      }, 2500);
     } catch (e) {
       console.error('❌ EDM initialization failed:', e);
       toast.error('Failed to load designer: ' + e.message);
       setEdmLoading(false);
     }
   },
-  [accountAddress]
+  [accountAddress]  // ✅ Dependency for nonce
 );
+
 
 useEffect(() => {
   console.log('👀 EDM effect run', {
@@ -457,6 +451,7 @@ useEffect(() => {
         onRemoveIP={removeIP}
         product={selectedBlank}
         baseProductPrice={selectedBlank?.variants?.[0]?.price || 0}
+        externalProductId={externalProductId}
       />
     </div>
   </div>
@@ -667,6 +662,7 @@ export default function ProductCreatorPage() {
   return (
     <Suspense fallback={<div className="h-screen flex items-center justify-center bg-black text-white">Loading...</div>}>
       <ProductCreatorInner />
+      <Toaster position="top-right" richColors />
     </Suspense>
   );
 }

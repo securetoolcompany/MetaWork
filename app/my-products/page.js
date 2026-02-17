@@ -1,5 +1,6 @@
 'use client';
 
+import React from "react";
 import { useState, useEffect, Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,7 @@ function MyProductsInner() {
         }
 
         // --- Data Adapter: Map DB fields to UI expectations ---
+// --- Data Adapter: Map DB fields to UI expectations ---
 const mappedProducts = (data.products || []).map(p => {
   // 1. First, establish the ID
   const internalId = p.id || p._id?.toString(); 
@@ -89,6 +91,7 @@ const mappedProducts = (data.products || []).map(p => {
     isPublic: p.isPublic || false
   };
 });
+
 
         setProducts(mappedProducts);
       } catch (err) {
@@ -282,7 +285,7 @@ const mappedProducts = (data.products || []).map(p => {
                         <Edit className="h-3 w-3 sm:mr-1" />
                         <span className="hidden sm:inline">Edit</span>
                       </Button>
-                      <Link href={`/products/creator?productId=${product.id}`}>
+                      <Link href={`/products/creator?productId=${product.externalProductId}`}>
                         <Button size="sm" variant="outline" className="gap-1" title="Edit in Creator">
                           <Wand2 className="h-3 w-3" />
                           <span className="hidden sm:inline text-xs">Design</span>
