@@ -21,7 +21,7 @@ import {
   Star
 } from 'lucide-react';
 
-export default function IPDetailsView({ ip, onBack, onSelect }) {
+export default function IPConsumerDialog({ ip, onBack, onSelect, ...props }) {
   if (!ip) return null;
 
   // Calculate stats
@@ -223,7 +223,7 @@ export default function IPDetailsView({ ip, onBack, onSelect }) {
                      <Button variant="outline" onClick={onBack}>
                         Keep Searching
                      </Button>
-                     <Button onClick={() => onSelect(ip)} className="bg-blue-600 hover:bg-blue-500 text-white gap-2">
+                     <Button onClick={() => onSelect?.(ip)} className="bg-blue-600 hover:bg-blue-500 text-white gap-2">
                         <Paintbrush className="h-4 w-4" />
                         Use This IP
                      </Button>

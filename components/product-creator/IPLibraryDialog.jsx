@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import { Search, Loader2, Image as ImageIcon, DollarSign, User, Filter, Globe, Lock, Store } from 'lucide-react';
 import { toast } from 'sonner';
-import IPDetailsView from './IPDetailsView'; // Import the new component
+import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
 
 export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConnected }) {
   const [activeTab, setActiveTab] = useState('global');
@@ -131,10 +131,16 @@ export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConn
         
         {/* Render DETAILS view if an IP is selected */}
         {viewingIP ? (
-          <IPDetailsView 
-            ip={viewingIP} 
-            onBack={() => setViewingIP(null)} 
-            onSelect={handleConfirmSelect} 
+          <IPConsumerDialog
+            ip={viewingIP}
+            open={!!viewingIP}
+            onOpenChange={(open) => {
+              if (!open) setViewingIP(null);
+            }}
+            onUseIP={(ipToUse) => {
+              onSelectIP?.(ipToUse);
+              setViewingIP(null);
+            }}
           />
         ) : (
           /* Render LIST view otherwise */

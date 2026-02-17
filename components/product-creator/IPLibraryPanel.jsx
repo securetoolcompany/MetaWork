@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Image as ImageIcon, Search, Plus, Sparkles, TrendingUp } from 'lucide-react';
-import IPLibraryDialog from './IPLibraryDialog';
+import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
+import IPLibraryDialog from '@/components/product-creator/IPLibraryDialog';
 
 console.log('🧩 ACTIVE IPLibraryPanel FILE LOADED');
 
@@ -19,14 +20,22 @@ export default function IPLibraryPanel({
   product,
   isConnected,
 }) {
-  console.log('🧩 IPLibraryPanel component loaded');
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [trendingIPs, setTrendingIPs] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [activeIP, setActiveIP] = useState(null);
+
+  const handleOpenDetails = (ip) => {
+    setActiveIP(ip);
+  };
+
+  const handleBackFromDetails = () => {
+    setActiveIP(null);
+  };
+
   const handleClickIP = (ip) => {
-    console.log('🧩 IPLibraryPanel handleClickIP:', ip);
     if (onIPClick) onIPClick(ip);
   };
 
@@ -80,7 +89,7 @@ export default function IPLibraryPanel({
                 <div
                   key={ip.id}
                   className="group relative aspect-square bg-muted rounded-md overflow-hidden cursor-pointer border hover:border-primary/50 transition-all shadow-sm hover:shadow-md"
-                  onClick={() => handleClickIP(ip)}
+                  onClick={() => handleOpenDetails(ip)}
                 >
                   {ip.thumbnailUrl || ip.imageUrl ? (
                     <img
@@ -116,6 +125,22 @@ export default function IPLibraryPanel({
         onSelectIP={handleClickIP}
         isConnected={isConnected}
       />
+
+      {activeIP && (
+      <div className="fixed inset-0 z-50 bg-black/50">
+        <div className="absolute inset-y-0 right-0 w-full md:w-[900px] bg-background shadow-xl">
+          <IPConsumerDialog
+            ip={activeIP}
+            onBack={handleBackFromDetails}
+            onSelect={(ipToUse) => {
+              // Use the same callback you already use to send IP to EDM
+              handleClickIP(ipToUse);
+              setActiveIP(null);
+            }}
+          />
+        </div>
+      </div>
+    )}
     </div>
   );
 }
