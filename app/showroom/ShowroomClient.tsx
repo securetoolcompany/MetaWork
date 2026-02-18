@@ -6,6 +6,7 @@ import ShopByProduct from '@/components/showroom/ShopByProduct';
 import ShopByAisle from '@/components/showroom/ShopByAisle';
 import ShopByIP from '@/components/showroom/ShopByIP';
 import ShowroomHero from '@/components/showroom/ShowroomHero';
+import ShowroomNav from '@/components/showroom/ShowroomNav';
 
 // === helpers and config (copied from old page.js) ===
 
@@ -331,6 +332,7 @@ export default function ShowroomClient() {
 
   return (
     <div className="min-h-screen bg-[#020617] text-white selection:bg-emerald-500/30">
+        <ShowroomNav />
         <ShowroomHero
     stats={stats}
     searchQuery={searchQuery}

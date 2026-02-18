@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
 import { toast } from 'sonner';
-import IPDetailsConsumerView from '@/components/product-creator/IPDetailsView';
+import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
 import {
   ArrowLeft, Shield, Lock, Wallet, Users,
   Coins, Loader2, AlertTriangle, Copy, Share2
@@ -111,7 +111,7 @@ export default function VaultPage({ params }) {
   if (!isOwner) {
     return (
       <div className="min-h-screen bg-background">
-        <IPDetailsConsumerView ip={ipAsset} onBack={() => window.history.back()} />
+        <IPConsumerDialog ip={ipAsset} onBack={() => window.history.back()} />
       </div>
     );
   }

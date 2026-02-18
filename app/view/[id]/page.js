@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import ProductDetailDialog from '@/components/showroom/ProductDetailDialog';
-import IPDetailsView from '@/components/product-creator/IPDetailsView'; // your IP consumer dialog
+import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
 import { Loader2, AlertTriangle } from 'lucide-react';
 
 export default function UnifiedView({ params }) {
@@ -72,7 +72,7 @@ export default function UnifiedView({ params }) {
 
   // IP path
   return (
-    <IPDetailsView
+    <IPConsumerDialog
       ip={asset}
       onBack={() => window.history.back()}
       onSelect={(ip) => {

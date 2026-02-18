@@ -17,8 +17,9 @@ import {
 import { Search, Loader2, Image as ImageIcon, DollarSign, User, Filter, Globe, Lock, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 
-export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConnected }) {
+export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConnected, initialIP, }) {
   const [activeTab, setActiveTab] = useState('global');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -29,15 +30,20 @@ export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConn
   const [categories, setCategories] = useState([]);
   const [creators, setCreators] = useState([]);
   
-  // NEW: Track which IP is being viewed in detail
+  // Track which IP is being viewed in detail
   const [viewingIP, setViewingIP] = useState(null);
 
   // Reset view when dialog closes
-  useEffect(() => {
-    if (!open) {
-      setViewingIP(null);
-    }
-  }, [open]);
+    useEffect(() => {
+      if (open && initialIP) {
+        // dialog just opened with a preselected IP from the panel
+        setViewingIP(initialIP);
+      }
+      if (!open) {
+        // dialog closed; clean up detail view
+        setViewingIP(null);
+      }
+    }, [open, initialIP]);
 
   // Fetch logic
   const fetchIPs = useCallback(async () => {
@@ -131,17 +137,25 @@ export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConn
         
         {/* Render DETAILS view if an IP is selected */}
         {viewingIP ? (
+        <>
+          {/* A11y-only title for this content */}
+          <VisuallyHidden>
+            <DialogHeader>
+              <DialogTitle>{viewingIP.name}</DialogTitle>
+              <DialogDescription>IP asset details</DialogDescription>
+            </DialogHeader>
+          </VisuallyHidden>
+
           <IPConsumerDialog
             ip={viewingIP}
-            open={!!viewingIP}
-            onOpenChange={(open) => {
-              if (!open) setViewingIP(null);
-            }}
-            onUseIP={(ipToUse) => {
+            onBack={() => setViewingIP(null)}
+            onSelect={(ipToUse) => {
               onSelectIP?.(ipToUse);
+              onOpenChange(false);
               setViewingIP(null);
             }}
           />
+        </>
         ) : (
           /* Render LIST view otherwise */
           <>

@@ -21,21 +21,22 @@ export default function IPLibraryPanel({
   isConnected,
 }) {
 
+    console.log('🧩 IPLibraryPanel RENDERED');
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [trendingIPs, setTrendingIPs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [activeIP, setActiveIP] = useState(null);
+  const [initialIP, setInitialIP] = useState(null);
+  const [setActiveIP] = useState(null);
 
   const handleOpenDetails = (ip) => {
-    setActiveIP(ip);
-  };
-
-  const handleBackFromDetails = () => {
-    setActiveIP(null);
+    setInitialIP(ip);
+    setIsDialogOpen(true);
   };
 
   const handleClickIP = (ip) => {
+    console.log('🧩 IPLibraryPanel handleClickIP:', ip);
     if (onIPClick) onIPClick(ip);
   };
 
@@ -118,29 +119,16 @@ export default function IPLibraryPanel({
         </div>
       </ScrollArea>
 
-      {/* The Full Browser Modal */}
-      <IPLibraryDialog
-        open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
-        onSelectIP={handleClickIP}
-        isConnected={isConnected}
-      />
-
-      {activeIP && (
-      <div className="fixed inset-0 z-50 bg-black/50">
-        <div className="absolute inset-y-0 right-0 w-full md:w-[900px] bg-background shadow-xl">
-          <IPConsumerDialog
-            ip={activeIP}
-            onBack={handleBackFromDetails}
-            onSelect={(ipToUse) => {
-              // Use the same callback you already use to send IP to EDM
-              handleClickIP(ipToUse);
-              setActiveIP(null);
-            }}
-          />
-        </div>
-      </div>
-    )}
+        <IPLibraryDialog
+          open={isDialogOpen}
+          onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) setInitialIP(null);
+          }}
+          onSelectIP={handleClickIP}
+          isConnected={isConnected}
+          initialIP={initialIP}
+        />
     </div>
   );
 }
