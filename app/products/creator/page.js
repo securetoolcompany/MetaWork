@@ -68,7 +68,9 @@ function ProductCreatorInner() {
   const hasInitializedRef = useRef(false);
 
   const [selectedIPs, setSelectedIPs] = useState([]);
- 
+  const [showNameDialog, setShowNameDialog] = useState(false); 
+  const [pendingTitle, setPendingTitle] = useState('');
+  
     useEffect(() => {
       setSelectedIPs([]);
     }, [selectedBlank, externalProductId, step]);  // ✅ Uses your actual states
@@ -115,13 +117,55 @@ function ProductCreatorInner() {
       toast.error('Failed to add image to designer');
     }
   },
-  []
+  [pfDesignMakerRef]
 );
 
   
   const removeIP = useCallback((id) => {
-    setSelectedIPs(prev => prev.filter(ip => ip.id !== id));
-  }, []);
+    setSelectedIPs(prev => {
+      const newIPs = prev.filter(ip => ip.id !== id);
+      // Sync EDM immediately after filtering
+      syncEDMLayers(newIPs);
+      return newIPs;
+    });
+  }, [syncEDMLayers]);
+
+
+    // 🔥 NEW: Sync EDM layers to match selectedIPs (add/re-add remaining ones)
+const syncEDMLayers = useCallback((currentIPs) => {
+  console.log('🔄 Syncing EDM with', currentIPs.length, 'IPs');
+  
+  const instance = pfDesignMakerRef.current;
+  if (!instance || !externalProductId || !selectedBlankId) {
+    console.warn('⚠️ Cannot sync EDM - missing instance/product');
+    return;
+  }
+
+  setEdmLoading(true);
+
+  try {
+    // Destroy current EDM instance (clears all layers)
+    if (typeof instance.destroy === 'function') {
+      instance.destroy();
+    }
+    const container = document.getElementById('printful-designer-container');
+    if (container) container.innerHTML = '';
+
+    // Re-init clean EDM
+    initializeEDM(externalProductId, selectedBlankId).then(() => {
+      // After re-init, add back remaining IPs
+      setTimeout(() => {
+        currentIPs.forEach(ip => addIPToDesign(ip));
+        setEdmLoading(false);
+      }, 800); // Wait for EDM onReady
+    });
+  } catch (err) {
+    console.error('❌ Sync failed:', err);
+    toast.error('Failed to sync design');
+    setEdmLoading(false);
+  }
+}, [externalProductId, selectedBlankId, addIPToDesign, initializeEDM]);
+
 
     // 🔥 ADD THIS: Load Printful EDM SDK
   useEffect(() => {
@@ -257,7 +301,11 @@ const initializeEDM = useCallback(
         nonce: String(json.nonce),
         externalProductId: extId,
         initProduct: { productId: catId },
+        onDesignStatusUpdate: (status) => {  // 👈 ADD THIS
+          console.log('📊 EDM layers:', status.usedPlacements?.length || 0);
+        },
         onReady: () => {
+
           console.log('✅ EDM Ready!');  // ✅ Keep this
           setEdmLoading(false);
         },
@@ -285,7 +333,7 @@ const initializeEDM = useCallback(
       setEdmLoading(false);
     }
   },
-  [accountAddress]  // ✅ Dependency for nonce
+  [accountAddress, externalProductId, selectedBlankId]  // ✅ Dependency for nonce
 );
 
 
