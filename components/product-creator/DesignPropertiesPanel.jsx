@@ -23,6 +23,15 @@ import {
 import { Button } from '@/components/ui/button';  // 👈 Add Button
 import { toast } from 'sonner';  // 👈 Add toast
 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+
 
 export default function DesignPropertiesPanel({ 
   selectedIPs = [], 
@@ -35,6 +44,8 @@ export default function DesignPropertiesPanel({
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [loadingVariants, setLoadingVariants] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showNameDialog, setShowNameDialog] = useState(false);
+  const [pendingTitle, setPendingTitle] = useState('');
 
 const handleSaveDraft = async () => {
   setSaving(true);
