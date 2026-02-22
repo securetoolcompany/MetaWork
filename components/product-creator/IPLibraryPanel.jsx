@@ -28,7 +28,6 @@ export default function IPLibraryPanel({
   const [loading, setLoading] = useState(true);
 
   const [initialIP, setInitialIP] = useState(null);
-  const [setActiveIP] = useState(null);
 
   const handleOpenDetails = (ip) => {
     setInitialIP(ip);

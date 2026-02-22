@@ -53,6 +53,7 @@ function ProductCreatorInner() {
 
   const searchParams = useSearchParams();
   const urlExternalProductId = searchParams.get('externalProductId');
+  const urlInitialIpId = searchParams.get('ipId');
 
   const [step, setStep] = useState('catalog'); 
   const [catalogProducts, setCatalogProducts] = useState([]);
@@ -71,11 +72,52 @@ function ProductCreatorInner() {
   const [showNameDialog, setShowNameDialog] = useState(false); 
   const [pendingTitle, setPendingTitle] = useState('');
   
+  const [initialShowroomIP, setInitialShowroomIP] = useState(null);
+  const [hasAppliedShowroomIP, setHasAppliedShowroomIP] = useState(false);
+
     useEffect(() => {
       setSelectedIPs([]);
-    }, [selectedBlank, externalProductId, step]);  // ✅ Uses your actual states
+    }, [selectedBlank, externalProductId, step]);
 
-        // 👇 NEW: Fallback timer useEffect
+    useEffect(() => {
+      if (!urlInitialIpId) return;
+
+      const run = async () => {
+        try {
+          console.log('🔎 urlInitialIpId in creator:', urlInitialIpId);
+
+          const res = await fetch(`/api/ip/${urlInitialIpId}`);
+          const data = await res.json();
+
+          if (data.success && data.ipAsset) {
+            console.log('✅ Loaded initial showroom IP:', data.ipAsset);
+            const normalized = {
+              // normalize to the shape used in library / dialogs
+              id: data.ipAsset.id || data.ipAsset._id,
+              _id: data.ipAsset._id,
+              name: data.ipAsset.name || data.ipAsset.title,
+              title: data.ipAsset.title || data.ipAsset.name,
+              description: data.ipAsset.description,
+              imageUrl: data.ipAsset.imageUrl,
+              thumbnailUrl: data.ipAsset.thumbnailUrl || data.ipAsset.imageUrl,
+              category: data.ipAsset.category,
+              ownerName: data.ipAsset.ownerName,
+              licensingFee: data.ipAsset.licensingFee || 0,
+            };
+            setInitialShowroomIP(normalized);
+            console.log('📌 initialShowroomIP state just set', normalized);
+          } else {
+            console.warn('No IP asset found for id (detail API)', urlInitialIpId, data);
+          }
+        } catch (e) {
+          console.error('Failed to load initial showroom IP (detail API)', e);
+        }
+      };
+
+      run();
+    }, [urlInitialIpId]);
+
+    // 👇 NEW: Fallback timer useEffect
     useEffect(() => {
       if (step === 'design' && edmLoading) {
         const timer = setTimeout(() => {
@@ -120,18 +162,131 @@ function ProductCreatorInner() {
   [pfDesignMakerRef]
 );
 
-  
-  const removeIP = useCallback((id) => {
-    setSelectedIPs(prev => {
-      const newIPs = prev.filter(ip => ip.id !== id);
-      // Sync EDM immediately after filtering
-      syncEDMLayers(newIPs);
-      return newIPs;
-    });
-  }, [syncEDMLayers]);
+const selectedBlankId = selectedBlank?.catalogProductId; 
+
+// EDM init that does *not* depend on selectedBlank object
+const initializeEDM = useCallback(
+  async (extId, catId) => {
+    if (!extId || !catId) {
+      return;
+    }
+
+    setEdmLoading(true);
+
+    try {
+      if (pfDesignMakerRef.current) {
+        if (typeof pfDesignMakerRef.current.destroy === 'function') {
+          pfDesignMakerRef.current.destroy();
+        }
+        pfDesignMakerRef.current = null;
+      }
+
+      const container = document.getElementById('printful-designer-container');
+      if (container) container.innerHTML = '';
+
+      const res = await fetch('/api/printful/edm-nonce', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          externalProductId: extId,
+          externalCustomerId: accountAddress || 'guest',
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to get nonce');
+
+      const { sdk } = await new Promise((resolve) => {
+        const poll = () => {
+          if (window.PFDesignMaker) {
+            resolve({ sdk: window.PFDesignMaker });
+          } else {
+            setTimeout(poll, 200);
+          }
+        };
+        poll();
+      });
+
+      const containerCheck = document.getElementById('printful-designer-container');
+      if (!containerCheck) throw new Error('Container element not found');
+
+      const instance = new sdk({
+        elemId: 'printful-designer-container',
+        nonce: String(json.nonce),
+        externalProductId: extId,
+        initProduct: { productId: catId },
+        onDesignStatusUpdate: (status) => {
+          console.log('📊 EDM layers:', status.usedPlacements?.length || 0);
+        },
+        onReady: () => {
+          console.log('✅ EDM Ready! (onReady callback)');
+          setEdmLoading(false);
+
+          if (initialShowroomIP) {
+            console.log('🚀 onReady: applying showroom IP:', initialShowroomIP.id);
+            addIPToDesign(initialShowroomIP);
+          } else {
+            console.log('🚫 onReady: no showroom IP to apply', {
+              hasInitial: !!initialShowroomIP,
+            });
+          }
+        },
+        onError: (error) => {
+          console.error('❌ EDM Error:', error);
+          toast.error('Design Maker error: ' + error);
+          setEdmLoading(false);
+        },
+        onTemplateSaved: async (templateId) => {
+          console.log('💾 Template saved with ID:', templateId);
+        },
+      });
+
+            pfDesignMakerRef.current = instance;
+      window.PFDesignMakerInstance = instance;
+
+      // Listen for designer ready via messageListener
+      const handleMessage = (event) => {
+        if (!event.data || typeof event.data !== 'object') return;
+        
+        const msgType = event.data.type || event.data.event || event.data.message;
+        console.log('📨 Raw message received:', event.data);
+
+        if (
+          msgType === 'designerLoadedOK' ||
+          event.data.designerLoadedOK ||
+          JSON.stringify(event.data).includes('designerLoadedOK')
+        ) {
+          console.log('✅ Designer loaded! Applying showroom IP now...');
+          window.removeEventListener('message', handleMessage);
+
+          if (initialShowroomIP) {
+            console.log('🚀 Applying showroom IP after designerLoadedOK:', initialShowroomIP.id);
+            setTimeout(() => {
+              addIPToDesign(initialShowroomIP);
+            }, 500);
+          }
+        }
+      };
+
+      window.addEventListener('message', handleMessage);
+
+      // Fallback timer
+      setTimeout(() => {
+        console.log('⏱️ Fallback: Force-hiding spinner');
+        setEdmLoading(false);
+      }, 2500);
+
+    } catch (e) {
+      console.error('❌ EDM initialization failed:', e);
+      toast.error('Failed to load designer: ' + e.message);
+      setEdmLoading(false);
+    }
+  },
+  [accountAddress, externalProductId, selectedBlankId, initialShowroomIP, addIPToDesign]
+);
 
 
-    // 🔥 NEW: Sync EDM layers to match selectedIPs (add/re-add remaining ones)
+// 🔥 NEW: Sync EDM layers to match selectedIPs (add/re-add remaining ones)
 const syncEDMLayers = useCallback((currentIPs) => {
   console.log('🔄 Syncing EDM with', currentIPs.length, 'IPs');
   
@@ -164,8 +319,16 @@ const syncEDMLayers = useCallback((currentIPs) => {
     toast.error('Failed to sync design');
     setEdmLoading(false);
   }
-}, [externalProductId, selectedBlankId, addIPToDesign, initializeEDM]);
+}, [accountAddress, externalProductId, selectedBlankId, initialShowroomIP, addIPToDesign]);
 
+  const removeIP = useCallback((id) => {
+    setSelectedIPs(prev => {
+      const newIPs = prev.filter(ip => ip.id !== id);
+      // Sync EDM immediately after filtering
+      syncEDMLayers(newIPs);
+      return newIPs;
+    });
+  }, [syncEDMLayers]);
 
     // 🔥 ADD THIS: Load Printful EDM SDK
   useEffect(() => {
@@ -248,111 +411,39 @@ const syncEDMLayers = useCallback((currentIPs) => {
     return list;
   }, [catalogProducts, selectedCategory, searchQuery]);
 
-const selectedBlankId = selectedBlank?.catalogProductId;
+    useEffect(() => {
+      console.log('👀 EDM effect run', {
+        step,
+        externalProductId,
+        selectedBlankId,
+        hasInitialized: hasInitializedRef.current,
+        initialShowroomIPPresent: !!initialShowroomIP,
+      });
 
-// EDM init that does *not* depend on selectedBlank object
-const initializeEDM = useCallback(
-  async (extId, catId) => {
-    if (!extId || !catId) {
-      return;
-    }
+      if (step !== 'design' || !externalProductId || !selectedBlankId) return;
 
-    setEdmLoading(true);
+      console.log('🔍 Apply check:', {
+        initialShowroomIPPresent: !!initialShowroomIP,
+        hasInitialized: hasInitializedRef.current,
+      });
 
-    try {
-      if (pfDesignMakerRef.current) {
-        if (typeof pfDesignMakerRef.current.destroy === 'function') {
-          pfDesignMakerRef.current.destroy();
-        }
-        pfDesignMakerRef.current = null;
+      // Initialize EDM once
+      if (!hasInitializedRef.current) {
+        hasInitializedRef.current = true;
+        console.log('🎯 Triggering EDM initialization (first time only)...');
+        initializeEDM(externalProductId, selectedBlankId);
       }
 
-      const container = document.getElementById('printful-designer-container');
-      if (container) container.innerHTML = '';
-
-      const res = await fetch('/api/printful/edm-nonce', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          externalProductId: extId,
-          externalCustomerId: accountAddress || 'guest',
-        }),
-      });
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to get nonce');
-
-      const { sdk } = await new Promise((resolve) => {
-        const poll = () => {
-          if (window.PFDesignMaker) {
-            resolve({ sdk: window.PFDesignMaker });
-          } else {
-            setTimeout(poll, 200);
-          }
-        };
-        poll();
-      });
-
-      const containerCheck = document.getElementById('printful-designer-container');
-      if (!containerCheck) throw new Error('Container element not found');
-
-      const instance = new sdk({
-        elemId: 'printful-designer-container',
-        nonce: String(json.nonce),
-        externalProductId: extId,
-        initProduct: { productId: catId },
-        onDesignStatusUpdate: (status) => {  // 👈 ADD THIS
-          console.log('📊 EDM layers:', status.usedPlacements?.length || 0);
-        },
-        onReady: () => {
-
-          console.log('✅ EDM Ready!');  // ✅ Keep this
-          setEdmLoading(false);
-        },
-        onError: (error) => {
-          console.error('❌ EDM Error:', error);
-          toast.error('Design Maker error: ' + error);
-          setEdmLoading(false);
-        },
-        onTemplateSaved: async (templateId) => {
-          console.log('💾 Template saved with ID:', templateId);
-        },
-      });
-
-      pfDesignMakerRef.current = instance;
-      window.PFDesignMakerInstance = instance;
-
-      // Fallback timer
-      setTimeout(() => {
-        console.log('⏱️ Fallback: Force-hiding spinner');
-        setEdmLoading(false);
-      }, 2500);
-    } catch (e) {
-      console.error('❌ EDM initialization failed:', e);
-      toast.error('Failed to load designer: ' + e.message);
-      setEdmLoading(false);
-    }
-  },
-  [accountAddress, externalProductId, selectedBlankId]  // ✅ Dependency for nonce
-);
-
-
-useEffect(() => {
-  console.log('👀 EDM effect run', {
-    step,
-    externalProductId,
-    selectedBlankId,
-    hasInitialized: hasInitializedRef.current,
-  });
-
-  if (hasInitializedRef.current) return;
-
-  if (step === 'design' && externalProductId && selectedBlankId) {
-    hasInitializedRef.current = true;
-    console.log('🎯 Triggering EDM initialization (first time only)...');
-    initializeEDM(externalProductId, selectedBlankId);
-  }
-}, [step, externalProductId, selectedBlankId, initializeEDM]);
+      if (initialShowroomIP) {
+        console.log('🎯 initialShowroomIP present when EDM effect runs:', initialShowroomIP.id);
+      }
+    }, [
+      step,
+      externalProductId,
+      selectedBlankId,
+      initializeEDM,
+      initialShowroomIP,
+    ]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">
@@ -452,7 +543,13 @@ useEffect(() => {
                         <span className="text-zinc-600 font-bold text-sm">{filteredProducts.length} curated bases</span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-x-6 gap-y-10">
-                        {filteredProducts.map(p => (<BlankProductCard key={p._id} product={p} onInspect={setInspectingProduct} onSelect={(prod) => { setSelectedBlank(prod); setExternalProductId(uuidv4()); setStep('design'); }} />))}
+                        {filteredProducts.map(p => (<BlankProductCard key={p._id} product={p} onInspect={setInspectingProduct} onSelect={(prod) => {
+                          console.log('🧵 Selecting blank with current initialShowroomIP:', initialShowroomIP);
+                          setSelectedBlank(prod);
+                          setExternalProductId(uuidv4());
+                          setStep('design');
+                        }}
+                        />))}
                     </div>
                 </div>
               )}

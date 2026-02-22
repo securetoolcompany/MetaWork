@@ -34,7 +34,7 @@ export default function IPAssetModal({
 
   const handleClose = () => router.back();
   const handleSelect = (ip: any) =>
-    router.push(`/my-products/create?ipAssetId=${ip._id || ip.id}`);
+    router.push(`/products/creator?ipId=${ip.id || ip._id}`);
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && handleClose()}>
