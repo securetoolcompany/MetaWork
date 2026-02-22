@@ -74,6 +74,7 @@ function ProductCreatorInner() {
   
   const [initialShowroomIP, setInitialShowroomIP] = useState(null);
   const [hasAppliedShowroomIP, setHasAppliedShowroomIP] = useState(false);
+  const hasAppliedShowroomIPRef = useRef(false);
 
     useEffect(() => {
       setSelectedIPs([]);
@@ -247,23 +248,27 @@ const initializeEDM = useCallback(
       // Listen for designer ready via messageListener
       const handleMessage = (event) => {
         if (!event.data || typeof event.data !== 'object') return;
-        
+
         const msgType = event.data.type || event.data.event || event.data.message;
-        console.log('📨 Raw message received:', event.data);
 
         if (
           msgType === 'designerLoadedOK' ||
           event.data.designerLoadedOK ||
           JSON.stringify(event.data).includes('designerLoadedOK')
         ) {
-          console.log('✅ Designer loaded! Applying showroom IP now...');
+          console.log('✅ Designer loaded!');
           window.removeEventListener('message', handleMessage);
+          setEdmLoading(false);
 
-          if (initialShowroomIP) {
-            console.log('🚀 Applying showroom IP after designerLoadedOK:', initialShowroomIP.id);
+          // Only apply showroom IP once, on first load
+          if (initialShowroomIP && !hasAppliedShowroomIPRef.current) {
+            console.log('🚀 Applying showroom IP (first time only):', initialShowroomIP.id);
+            hasAppliedShowroomIPRef.current = true;
             setTimeout(() => {
               addIPToDesign(initialShowroomIP);
             }, 500);
+          } else {
+            console.log('⏭️ Skipping showroom IP re-apply (already applied or no IP)');
           }
         }
       };
@@ -322,13 +327,10 @@ const syncEDMLayers = useCallback((currentIPs) => {
 }, [accountAddress, externalProductId, selectedBlankId, initialShowroomIP, addIPToDesign]);
 
   const removeIP = useCallback((id) => {
-    setSelectedIPs(prev => {
-      const newIPs = prev.filter(ip => ip.id !== id);
-      // Sync EDM immediately after filtering
-      syncEDMLayers(newIPs);
-      return newIPs;
-    });
-  }, [syncEDMLayers]);
+    console.log('🗑️ Removing IP from panel:', id);
+    setSelectedIPs(prev => prev.filter(ip => ip.id !== id));
+  }, []);
+
 
     // 🔥 ADD THIS: Load Printful EDM SDK
   useEffect(() => {
@@ -445,6 +447,31 @@ const syncEDMLayers = useCallback((currentIPs) => {
       initialShowroomIP,
     ]);
 
+    useEffect(() => {
+      const handleDesignStatus = (event) => {
+        if (!event.data || typeof event.data !== 'object') return;
+        if (event.data.event !== 'designStatus') return;
+
+        const usedPlacements = event.data?.data?.response?.usedPlacements;
+        if (!usedPlacements) return;
+
+        const layerCount = usedPlacements.length;
+        console.log('🎨 EDM layer sync, layers:', layerCount);
+
+        setSelectedIPs(prev => {
+          if (layerCount < prev.length) {
+            console.log('🗑️ EDM removed a layer, syncing panel');
+            return prev.slice(0, layerCount);
+          }
+          return prev;
+        });
+      };
+
+      window.addEventListener('message', handleDesignStatus);
+      return () => window.removeEventListener('message', handleDesignStatus);
+    }, []);
+
+
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden font-sans">
       {/* --- TOP HEADER --- */}
@@ -456,6 +483,7 @@ const syncEDMLayers = useCallback((currentIPs) => {
     onClick={() => {
       setStep('catalog');
       hasInitializedRef.current = false;
+      hasAppliedShowroomIPRef.current = false;
     }}
     className="gap-2 border-zinc-800 hover:bg-zinc-800"
   >
@@ -789,6 +817,7 @@ const syncEDMLayers = useCallback((currentIPs) => {
                 setSelectedBlank(inspectingProduct);
                 setExternalProductId(uuidv4());
                 hasInitializedRef.current = false;
+                hasAppliedShowroomIPRef.current = false;
                 setStep('design');
                 setInspectingProduct(null);
               }}
