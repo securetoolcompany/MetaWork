@@ -77,12 +77,12 @@ const mappedProducts = (data.products || []).map(p => {
   return {
     ...p,
     id: internalId, // Now 'id' is guaranteed for the UI
-    // UI expects 'name', DB has 'title'
-    name: p.title || 'Untitled Product',
+    // Prefer saved name, fall back to title or placeholder
+    name: p.name || p.title || 'Untitled Product',
     // UI expects 'imageUrl'
-    imageUrl: p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
+    imageUrl: p.mockupUrl || p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
     // UI expects 'baseProduct'
-    baseProduct: p.catalogProductName || 'Custom Product',
+    baseProduct: p.catalogProductName || p.baseProduct?.name || 'Custom Product',
     // Ensure numbers
     price: parseFloat(p.price) || 0,
     salesCount: p.salesCount || 0,
@@ -94,6 +94,8 @@ const mappedProducts = (data.products || []).map(p => {
 
 
         setProducts(mappedProducts);
+        console.log('Mapped products from API:', mappedProducts);
+
       } catch (err) {
         console.error('Error loading products:', err);
         setError(err.message);
@@ -257,11 +259,30 @@ const mappedProducts = (data.products || []).map(p => {
                       alt={product.name}
                       className="object-cover w-full h-full group-hover:scale-110 transition-transform duration-300"
                     />
+
+                    {/* Existing Draft/Published badge (top-right) */}
                     <div className="absolute top-2 right-2">
-                      <Badge className={product.status === 'live' ? 'bg-green-600' : 'bg-gray-600'}>
-                        {product.status === 'live' ? 'Live' : 'Draft'}
+                      <Badge
+                        className={
+                          product.status === 'live'
+                            ? 'bg-green-500 text-black'
+                            : 'bg-yellow-400 text-black'
+                        }
+                      >
+                        {product.status === 'live' ? 'Published' : 'Draft'}
                       </Badge>
                     </div>
+
+                    {/* NEW: base product badge on the image (bottom-left) */}
+                    <div className="absolute bottom-2 left-2">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] uppercase tracking-wide bg-black/70"
+                      >
+                        {product.baseProduct}
+                      </Badge>
+                    </div>
+
                     {!product.isPublic && product.status === 'live' && (
                       <div className="absolute top-2 left-2">
                         <Badge className="bg-orange-600">Unlisted</Badge>
@@ -270,8 +291,14 @@ const mappedProducts = (data.products || []).map(p => {
                   </div>
                   <CardContent className="p-3 sm:p-4 space-y-3">
                     <div>
-                      <h3 className="font-semibold text-foreground text-base sm:text-lg mb-1 line-clamp-1">{product.name}</h3>
-                      <p className="text-xs text-muted-foreground">{product.baseProduct}</p>
+                      <h3 className="font-semibold text-foreground text-base sm:text-lg mb-1 line-clamp-1">
+                        {product.name}
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
+                          {product.baseProduct}
+                        </Badge>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-base sm:text-lg font-bold text-foreground">${product.price.toFixed(2)}</span>
@@ -309,12 +336,24 @@ const mappedProducts = (data.products || []).map(p => {
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
                           <div className="min-w-0">
-                            <h3 className="font-semibold text-foreground text-base sm:text-lg mb-1 truncate">{product.name}</h3>
-                            <p className="text-xs text-muted-foreground">{product.baseProduct}</p>
+                            <h3 className="font-semibold text-foreground text-base sm:text-lg mb-1 truncate">
+                              {product.name}
+                            </h3>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
+                                {product.baseProduct}
+                              </Badge>
+                            </div>
                           </div>
                           <div className="flex gap-2 self-start">
-                            <Badge className={cn(product.status === 'live' ? 'bg-green-600' : 'bg-gray-600')}>
-                              {product.status === 'live' ? 'Live' : 'Draft'}
+                            <Badge
+                              className={cn(
+                                product.status === 'live'
+                                  ? 'bg-green-500 text-black'
+                                  : 'bg-yellow-400 text-black'
+                              )}
+                            >
+                              {product.status === 'live' ? 'Published' : 'Draft'}
                             </Badge>
                           </div>
                         </div>

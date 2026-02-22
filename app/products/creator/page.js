@@ -51,6 +51,21 @@ function ProductCreatorInner() {
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
 
+  const triggerEdmSave = useCallback(() => {
+    const instance = pfDesignMakerRef.current;
+    if (!instance) {
+      console.warn('⚠️ No EDM instance to save');
+      return;
+    }
+
+    try {
+      instance.sendMessage({ event: 'saveDesign' });
+    } catch (err) {
+      console.error('❌ Failed to trigger EDM save:', err);
+      toast.error('Failed to save design in Printful');
+    }
+  }, []);
+
   const searchParams = useSearchParams();
   const urlExternalProductId = searchParams.get('externalProductId');
   const urlInitialIpId = searchParams.get('ipId');
@@ -65,6 +80,7 @@ function ProductCreatorInner() {
   const [inspectingProduct, setInspectingProduct] = useState(null);
   const [selectedBlank, setSelectedBlank] = useState(null);
   const [externalProductId, setExternalProductId] = useState(null);
+  const [printfulTemplateId, setPrintfulTemplateId] = useState(null);
   const [edmLoading, setEdmLoading] = useState(false);
   const hasInitializedRef = useRef(false);
 
@@ -239,6 +255,7 @@ const initializeEDM = useCallback(
         },
         onTemplateSaved: async (templateId) => {
           console.log('💾 Template saved with ID:', templateId);
+          setPrintfulTemplateId(templateId);
         },
       });
 
@@ -625,14 +642,13 @@ const syncEDMLayers = useCallback((currentIPs) => {
         product={selectedBlank}
         baseProductPrice={selectedBlank?.variants?.[0]?.price || 0}
         externalProductId={externalProductId}
+        printfulTemplateId={printfulTemplateId}
+        onTriggerEdmSave={triggerEdmSave}
       />
     </div>
   </div>
 )}
-
-
-
-      </div>
+</div>
 
 {/* --- REARRANGED SPECS INSPECTOR --- */}
 {inspectingProduct && (

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Layers, Info, X, Loader2, Save  // 👈 Add Save here
+  Layers, Info, X, Loader2, Save
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -20,8 +20,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Button } from '@/components/ui/button';  // 👈 Add Button
-import { toast } from 'sonner';  // 👈 Add toast
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 import {
   Dialog,
@@ -32,14 +32,16 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
-
-export default function DesignPropertiesPanel({ 
-  selectedIPs = [], 
-  onRemoveIP, 
-  product, 
-  baseProductPrice = 0,
-  externalProductId
+export default function DesignPropertiesPanel({
+  selectedIPs,
+  onRemoveIP,
+  product,
+  baseProductPrice,
+  externalProductId,
+  printfulTemplateId,
+  onTriggerEdmSave,
 }) {
+
   const [variants, setVariants] = useState([]);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [loadingVariants, setLoadingVariants] = useState(false);
@@ -47,37 +49,67 @@ export default function DesignPropertiesPanel({
   const [showNameDialog, setShowNameDialog] = useState(false);
   const [pendingTitle, setPendingTitle] = useState('');
 
-const handleSaveDraft = async () => {
-  setSaving(true);
-  try {
-    const res = await fetch('/api/products/save-draft', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        externalProductId,
-        printfulTemplateId: null, // we’ll fill from EDM later if needed
-        selectedIPs,
-        baseProduct: product,
-        name: product?.name,
-        costAnalysis,
-      }),
-    });
+  const handleSaveDraft = () => {
+    // Open dialog to prompt for title instead of saving immediately
+    setShowNameDialog(true);
+    setPendingTitle(''); // Reset the input
+  };
 
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.error || 'Save failed');
+  const handleConfirmSave = async () => {
+    console.log('🧵 Save Draft clicked', {
+      externalProductId,
+      printfulTemplateId,
+      hasOnTriggerEdmSave: !!onTriggerEdmSave,
+    });
+    if (onTriggerEdmSave) {
+      try {
+        onTriggerEdmSave();
+      } catch (e) {
+        console.error('Failed to trigger EDM save', e);
+      }
+    }
+    // Validate title
+    const title = pendingTitle.trim();
+    if (!title) {
+      toast.error('Please enter a working title');
+      return;
     }
 
-    toast.success(`Draft saved`, { description: data.externalProductId });
-  } catch (err) {
-    console.error(err);
-    toast.error(err.message || 'Save failed');
-  } finally {
-    setSaving(false);
-  }
-};
+    setSaving(true);
+    setShowNameDialog(false); // Close dialog
 
+    try {
+      const res = await fetch('/api/products/save-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          externalProductId,
+          printfulTemplateId: printfulTemplateId || null,
+          selectedIPs,
+          baseProduct: product,
+          name: title,
+          costAnalysis,
+        }),
+      });
 
+      const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Save failed');
+        }
+
+        toast.success('Draft saved successfully', { 
+          description: title 
+        });
+
+        // Reset the title input
+        setPendingTitle('');
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     setVariants([]);
@@ -193,9 +225,8 @@ const handleSaveDraft = async () => {
               <Select value={selectedVariantId ? String(selectedVariantId) : ''} onValueChange={(val) => setSelectedVariantId(Number(val))}>
                 <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200"><SelectValue placeholder="Select Size" /></SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700 text-slate-200 max-h-[200px]">
-  {variants.map((v, index) => (
-    <SelectItem key={v.id || v.variant_id || index} value={String(v.id || v.variant_id || index)} className="text-xs">
-
+                  {variants.map((v, index) => (
+                    <SelectItem key={v.id || v.variant_id || index} value={String(v.id || v.variant_id || index)} className="text-xs">
                       <span className="flex justify-between w-full gap-4">
                         <span>{v.size} {v.color && `/ ${v.color}`}</span>
                         <span className="font-mono">${Number(v.retail_price || v.price).toFixed(2)}</span>
@@ -211,42 +242,90 @@ const handleSaveDraft = async () => {
            <span>+${costAnalysis.ip.toFixed(2)}</span>
         </div>
 
-    <Separator className="bg-slate-700" />
-      <div className="flex justify-between items-center">
-        <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
-        <span className="text-sm font-bold text-slate-200 font-mono">${costAnalysis.total.toFixed(2)}</span>
+        <Separator className="bg-slate-700" />
+        <div className="flex justify-between items-center">
+          <span className="text-xs font-semibold uppercase text-slate-500">Est. Cost</span>
+          <span className="text-sm font-bold text-slate-200 font-mono">${costAnalysis.total.toFixed(2)}</span>
+        </div>
+
+        <Separator className="my-4 bg-slate-700" />
+        <div className="space-y-2">
+          <Button 
+            onClick={handleSaveDraft}
+            disabled={saving || selectedIPs.length === 0}
+            className="w-full h-11 font-bold text-xs uppercase tracking-wider shadow-lg"
+            size="sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                Save Draft
+              </>
+            )}
+          </Button>
+          <p className={`text-xs text-center transition-opacity ${selectedIPs.length === 0 ? 'opacity-100' : 'opacity-50'}`}>
+            {selectedIPs.length === 0 
+              ? 'Add IP assets to enable saving' 
+              : 'Drafts appear in your dashboard'
+            }
+          </p>
+        </div>
       </div>
 
-
-        {/* 👇 NEW: Save Draft Button */}
-  <Separator className="my-4 bg-slate-700" />
-  <div className="space-y-2">
-    <Button 
-      onClick={handleSaveDraft}
-      disabled={saving || selectedIPs.length === 0}
-      className="w-full h-11 font-bold text-xs uppercase tracking-wider shadow-lg"
-      size="sm"
-    >
-      {saving ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Saving...
-        </>
-      ) : (
-        <>
-          <Save className="mr-2 h-4 w-4" />
-          Save Draft
-        </>
-      )}
-    </Button>
-    <p className={`text-xs text-center transition-opacity ${selectedIPs.length === 0 ? 'opacity-100' : 'opacity-50'}`}>
-      {selectedIPs.length === 0 
-        ? 'Add IP assets to enable saving' 
-        : 'Drafts appear in your dashboard'
-      }
-    </p>
-  </div>
-</div>
+      {/* Working Title Dialog */}
+      <Dialog open={showNameDialog} onOpenChange={setShowNameDialog}>
+        <DialogContent className="bg-slate-900 border-slate-700 text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-slate-100">Name Your Product</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Give this design a working title so you can find it later in your dashboard.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <Input
+              placeholder="e.g., Summer Beach Tee"
+              value={pendingTitle}
+              onChange={(e) => setPendingTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !saving) {
+                  handleConfirmSave();
+                }
+              }}
+              className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
+              autoFocus
+            />
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button
+              variant="outline"
+              onClick={() => setShowNameDialog(false)}
+              disabled={saving}
+              className="border-slate-700 text-slate-300 hover:bg-slate-800"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmSave}
+              disabled={saving || !pendingTitle.trim()}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Draft'
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
