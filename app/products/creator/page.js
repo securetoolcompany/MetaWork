@@ -50,20 +50,28 @@ const TOP_LEVEL_GROUPS = {
 function ProductCreatorInner() {
   const { accountAddress } = useWallet();
   const pfDesignMakerRef = useRef(null);
+  const edmSaveResolveRef = useRef(null);
+
 
   const triggerEdmSave = useCallback(() => {
     const instance = pfDesignMakerRef.current;
     if (!instance) {
       console.warn('⚠️ No EDM instance to save');
-      return;
+      return Promise.resolve(null);
     }
 
-    try {
-      instance.sendMessage({ event: 'saveDesign' });
-    } catch (err) {
-      console.error('❌ Failed to trigger EDM save:', err);
-      toast.error('Failed to save design in Printful');
-    }
+    return new Promise((resolve) => {
+      edmSaveResolveRef.current = resolve;
+
+      try {
+        instance.sendMessage({ event: 'saveDesign' });
+      } catch (err) {
+        console.error('❌ Failed to trigger EDM save:', err);
+        toast.error('Failed to save design in Printful');
+        edmSaveResolveRef.current = null;
+        resolve(null);
+      }
+    });
   }, []);
 
   const searchParams = useSearchParams();
@@ -256,6 +264,11 @@ const initializeEDM = useCallback(
         onTemplateSaved: async (templateId) => {
           console.log('💾 Template saved with ID:', templateId);
           setPrintfulTemplateId(templateId);
+
+          if (edmSaveResolveRef.current) {
+            edmSaveResolveRef.current(templateId);
+            edmSaveResolveRef.current = null;
+          }
         },
       });
 

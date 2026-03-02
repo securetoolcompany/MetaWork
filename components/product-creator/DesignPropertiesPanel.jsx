@@ -49,25 +49,27 @@ export default function DesignPropertiesPanel({
   const [showNameDialog, setShowNameDialog] = useState(false);
   const [pendingTitle, setPendingTitle] = useState('');
 
-  const handleSaveDraft = () => {
-    // Open dialog to prompt for title instead of saving immediately
+    const handleSaveDraft = async () => {
+    // First, ensure EDM has fully saved the design (including any extra prompts)
+    if (onTriggerEdmSave) {
+      try {
+        const result = onTriggerEdmSave();
+        if (result && typeof result.then === 'function') {
+          await result;
+        }
+      } catch (e) {
+        console.error('Failed to trigger EDM save before title dialog', e);
+        toast.error('Failed to save design in Printful');
+        return;
+      }
+    }
+
+    // Only after EDM save completes, prompt for title
+    setPendingTitle('');
     setShowNameDialog(true);
-    setPendingTitle(''); // Reset the input
   };
 
   const handleConfirmSave = async () => {
-    console.log('🧵 Save Draft clicked', {
-      externalProductId,
-      printfulTemplateId,
-      hasOnTriggerEdmSave: !!onTriggerEdmSave,
-    });
-    if (onTriggerEdmSave) {
-      try {
-        onTriggerEdmSave();
-      } catch (e) {
-        console.error('Failed to trigger EDM save', e);
-      }
-    }
     // Validate title
     const title = pendingTitle.trim();
     if (!title) {
@@ -75,8 +77,17 @@ export default function DesignPropertiesPanel({
       return;
     }
 
+    console.log('🧵 Save Draft clicked', {
+      externalProductId,
+      printfulTemplateId,
+      hasOnTriggerEdmSave: !!onTriggerEdmSave,
+    });
+
+    // EDM save already ran in handleSaveDraft; just use whatever templateId we have
+    const finalTemplateId = printfulTemplateId || null;
+
     setSaving(true);
-    setShowNameDialog(false); // Close dialog
+    setShowNameDialog(false);
 
     try {
       const res = await fetch('/api/products/save-draft', {
@@ -84,7 +95,7 @@ export default function DesignPropertiesPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           externalProductId,
-          printfulTemplateId: printfulTemplateId || null,
+          printfulTemplateId: finalTemplateId,
           selectedIPs,
           baseProduct: product,
           name: title,

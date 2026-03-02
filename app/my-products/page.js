@@ -254,11 +254,18 @@ const mappedProducts = (data.products || []).map(p => {
                   className="group border-border bg-card hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
                 >
                   <div className="aspect-square relative overflow-hidden bg-muted">
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="object-cover w-full h-full group-hover:scale-110 transition-transform duration-300"
-                    />
+                    {product.mockupUrl ? (
+                      <img
+                        src={product.mockupUrl}
+                        alt={product.name}
+                        className="object-cover w-full h-full group-hover:scale-110 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="flex items-center justify-center w-full h-full text-xs sm:text-sm text-muted-foreground">
+                        Generating mockup…
+                      </div>
+                    )}
+
 
                     {/* Existing Draft/Published badge (top-right) */}
                     <div className="absolute top-2 right-2">
@@ -331,7 +338,17 @@ const mappedProducts = (data.products || []).map(p => {
                   <CardContent className="p-3 sm:p-4">
                     <div className="flex gap-3 sm:gap-4">
                       <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
-                        <img src={product.imageUrl} alt={product.name} className="object-cover w-full h-full" />
+                      {product.mockupUrl ? (
+                        <img
+                          src={product.mockupUrl}
+                          alt={product.name}
+                          className="object-cover w-full h-full"
+                        />
+                      ) : (
+                        <div className="flex items-center justify-center w-full h-full text-[10px] sm:text-xs text-muted-foreground">
+                          Generating mockup…
+                        </div>
+                      )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">

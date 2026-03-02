@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
 
+const ENSURE_SYNC_PATH = '/api/products/ensure-sync';
+
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
@@ -67,6 +69,8 @@ export async function POST(request) {
           name: name || baseProduct?.name || 'Untitled Design',
           costAnalysis: costAnalysis || null,
           status: 'draft',
+          printfulSyncProductId: null,
+          mockupUrl: null,
           updatedAt: now,
         },
         $setOnInsert: {
@@ -78,6 +82,31 @@ export async function POST(request) {
         returnDocument: 'after',
       }
     );
+
+        // Fire-and-forget: trigger sync product + mockup generation
+    try {
+      const vercelUrl = process.env.VERCEL_URL;
+      const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+
+      const baseUrl =
+        publicBaseUrl ||
+        (vercelUrl ? `https://${vercelUrl}` : 'http://localhost:3000');
+
+
+      fetch(`${baseUrl}${ENSURE_SYNC_PATH}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          // Reuse the same auth token so the route can identify the user
+          Authorization: authHeader || `Bearer ${token}`,
+        },
+        body: JSON.stringify({ externalProductId }),
+      }).catch((err) => {
+        console.error('Failed to trigger ensure-sync:', err);
+      });
+    } catch (err) {
+      console.error('Error scheduling ensure-sync:', err);
+    }
 
     return NextResponse.json(
       {
