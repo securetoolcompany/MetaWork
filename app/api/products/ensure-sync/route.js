@@ -52,8 +52,9 @@ export async function POST(request) {
       );
     }
 
-    const { printfulSyncProductId, mockupUrl } =
-      await ensurePrintfulSyncProduct(productDoc);
+    const syncResult = await ensurePrintfulSyncProduct(productDoc);
+    const printfulSyncProductId = syncResult?.printfulSyncProductId;
+    const mockupUrl = productDoc.mockupUrl || syncResult?.mockupUrl || null;
 
     if (printfulSyncProductId || mockupUrl) {
       await products.updateOne(

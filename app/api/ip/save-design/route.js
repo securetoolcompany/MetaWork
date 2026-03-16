@@ -24,37 +24,44 @@ export async function POST(request) {
 
     // 1. Trigger Printful v2 Mockup Task
     let mockupTaskId = null;
-    if (printfulProductId && edmDesignData) {
-      try {
-        const v2Response = await fetch(`https://api.printful.com/v2/mockup-tasks`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
-            'Content-Type': 'application/json',
-            'X-Printful-Webhook-Secret': process.env.PRINTFUL_WEBHOOK_SECRET // Optional for v2
-          },
-          body: JSON.stringify({
-            products: [{
-              catalog_product_id: parseInt(printfulProductId),
-              // Map EDM placements to v2 structure
-              placements: edmDesignData.placements?.map(p => ({
-                placement: p.placement,
-                layers: p.layers?.map(l => ({
-                  type: l.type || 'image',
-                  url: l.url,
-                  position: l.position
-                }))
-              }))
-            }]
-          }),
-        });
-        
-        const taskData = await v2Response.json();
-        mockupTaskId = taskData.data?.id; // v2 uses numeric id
-      } catch (e) {
-        console.error('v2 Mockup Trigger Failed:', e);
-      }
+if (printfulProductId && edmDesignData?.placements?.length) {
+  // Only attempt mockup if at least one layer has a real URL
+  const validPlacements = edmDesignData.placements
+    .map(p => ({
+      placement: p.placement,
+      layers: (p.layers || [])
+        .filter(l => l.url)  // ← skip null/empty URLs
+        .map(l => ({ type: l.type || 'image', url: l.url, position: l.position }))
+    }))
+    .filter(p => p.layers.length > 0); // ← skip placements with no valid layers
+
+  if (validPlacements.length > 0) {
+    try {
+      const v2Response = await fetch(`https://api.printful.com/v2/mockup-tasks`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          products: [{
+            catalog_product_id: parseInt(printfulProductId),
+            placements: validPlacements,  // ← always a non-empty array or we skip
+          }]
+        }),
+      });
+      const taskData = await v2Response.json();
+      if (!v2Response.ok) {
+      console.error('v2 Mockup Task error:', v2Response.status, taskData);
+    } else {
+      mockupTaskId = taskData.data?.id;
     }
+    } catch (e) {
+      console.error('v2 Mockup Trigger Failed:', e);
+    }
+  }
+  // If validPlacements.length === 0 → blank mockup path → mockupTaskId stays null (no crash)
+}
 
     const { db } = await connectToDatabase();
     const ipAssetId = uuidv4();

@@ -80,7 +80,8 @@ const mappedProducts = (data.products || []).map(p => {
     // Prefer saved name, fall back to title or placeholder
     name: p.name || p.title || 'Untitled Product',
     // UI expects 'imageUrl'
-    imageUrl: p.mockupUrl || p.image || p.ipUsages?.[0]?.imageUrl || 'https://placehold.co/400x400?text=No+Preview',
+    mockupUrl: p.mockupUrl || 'https://placehold.co/400x400?text=No+Preview',
+    imageUrl: p.mockupUrl || p.image || 'https://placehold.co/400x400?text=No+Preview', 
     // UI expects 'baseProduct'
     baseProduct: p.catalogProductName || p.baseProduct?.name || 'Custom Product',
     // Ensure numbers
@@ -319,7 +320,7 @@ const mappedProducts = (data.products || []).map(p => {
                         <Edit className="h-3 w-3 sm:mr-1" />
                         <span className="hidden sm:inline">Edit</span>
                       </Button>
-                      <Link href={`/products/creator?productId=${product.externalProductId}`}>
+                      <Link href={`/products/creator?externalProductId=${product.externalProductId}&printfulTemplateId=${product.printfulTemplateId || ''}`}>
                         <Button size="sm" variant="outline" className="gap-1" title="Edit in Creator">
                           <Wand2 className="h-3 w-3" />
                           <span className="hidden sm:inline text-xs">Design</span>

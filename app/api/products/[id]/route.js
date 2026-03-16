@@ -223,7 +223,20 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
 
-    // CRITICAL: Return a valid JSON object so the frontend doesn't crash
+    if (updates.printfulTemplateId) {
+      try {
+        const mockupUrl = await generatePrintfulMockup(id, updates.printfulTemplateId);
+        await db.collection('products').updateOne(  // ← COMPLETE THIS
+          filter,
+          { $set: { mockupUrl } }
+        );
+        console.log('✅ Mockup generated:', mockupUrl);
+      } catch (e) {
+        console.warn('Mockup failed:', e.message);
+      }
+    }
+
+    // Return success (no duplicate check)
     return NextResponse.json({ 
       success: true, 
       message: 'Product updated successfully',

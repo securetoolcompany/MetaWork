@@ -1,36 +1,35 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Layers, Info, X, Loader2, Save
-} from 'lucide-react';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { Badge } from '@/components/ui/badge';
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { Layers, Info, X, Loader2 } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-
+} from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { debounce } from "lodash";
+import { useRouter } from 'next/navigation';
 
 export default function DesignPropertiesPanel({
   selectedIPs,
@@ -40,96 +39,163 @@ export default function DesignPropertiesPanel({
   externalProductId,
   printfulTemplateId,
   onTriggerEdmSave,
+  refreshNonce,
 }) {
-
   const [variants, setVariants] = useState([]);
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [loadingVariants, setLoadingVariants] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showNameDialog, setShowNameDialog] = useState(false);
-  const [pendingTitle, setPendingTitle] = useState('');
+  const [pendingTitle, setPendingTitle] = useState("");
+  const router = useRouter();
 
-    const handleSaveDraft = async () => {
-    // First, ensure EDM has fully saved the design (including any extra prompts)
-    if (onTriggerEdmSave) {
-      try {
-        const result = onTriggerEdmSave();
-        if (result && typeof result.then === 'function') {
-          await result;
-        }
-      } catch (e) {
-        console.error('Failed to trigger EDM save before title dialog', e);
-        toast.error('Failed to save design in Printful');
-        return;
+  const costAnalysis = useMemo(() => {
+    let currentBasePrice = Number(baseProductPrice || 0);
+    let selectedSize = "Standard";
+
+    if (variants.length > 0 && selectedVariantId) {
+      const v = variants.find(
+        (i) => (i.id || i.variant_id) === selectedVariantId
+      );
+      if (v) {
+        currentBasePrice = Number(v.retail_price || v.price || 0);
+        selectedSize = v.size;
       }
     }
 
-    // Only after EDM save completes, prompt for title
-    setPendingTitle('');
-    setShowNameDialog(true);
-  };
+    const ipFees = selectedIPs.reduce(
+      (sum, ip) => sum + (Number(ip.licensingFee) || 2.00),
+      0
+    );
 
-  const handleConfirmSave = async () => {
-    // Validate title
-    const title = pendingTitle.trim();
-    if (!title) {
-      toast.error('Please enter a working title');
-      return;
-    }
+    return {
+      base: currentBasePrice,
+      ip: ipFees,
+      total: currentBasePrice + ipFees,
+      size: selectedSize,
+    };
+  }, [baseProductPrice, variants, selectedVariantId, selectedIPs]);
 
-    console.log('🧵 Save Draft clicked', {
-      externalProductId,
-      printfulTemplateId,
-      hasOnTriggerEdmSave: !!onTriggerEdmSave,
-    });
+  console.log('Frontend sending selectedIPs:', JSON.stringify(selectedIPs, null, 2));
+  
+  const handleConfirmSave = useCallback(
+    async (titleOverride) => {
+      const title = titleOverride || pendingTitle.trim();
+      if (!title) {
+        toast.error("Please enter a working title");
+        return;
+      }
 
-    // EDM save already ran in handleSaveDraft; just use whatever templateId we have
-    const finalTemplateId = printfulTemplateId || null;
-
-    setSaving(true);
-    setShowNameDialog(false);
-
-    try {
-      const res = await fetch('/api/products/save-draft', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          externalProductId,
-          printfulTemplateId: finalTemplateId,
-          selectedIPs,
-          baseProduct: product,
-          name: title,
-          costAnalysis,
-        }),
+      console.log("🧵 Save Draft clicked (confirm)", {
+        externalProductId,
+        printfulTemplateId,
+        hasOnTriggerEdmSave: !!onTriggerEdmSave,
       });
 
-      const data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || 'Save failed');
-        }
+      const finalTemplateId = printfulTemplateId || null;
 
-        toast.success('Draft saved successfully', { 
-          description: title 
+      setSaving(true);
+      setShowNameDialog(false);
+
+      try {
+          console.log('RAW selectedIPs before map:', JSON.stringify(selectedIPs, null, 2));
+          console.log('Frontend sending selectedIPs:', JSON.stringify(selectedIPs.map(ip => ({...ip})), null, 2));
+        const res = await fetch("/api/products/save-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            externalProductId,
+            printfulTemplateId: finalTemplateId,
+            selectedIPs: [{
+      id: `edm-${Date.now()}`,
+      name: "EDM Design", 
+      title: "Printful EDM Layer",
+      imageUrl: "https://placehold.co/600x800/edm-design.png",  // Test image
+      licensingFee: 0,
+      category: "EDM"
+    }],
+            baseProduct: product,
+            name: title,
+            costAnalysis,
+          }),
         });
 
-        // Reset the title input
-        setPendingTitle('');
-    } catch (err) {
-      console.error(err);
-      toast.error(err.message || 'Save failed');
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || "Save failed");
+        }
+
+        toast.success("Draft saved successfully", {
+          description: title,
+        });
+
+        router.refresh();
+
+        setPendingTitle(title);
+      } catch (err) {
+        console.error(err);
+        toast.error(err.message || "Save failed");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      pendingTitle,
+      externalProductId,
+      printfulTemplateId,
+      onTriggerEdmSave,
+      selectedIPs,
+      product,
+      costAnalysis,
+    ]
+  );
+
+  const handleSaveDraft = useCallback(
+    debounce(async () => {
+      if (saving || !onTriggerEdmSave || selectedIPs.length === 0) return;
+
+      console.log("🧵 Save Draft clicked", {
+        externalProductId,
+        printfulTemplateId,
+        selectedIPs: selectedIPs.length,
+      });
+
+      setSaving(true);
+try {
+      console.log('Triggering EDM save directly (no pre-refresh)');
+      await onTriggerEdmSave();
+      
+      if (printfulTemplateId) {
+        await handleConfirmSave(pendingTitle.trim() || product?.name || 'Updated Design');
+      } else {
+        setShowNameDialog(true);
+      }
+    } catch (error) {
+      console.error("Save failed:", error);
+      toast.error("Design save failed");
     } finally {
       setSaving(false);
     }
-  };
+  }, 1000),
+    [
+      saving,
+      onTriggerEdmSave,
+      selectedIPs.length,
+      externalProductId,
+      printfulTemplateId,
+      handleConfirmSave,
+      refreshNonce,
+    ]
+  );
 
   useEffect(() => {
+     if (printfulTemplateId) return;
     setVariants([]);
     setSelectedVariantId(null);
 
     const loadVariants = async () => {
       if (!product) return;
 
-      // Use variants if they exist in the flattened object
       if (product.variants && product.variants.length > 0) {
         setVariants(product.variants);
         return;
@@ -140,7 +206,6 @@ export default function DesignPropertiesPanel({
 
       try {
         setLoadingVariants(true);
-        // Corrected Path to your new handler
         const res = await fetch(`/api/metawork/products/${id}`);
         if (res.ok) {
           const data = await res.json();
@@ -160,32 +225,21 @@ export default function DesignPropertiesPanel({
 
   useEffect(() => {
     if (variants.length > 0 && !selectedVariantId) {
-      const defaultVar = variants.find(v => v.size === 'L') || variants.find(v => v.size === 'M') || variants[0];
+      const defaultVar =
+        variants.find((v) => v.size === "L") ||
+        variants.find((v) => v.size === "M") ||
+        variants[0];
       setSelectedVariantId(defaultVar.id || defaultVar.variant_id);
     }
   }, [variants, selectedVariantId]);
 
-  const costAnalysis = useMemo(() => {
-    let currentBasePrice = Number(baseProductPrice || 0);
-    let selectedSize = "Standard";
-
-    if (variants.length > 0 && selectedVariantId) {
-       const v = variants.find(i => (i.id || i.variant_id) === selectedVariantId);
-       if (v) {
-          currentBasePrice = Number(v.retail_price || v.price || 0);
-          selectedSize = v.size;
-       }
+  // Add this new effect - syncs pendingTitle from product.name on mount/update
+  useEffect(() => {
+    if (product?.name && pendingTitle === "") {
+      setPendingTitle(product.name);
     }
+  }, [product?.name, pendingTitle]);
 
-    const ipFees = selectedIPs.reduce((sum, ip) => sum + (Number(ip.licensingFee) || 2.00), 0);
-    
-    return {
-       base: currentBasePrice,
-       ip: ipFees,
-       total: currentBasePrice + ipFees,
-       size: selectedSize
-    };
-  }, [baseProductPrice, variants, selectedVariantId, selectedIPs]);
 
   return (
     <div className="h-full flex flex-col bg-slate-900 border-l border-slate-800 text-slate-100">
@@ -220,7 +274,9 @@ export default function DesignPropertiesPanel({
                   <h4 className="text-sm font-medium text-slate-200 truncate pr-6">{ip.title || ip.name || 'Untitled Asset'}</h4>
                   <div className="mt-1"><span className="text-[10px] font-mono text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded">+${(Number(ip.licensingFee) || 2.00).toFixed(2)} cost</span></div>
                 </div>
-                <button onClick={() => onRemoveIP(ip.id)} className="absolute top-2 right-2 text-slate-500 hover:text-red-400 p-1"><X className="w-3.5 h-3.5" /></button>
+                <button onClick={() => onRemoveIP(ip.id)} className="absolute top-2 right-2 text-slate-500 hover:text-red-400 p-1">
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
             ))}
           </div>
@@ -231,10 +287,14 @@ export default function DesignPropertiesPanel({
         <div className="flex justify-between items-center h-8">
            <span className="text-xs text-slate-400">Base Product</span>
            {loadingVariants ? (
-              <div className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="w-3 h-3 animate-spin" /> Loading...</div>
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <Loader2 className="w-3 h-3 animate-spin" /> Loading...
+              </div>
            ) : variants.length > 1 ? (
               <Select value={selectedVariantId ? String(selectedVariantId) : ''} onValueChange={(val) => setSelectedVariantId(Number(val))}>
-                <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200"><SelectValue placeholder="Select Size" /></SelectTrigger>
+                <SelectTrigger className="w-[140px] h-7 text-xs bg-slate-800 border-slate-700 text-slate-200">
+                  <SelectValue placeholder="Select Size" />
+                </SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700 text-slate-200 max-h-[200px]">
                   {variants.map((v, index) => (
                     <SelectItem key={v.id || v.variant_id || index} value={String(v.id || v.variant_id || index)} className="text-xs">
@@ -249,7 +309,19 @@ export default function DesignPropertiesPanel({
            ) : <span className="text-xs text-slate-300 font-mono">${costAnalysis.base.toFixed(2)}</span>}
         </div>
         <div className="flex justify-between text-xs text-slate-400">
-           <span className="flex items-center gap-1">IP Licensing <TooltipProvider><Tooltip><TooltipTrigger><Info className="w-3 h-3 text-slate-600" /></TooltipTrigger><TooltipContent side="top" className="text-xs bg-slate-800 text-slate-300">Fees go directly to creators.</TooltipContent></Tooltip></TooltipProvider></span>
+           <span className="flex items-center gap-1">
+             IP Licensing 
+             <TooltipProvider>
+               <Tooltip>
+                 <TooltipTrigger>
+                   <Info className="w-3 h-3 text-slate-600" />
+                 </TooltipTrigger>
+                 <TooltipContent side="top" className="text-xs bg-slate-800 text-slate-300">
+                   Fees go directly to creators.
+                 </TooltipContent>
+               </Tooltip>
+             </TooltipProvider>
+           </span>
            <span>+${costAnalysis.ip.toFixed(2)}</span>
         </div>
 
@@ -262,10 +334,10 @@ export default function DesignPropertiesPanel({
         <Separator className="my-4 bg-slate-700" />
         <div className="space-y-2">
           <Button 
+            size="lg" 
+            className="w-full mt-4" 
             onClick={handleSaveDraft}
-            disabled={saving || selectedIPs.length === 0}
-            className="w-full h-11 font-bold text-xs uppercase tracking-wider shadow-lg"
-            size="sm"
+            disabled={saving || !selectedIPs.length}
           >
             {saving ? (
               <>
@@ -273,10 +345,7 @@ export default function DesignPropertiesPanel({
                 Saving...
               </>
             ) : (
-              <>
-                <Save className="mr-2 h-4 w-4" />
-                Save Draft
-              </>
+              'Save Draft'
             )}
           </Button>
           <p className={`text-xs text-center transition-opacity ${selectedIPs.length === 0 ? 'opacity-100' : 'opacity-50'}`}>
@@ -303,7 +372,7 @@ export default function DesignPropertiesPanel({
               value={pendingTitle}
               onChange={(e) => setPendingTitle(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !saving) {
+                if (e.key === 'Enter' && pendingTitle.trim() && !saving) {
                   handleConfirmSave();
                 }
               }}
@@ -321,7 +390,7 @@ export default function DesignPropertiesPanel({
               Cancel
             </Button>
             <Button
-              onClick={handleConfirmSave}
+              onClick={() => handleConfirmSave()}
               disabled={saving || !pendingTitle.trim()}
               className="bg-blue-600 hover:bg-blue-700 text-white"
             >

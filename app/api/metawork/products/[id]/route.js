@@ -1,6 +1,29 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 
+async function generatePrintfulMockup(productId, templateId) {
+  const res = await fetch('https://api.printful.com/mockup-generator', {
+    method: 'POST',
+    headers: { 
+      'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      product_id: productId.split('-')[0],  // Extract Printful catalog ID
+      template: templateId,
+      format: 'jpg'
+    })
+  });
+  
+  if (!res.ok) {
+    throw new Error(`Printful failed: ${res.status}`);
+  }
+  
+  const data = await res.json();
+  return data.result?.url;
+}
+
+
 export const dynamic = 'force-dynamic'; 
 
 export async function GET(request, { params }) {
@@ -112,6 +135,19 @@ export async function PUT(request, { params }) {
 
     if (result.matchedCount === 0) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+    }
+
+    if (updates.printfulTemplateId) {
+      try {
+        const mockupUrl = await generatePrintfulMockup(id, updates.printfulTemplateId);
+        await db.collection('products').updateOne(filter, {
+          $set: { mockupUrl }
+        });
+        console.log('[METAWORK] Mockup generated:', mockupUrl);
+      } catch (mockupErr) {
+        console.warn('[METAWORK] Mockup failed:', mockupErr.message);
+        // Don't fail save—mockup optional
+      }
     }
 
     // THIS IS THE CRITICAL JSON RETURN
