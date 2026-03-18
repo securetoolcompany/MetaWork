@@ -98,23 +98,19 @@ export default function DesignPropertiesPanel({
       setShowNameDialog(false);
 
       try {
-          console.log('RAW selectedIPs before map:', JSON.stringify(selectedIPs, null, 2));
-          console.log('Frontend sending selectedIPs:', JSON.stringify(selectedIPs.map(ip => ({...ip})), null, 2));
+        console.log('RAW selectedIPs:', JSON.stringify(selectedIPs, null, 2));
         const res = await fetch("/api/products/save-draft", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             externalProductId,
             printfulTemplateId: finalTemplateId,
-            selectedIPs: [{
-      id: `edm-${Date.now()}`,
-      name: "EDM Design", 
-      title: "Printful EDM Layer",
-      imageUrl: "https://placehold.co/600x800/edm-design.png",  // Test image
-      licensingFee: 0,
-      category: "EDM"
-    }],
-            baseProduct: product,
+            selectedIPs,
+            baseProduct: {
+              ...product,
+              selectedVariantId,
+              productOptions: [],
+            },
             name: title,
             costAnalysis,
           }),

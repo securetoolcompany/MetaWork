@@ -52,7 +52,14 @@ export async function POST(request) {
       );
     }
 
+    console.log('🔍 Sync debug:', { 
+      externalProductId, 
+      templateId: productDoc.printfulTemplateId,
+      catalogId: productDoc.baseProduct?.printfulId 
+    });
     const syncResult = await ensurePrintfulSyncProduct(productDoc);
+    console.log('🔍 Sync result:', syncResult);
+
     const printfulSyncProductId = syncResult?.printfulSyncProductId;
     const mockupUrl = productDoc.mockupUrl || syncResult?.mockupUrl || null;
 

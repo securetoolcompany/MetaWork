@@ -113,6 +113,37 @@ function ProductCreatorInner() {
   }
 }, [externalProductId, accountAddress]);
 
+  // NEW: Image upload handler
+  const handleImageUpload = useCallback(async (file) => {
+    if (!file) return;
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      
+      if (data.success) {
+        // ✅ PERFECT - saves COMPLETE data with url
+        setSelectedIPs(prev => {
+          // Replace first IP or add new
+          if (prev.length > 0) {
+            return prev.map((p, i) => i === 0 ? data : p);
+          }
+          return [data];
+        });
+        toast.success('Image added to design!');
+        addIPToDesign(data);  // Auto-add to EDM
+      } else {
+        toast.error(data.error || 'Upload failed');
+      }
+    } catch (err) {
+      toast.error('Upload failed');
+      console.error(err);
+    }
+  }, [addIPToDesign]);
+
   const addIPToDesign = useCallback((ip) => {
     console.log('addIPToDesign called with:', ip)
     const instance = pfDesignMakerRef.current

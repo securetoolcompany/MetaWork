@@ -2,180 +2,111 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
 
-async function generatePrintfulMockup(externalProductId, templateId) {
+async function generatePrintfulMockup(productId, templateId) {
+  const token = process.env.PRINTFUL_API_KEY;
+  const storeId = process.env.PRINTFUL_STORE_ID || 15804358;
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    'X-PF-Store-ID': storeId,
+  };
+
   const { db } = await connectToDatabase();
-  const product = await db.collection('products').findOne({ externalProductId });
 
-  const headers = { 'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}` };
+  // 1. Get template FIRST
+  const templateRes = await fetch(`https://api.printful.com/product-templates/${templateId}`, { headers });
+  const templateData = await templateRes.json();
+  if (!templateRes.ok) throw new Error(`Template fetch failed: ${JSON.stringify(templateData)}`);
+  const template = templateData.result;
+
+  const realProductId = template.productid;
+  const availableVariants = template.available_variant_ids || [];
+  const variantId = availableVariants[0] || 7984;
+  const catalogId = realProductId || 221;
+
+  // 2. Get product from DB - PRIORITIZE selectedIPs image data
+  const product = await db.collection('products').findOne({ externalProductId: productId });
   
-  if (product?.selectedIPs?.length) {
-    product.selectedIPs = product.selectedIPs
-      .map((ip) => ({
-        ...ip,
-        url: ip.url || ip.imageUrl || ip.thumbnailUrl || ip.publicUrl || null,
-      }))
-      .filter(ip => ip.url)  // Remove null/invalid URLs
-      .filter((ip, index, self) => 
-        index === self.findIndex(i => i.url === ip.url)
-      );  // Deduplicate by URL
-  }
-
-
-  const catalogId = product.baseProduct?.printfulId || product.baseProduct?.catalogProductId;
+  // CRITICAL FIX: Handle selectedIPs structure properly
+  let imageUrl = null;
   
-  console.log('🔍 Product baseProduct:', JSON.stringify(product.baseProduct, null, 2));
-  console.log('🔍 Using catalogId:', catalogId);
-  const debugRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}`, { headers });
-  console.log('🔍 Printful product API status:', debugRes.status);
-  console.log('🔍 Printful response:', await debugRes.text());
-
-  // 🔍 DEBUG
-  console.log('RAW selectedIPs:', JSON.stringify(product.selectedIPs || [], null, 2));
-  console.log('🔍 FIRST IP:', JSON.stringify(product.selectedIPs?.[0] || {}, null, 2));
+  // Try Printful template layers first (auto-uploaded images)
+  const templateLayers = template.templates?.flatMap(t => 
+    t.placements?.flatMap(p => p.layers || [])
+  ) || [];
+  const printfulImageUrl = templateLayers.find(layer => layer.type === 'image')?.url;
   
-  // Handle empty/no design
-  let firstDesignUrl = null;
-  const designUrls = product.selectedIPs || [];
-  console.log('DEBUG designUrls:', !!designUrls, designUrls?.length);
-  if (designUrls.length > 0) {
-    let ip = designUrls[0];
-    if (ip) {
-    if (typeof ip === 'object') {
-      firstDesignUrl = ip.url || ip.publicUrl || ip.fileUrl || ip.imageUrl;
-    } else {
-      firstDesignUrl = ip;
-    }}
+  // Fallback to selectedIPs - check multiple possible URL fields
+  if (!printfulImageUrl && product?.selectedIPs?.[0]) {
+    const ip = product.selectedIPs[0];
+    imageUrl = ip.publicUrl || 
+               ip.thumbnailUrl || 
+               ip.url ||          // Add this common field
+               ip.imageUrl ||     // Add this common field
+               null;
+  } else {
+    imageUrl = printfulImageUrl;
   }
+
+  console.log('IMAGE DEBUG:', { printfulImageUrl, selectedIPs: product?.selectedIPs?.[0], imageUrl });
+
+  if (!imageUrl) {
+    console.warn('❌ No valid image URL found in template layers OR selectedIPs');
+    return null;
+  }
+
+  // 3. Build product options from template
+  const allOptions = [
+    ...(template.product_options || []).map(opt => ({ id: opt.id || opt.name, value: opt.value })),
+    ...(Array.isArray(template.option_data?.[0]) ? template.option_data[0] : template.option_data || [])
+  ];
+  const stitchColor = allOptions.find(opt => opt.id === "stitch_color")?.value || "white";
+
+  // 4. Get catalog placement info
+  const catalogRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}`, { headers });
+  const catalogData = await catalogRes.json();
+  if (!catalogRes.ok) throw new Error(`Catalog fetch failed: ${catalogId}`);
   
-  console.log('🎨 Design URL:', firstDesignUrl || 'NONE (blank mockup)');
+  const firstPlacement = catalogData.data?.placements?.[0];
+  const placementKey = firstPlacement?.placement || "front";
+  const techniqueKey = firstPlacement?.technique || "dtg";
 
-  const edmLayers = product.selectedIPs?.filter(ip => ip.url === null) || [];
-  console.log('EDM layers found:', edmLayers.length);
-  const printfulLayerUrl = edmLayers[0]?.imageUrl || firstDesignUrl;
-  console.log('✅ Printful layer URL:', printfulLayerUrl || 'none');
+  // 5. CRITICAL FIX: Only create task if we have image + valid placement
+  const body = {
+    format: "png",
+    products: [{
+      source: "catalog",
+      catalog_product_id: catalogId,
+      catalog_variant_ids: [variantId],
+      product_options: [{ name: "stitch_color", value: stitchColor }],
+      placements: [{     // NEVER empty - only proceed if image exists
+        placement: placementKey,
+        technique: techniqueKey,
+        layers: [{ type: "file", url: imageUrl }]
+      }]
+    }]
+  };
 
-  if (!catalogId) throw new Error('No catalog ID found');
-
-  // 1. Product
-  const productRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}`, { headers });
-  if (!productRes.ok) throw new Error(`Invalid catalogId ${catalogId}`);
-  const productResponse = await productRes.json();
-  const productInfo = productResponse.data || productResponse.result;
-
-
-  // 2. Variants - FALLBACK from baseProduct data (v2 API often 404)
-  let defaultVariantId;
-  try {
-    const variantsRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}/catalog-variants`, { headers });
-    if (variantsRes.ok) {
-      const variantsData = await variantsRes.json();
-      const variants = variantsData?.result || variantsData?.data?.result || [];
-      if (variants.length) {
-        defaultVariantId = variants[0].id;
-        console.log(`✅ API variants: using #${defaultVariantId}`);
-      }
-    } else {
-      console.warn(`Variants API failed: ${variantsRes.status}`);
-    }
-  } catch (e) {
-    console.warn('Variants API error:', e.message);
-  }
-
-  if (!defaultVariantId) {
-    // Fallback to your baseProduct.variants data
-    defaultVariantId = product.baseProduct?.variants?.[0]?.variantId;
-    console.log(`✅ Fallback variant: #${defaultVariantId}`);
-  }
-
-if (!defaultVariantId) throw new Error(`No variants found for ${catalogId}`);
-
-
-  // 3. Styles - FALLBACK if API empty
-  let defaultStyleId;
-  try {
-    const stylesRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}/mockup-styles`, { headers });
-    if (stylesRes.ok) {
-      const stylesData = await stylesRes.json();
-      const styles = stylesData?.result || stylesData?.data?.result || [];
-      if (styles.length) {
-        defaultStyleId = templateId || styles.find(s => s.view_name?.toLowerCase().includes('front'))?.id || styles[0].id;
-        console.log(`✅ API styles: using #${defaultStyleId}`);
-      }
-    } else {
-      console.warn(`Styles API failed: ${stylesRes.status}`);
-    }
-  } catch (e) {
-    console.warn('Styles API error:', e.message);
-  }
-
-  if (!defaultStyleId) {
-    // Dynamic: First valid style for this variant/placement
-    const validStyles = ['15283', '15284', '15285']; // From Printful error
-    defaultStyleId = templateId || validStyles[0];
-    console.log(`✅ Dynamic style fallback: #${defaultStyleId}`);
-  }
-
-
-  if (!defaultStyleId) throw new Error(`No styles found for ${catalogId}`);
-
-
-  // 4. Placement/technique - FIXED for v2 structure
-  const frontPlacement = productInfo.placements?.find(p => p.placement === 'default') || productInfo.placements?.[0];
-  const technique = productInfo.techniques?.[0]?.key || 'cut-sew';
-
-  if (!frontPlacement || !technique) throw new Error('No placement/technique');
-
-  console.log('📦 Config:', { defaultVariantId, defaultStyleId, placement: frontPlacement.placement, technique });
-
-
-  // 5. Task ✅ FIXED placements conditional
+  // 6. Create + poll task
   const taskRes = await fetch('https://api.printful.com/v2/mockup-tasks', {
     method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      store_id: Number(process.env.PRINTFUL_STORE_ID) || 0,
-      format: 'png',
-      products: [{
-        source: 'catalog',
-        catalog_product_id: catalogId,
-        mockup_style_ids: [defaultStyleId],
-        catalog_variant_ids: [defaultVariantId],
-        product_options: [{
-          name: "stitch_color",
-          value: "white"
-        }],
-        placements: firstDesignUrl ? [{
-          placement: frontPlacement.placement,
-          technique,
-          layers: [{ type: 'file', url: firstDesignUrl }]
-        }] : []
-      }]
-    })
+    headers,
+    body: JSON.stringify(body)
   });
+  const taskData = await taskRes.json();
+  if (!taskRes.ok) throw new Error(`Task creation failed: ${JSON.stringify(taskData)}`);
 
-  if (!taskRes.ok) {
-    const err = await taskRes.text();
-    throw new Error(`Task ${taskRes.status}: ${err}`);
-  }
-  
-  const taskResponse = await taskRes.json();
-  const task = taskResponse.result || taskResponse;
-  console.log('📋 Task:', task.id);
-
-  // 6. Poll ✅ FIXED headers
-  while (true) {
+  // Poll for completion
+  for (let i = 0; i < 12; i++) {
     await new Promise(r => setTimeout(r, 15000));
-    const statusRes = await fetch(`https://api.printful.com/v2/mockup-tasks?id=${task.id}`, { 
-      headers: headers  // ✅ No Content-Type needed for GET
-    });
-    if (!statusRes.ok) throw new Error(`Status ${statusRes.status}`);
-    const statusResponse = await statusRes.json();
-    const status = statusResponse.result || statusResponse;
+    const statusRes = await fetch(`https://api.printful.com/v2/mockup-tasks?id=${taskData.result.id}`, { headers });
+    const statusData = await statusRes.json();
     
-    console.log('⏳', status.status);
-    if (status.status === 'completed') return status.mockups[0].url;
-    if (status.status === 'failed') throw new Error(`Failed: ${status.error_message || 'Unknown'}`);
+    if (statusData.result.status === 'completed') {
+      return statusData.result.catalog_variant_mockups[0].mockup_url;
+    }
   }
+  throw new Error('Mockup generation timeout (3min)');
 }
 
 const ENSURE_SYNC_PATH = '/api/products/ensure-sync';
@@ -258,7 +189,8 @@ export async function POST(request) {
       }
     );
 
-    if (printfulTemplateId && selectedIPs?.some(ip => ip?.url || ip?.imageUrl)) {
+    // Generate mockup if template provided
+    if (printfulTemplateId) {
       try {
         console.log('🔍 Generating mockup...', {
           externalProductId,
@@ -275,10 +207,10 @@ export async function POST(request) {
         console.warn('Mockup failed:', e.message);
       }
     } else {
-      console.log('⚠️ Skipping mockup – no valid design URL found');
+      console.log('⚠️ Skipping mockup – no printfulTemplateId');
     }
 
-        // Fire-and-forget: trigger sync product + mockup generation
+    // Fire-and-forget: trigger sync product + mockup generation
     try {
       const vercelUrl = process.env.VERCEL_URL;
       const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
@@ -287,13 +219,12 @@ export async function POST(request) {
         publicBaseUrl ||
         (vercelUrl ? `https://${vercelUrl}` : 'http://localhost:3000');
 
-
       fetch(`${baseUrl}${ENSURE_SYNC_PATH}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           // Reuse the same auth token so the route can identify the user
-          Authorization: authHeader || `Bearer ${token}`,
+          'Authorization': authHeader || `Bearer ${token}`,
         },
         body: JSON.stringify({ externalProductId }),
       }).catch((err) => {
