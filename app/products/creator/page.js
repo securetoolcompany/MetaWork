@@ -6,7 +6,7 @@ import { Button } from 'components/ui/button'
 import { Input } from 'components/ui/input'
 import { Sheet, SheetContent, SheetTitle } from 'components/ui/sheet'
 import { Badge } from 'components/ui/badge'
-import { Loader2, ArrowLeft, Search, Database, ChevronRight, Info, Globe, Truck, Fingerprint } from 'lucide-react'
+import { Loader2, ArrowLeft, Search, Database, ChevronRight, Info, Globe, Truck, Fingerprint, Link } from 'lucide-react'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
 import { BlankProductCard } from 'components/product-creator/BlankProductCard'
@@ -42,6 +42,13 @@ const TOP_LEVEL_GROUPS = {
   'Home Office': ['Bedroom', 'Kitchen', 'Magnets Stickers', 'Pets', 'Posters Wall Art', 'Tech'],
   'School University': ['Backpacks', 'Study']
 }
+
+const generateSlug = (text) => {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-') // Replace non-alphanumeric with hyphens
+    .replace(/(^-|-$)/g, '');    // Trim leading/trailing hyphens
+};
 
 function ProductCreatorInner() {
   const { accountAddress } = useWallet()
@@ -83,6 +90,18 @@ function ProductCreatorInner() {
 });
   console.log('🔍 SAVE STATE:', { printfulTemplateId, externalProductId, selectedIPs: selectedIPs.length });
 
+  const inspectSlug = searchParams.get('inspect');
+  useEffect(() => {
+    // Only run if we have a slug, a loaded catalog, and no product currently being inspected
+    if (inspectSlug && catalogProducts.length > 0 && !inspectingProduct) {
+      const productToInspect = catalogProducts.find(
+        (p) => generateSlug(p.name) === inspectSlug
+      );
+      if (productToInspect) {
+        setInspectingProduct(productToInspect);
+      }
+    }
+  }, [inspectSlug, catalogProducts, inspectingProduct]);
   
   // Reset IPs when blank/product changes
   useEffect(() => {
@@ -113,7 +132,35 @@ function ProductCreatorInner() {
   }
 }, [externalProductId, accountAddress]);
 
-  // NEW: Image upload handler
+  const addIPToDesign = useCallback((ip) => {
+    console.log('addIPToDesign called with:', ip)
+    const instance = pfDesignMakerRef.current
+    console.log('EDM instance present?', !!instance)
+    const imageUrl = ip.imageUrl || ip.thumbnailUrl
+    console.log('imageUrl:', imageUrl)
+
+    if (!instance || !imageUrl) {
+      console.warn('Cannot send to EDM:', { hasInstance: !!instance, imageUrl })
+      return
+    }
+
+    // Add to selected IPs (replace if exists)
+    setSelectedIPs((prev) =>
+      prev.some((p) => p.id === ip.id)
+        ? prev.map((p) => (p.id === ip.id ? ip : p))
+        : [...prev, ip]
+    )
+
+    try {
+      console.log('sendMessage setUrlImageLayer:', imageUrl)
+      instance.sendMessage({ event: 'setUrlImageLayer', url: imageUrl })
+    } catch (err) {
+      console.error('sendMessage failed:', err)
+      toast.error('Failed to add image to designer')
+    }
+  }, [pfDesignMakerRef])
+
+// NEW: Image upload handler
   const handleImageUpload = useCallback(async (file) => {
     if (!file) return;
     
@@ -143,34 +190,6 @@ function ProductCreatorInner() {
       console.error(err);
     }
   }, [addIPToDesign]);
-
-  const addIPToDesign = useCallback((ip) => {
-    console.log('addIPToDesign called with:', ip)
-    const instance = pfDesignMakerRef.current
-    console.log('EDM instance present?', !!instance)
-    const imageUrl = ip.imageUrl || ip.thumbnailUrl
-    console.log('imageUrl:', imageUrl)
-
-    if (!instance || !imageUrl) {
-      console.warn('Cannot send to EDM:', { hasInstance: !!instance, imageUrl })
-      return
-    }
-
-    // Add to selected IPs (replace if exists)
-    setSelectedIPs((prev) =>
-      prev.some((p) => p.id === ip.id)
-        ? prev.map((p) => (p.id === ip.id ? ip : p))
-        : [...prev, ip]
-    )
-
-    try {
-      console.log('sendMessage setUrlImageLayer:', imageUrl)
-      instance.sendMessage({ event: 'setUrlImageLayer', url: imageUrl })
-    } catch (err) {
-      console.error('sendMessage failed:', err)
-      toast.error('Failed to add image to designer')
-    }
-  }, [pfDesignMakerRef])
 
   // Load initial showroom IP
   useEffect(() => {
@@ -795,7 +814,14 @@ useEffect(() => {
                         <BlankProductCard
                           key={p.id}
                           product={p}
-                          onInspect={() => setInspectingProduct(p)}
+                          onInspect={() => {
+                            // 1. Open the dialog locally
+                            setInspectingProduct(p);
+                            // 2. Update the URL for shareability
+                            const url = new URL(window.location);
+                            url.searchParams.set('inspect', generateSlug(p.name));
+                            window.history.pushState({}, '', url);
+                          }}
                           onSelect={(prod) => {
                             console.log('Selecting blank with current initialShowroomIP:', initialShowroomIP)
                             setSelectedBlank(prod)
@@ -865,8 +891,13 @@ useEffect(() => {
       {/* REARRANGED SPECS INSPECTOR */}
       <Sheet open={!!inspectingProduct} onOpenChange={(open) => {
         if (!open) {
-          setInspectingProduct(null)
-          setSelectedColor(null)
+          setInspectingProduct(null);
+          setSelectedColor(null);
+          
+          // Clean up the URL when closing the dialog
+          const url = new URL(window.location);
+          url.searchParams.delete('inspect');
+          window.history.pushState({}, '', url);
         }
       }}>
         <SheetContent side="right" className="w-full sm:max-w-620px overflow-y-auto bg-zinc-950 p-0 border-zinc-800 shadow-2xl text-white no-scrollbar scrollbar-hide flex flex-col">
@@ -893,15 +924,35 @@ useEffect(() => {
 
           {/* 3. METADATA STACK - The Intelligence */}
           <div className="p-10 pt-8 space-y-12 flex-1">
-            {/* PRIMARY HEADLINE: Print Method */}
+            {/* PRIMARY HEADLINE: Print Method & Share */}
             <div className="flex items-center justify-between border-b border-zinc-900 pb-8">
               <div className="space-y-1.5">
                 <p className="text-[10px] font-black uppercase text-indigo-500 tracking-[0.25em]">
                   Production Strategy
                 </p>
-                <h2 className="text-3xl font-black uppercase tracking-tighter text-white">
-                  {inspectingProduct?.preferredTechnique}
-                </h2>
+                <div className="flex items-center gap-4">
+                  <h2 className="text-3xl font-black uppercase tracking-tighter text-white">
+                    {inspectingProduct?.preferredTechnique}
+                  </h2>
+                  {/* --- NEW SHARE BUTTON --- */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-2 rounded-full bg-zinc-900 text-[10px] font-bold uppercase text-zinc-400 hover:bg-indigo-600 hover:text-white transition-all"
+                    onClick={() => {
+                      const slug = generateSlug(inspectingProduct.name);
+                      const shareUrl = `${window.location.origin}${window.location.pathname}?inspect=${slug}`;
+                      
+                      navigator.clipboard.writeText(shareUrl);
+                      toast.success("Link Copied!", {
+                        description: "Share this blank product anywhere."
+                      });
+                    }}
+                  >
+                    <Link className="h-3 w-3" />
+                    Share Product
+                  </Button>
+                </div>
               </div>
               <Badge className="bg-indigo-600/10 text-indigo-400 border border-indigo-500/30 px-4 py-2 rounded-xl text-[10px] font-black uppercase">
                 Verified Base
