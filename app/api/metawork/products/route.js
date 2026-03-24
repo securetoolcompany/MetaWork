@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
+import { ObjectId } from 'mongodb';
 
 export const dynamic = 'force-dynamic';
 
@@ -194,7 +195,7 @@ export async function PUT(request) {
     const result = await db.collection('products').updateOne(
       { $or: [
         { id: id },
-        { _id: /^[a-fA-F0-9]{24}$/.test(id) ? new (require('mongodb').ObjectId)(id) : id }
+        { _id: /^[a-fA-F0-9]{24}$/.test(id) ? new ObjectId(id) : id }
       ]},
       { $set: { ...dataToUpdate, updatedAt: new Date() } }
     );
