@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useProductDialog } from '@/app/providers/ProductDialogProvider';
 
 const THEME_COLORS = {
   'dark-professional': { bg: '#0f172a', card: '#1e293b', text: '#ffffff', muted: '#64748b' },
@@ -15,6 +16,7 @@ const THEME_COLORS = {
 };
 
 export default function AislePreview({ settings, products = [], zoom = 75, fullscreen, onCloseFullscreen }) {
+  const { openProduct } = useProductDialog();
   const aisleSettings = settings?.aisleSettings || {};
   const theme = THEME_COLORS[aisleSettings.theme] || THEME_COLORS['dark-professional'];
   const accentColor = aisleSettings.accentColor || '#3b82f6';
@@ -101,6 +103,50 @@ export default function AislePreview({ settings, products = [], zoom = 75, fulls
         <div className="flex">
           <div className={cn("flex-1 p-4 space-y-6")}>
             
+            {/* --- NEW: FEATURED SPOTLIGHT --- */}
+            {aisleSettings.featuredSpotlight?.enabled && aisleSettings.featuredSpotlight?.itemId && (
+              (() => {
+                const featuredItem = allProducts.find(p => (p.id || p._id?.toString()) === aisleSettings.featuredSpotlight.itemId);
+                if (!featuredItem) return null;
+                
+                const displayTitle = featuredItem.name || featuredItem.title || 'Untitled Item';
+                
+                return (
+                  <div 
+                    className="mb-8 rounded-xl overflow-hidden border border-border shadow-lg flex flex-col cursor-pointer hover:shadow-xl transition-all hover:scale-[1.01]" 
+                    style={{ backgroundColor: theme.card }}
+                    onClick={() => openProduct(featuredItem.id || featuredItem._id?.toString())}
+                  >
+                    <div className="w-full aspect-video md:aspect-[21/9] relative bg-black/5">
+                      <img 
+                        src={featuredItem.imageUrl || featuredItem.thumbnailUrl || '/placeholder.png'} 
+                        alt={displayTitle} 
+                        className="w-full h-full object-cover" 
+                      />
+                      <Badge className="absolute top-3 left-3 text-xs px-2 py-1" style={{ backgroundColor: accentColor, color: '#fff' }}>
+                        Featured Spotlight
+                      </Badge>
+                    </div>
+                    <div className="p-4 flex flex-col justify-center">
+                      <div className="flex justify-between items-start gap-4">
+                        <div>
+                          <h2 className="text-xl font-bold mb-1" style={{ color: theme.text }}>{displayTitle}</h2>
+                          {featuredItem.description && (
+                            <p className="text-xs line-clamp-2 opacity-80" style={{ color: theme.muted }}>
+                              {featuredItem.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-lg font-bold" style={{ color: accentColor }}>
+                          ${featuredItem.price || '0.00'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+            
             {/* DYNAMIC SECTIONS LAYOUT (Matches your drag & drop!) */}
             {useDynamicSections ? (
               sections.filter(s => s.enabled).map((section) => {
@@ -144,6 +190,7 @@ export default function AislePreview({ settings, products = [], zoom = 75, fulls
                                 cardStyle={aisleSettings.cardStyle}
                                 showSalesCounter={aisleSettings.showSalesCounter}
                                 creatorName={settings?.username}
+                                openProduct={openProduct}
                               />
                         ))}
                       </div>
@@ -186,6 +233,7 @@ export default function AislePreview({ settings, products = [], zoom = 75, fulls
                                 cardStyle={aisleSettings.cardStyle}
                                 showSalesCounter={aisleSettings.showSalesCounter}
                                 creatorName={settings?.username}
+                                openProduct={openProduct}
                               />
                         ))}
                       </div>
@@ -218,6 +266,7 @@ export default function AislePreview({ settings, products = [], zoom = 75, fulls
                           cardStyle={aisleSettings.cardStyle}
                           showSalesCounter={aisleSettings.showSalesCounter}
                           creatorName={settings?.username}
+                          openProduct={openProduct}
                         />
                     ))}
                   </div>
@@ -255,12 +304,16 @@ export default function AislePreview({ settings, products = [], zoom = 75, fulls
 // ------------------------------------------------------------------
 // RESTORED PRODUCT CARD LOGIC
 // ------------------------------------------------------------------
-function ProductCard({ product, theme, accentColor, cardStyle, showSalesCounter, creatorName }) {
+function ProductCard({ product, theme, accentColor, cardStyle, showSalesCounter, creatorName, openProduct }) {
   // FIX 3: Catch both 'name' and 'title' (WordPress uses title)
   const displayTitle = product.name || product.title || 'Untitled Item';
   
   return (
-    <div className="rounded-md overflow-hidden hover:shadow-lg transition-shadow h-full flex flex-col" style={{ backgroundColor: theme.card }}>
+    <div 
+      className="rounded-md overflow-hidden hover:shadow-lg transition-transform hover:-translate-y-1 h-full flex flex-col cursor-pointer" 
+      style={{ backgroundColor: theme.card }}
+      onClick={() => openProduct && openProduct(product.id || product._id?.toString())}
+    >
       
       {/* 1. Image Area */}
       <div className="relative aspect-square bg-black/5">
