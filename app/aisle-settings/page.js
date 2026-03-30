@@ -10,7 +10,7 @@ import LayoutDisplayTab from '@/components/aisle/LayoutDisplayTab';
 import CollectionsTab from '@/components/aisle/CollectionsTab';
 import CommunityCurationTab from '@/components/aisle/CommunityCurationTab';
 import FeaturesTab from '@/components/aisle/FeaturesTab'; // NEW
-import LayoutTab from '@/components/aisle/LayoutTab'; // NEW
+import LayoutTab from '@/components/aisle/LayoutDisplayTab'; // NEW
 import AislePreview from '@/components/aisle/AislePreview';
 
 export default function AisleSettingsPage() {
