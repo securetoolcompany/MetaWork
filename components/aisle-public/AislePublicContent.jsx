@@ -2,31 +2,49 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button'; 
-import { Package, ShieldCheck, LayoutGrid } from 'lucide-react';
+// Added missing imports for Layout Builder UI
+import { Package, ShieldCheck, LayoutGrid } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button'; 
 import AisleProductCard from './AisleProductCard';
 import AisleIPAssetCard from './AisleIPAssetCard';
+
+// Helper to safely extract IDs for comparison
+const safeId = (item) => {
+  if (!item) return '';
+  const id = item.id || item._id;
+  return String(id);
+};
+
+// Helper to safely render prices from MongoDB objects
+const formatPrice = (price) => {
+  if (typeof price === 'object' && price?.$numberDecimal) {
+    return price.$numberDecimal;
+  }
+  return price || '0.00';
+};
 
 export default function AislePublicContent({ products = [], ipAssets = [], settings = {}, creator = {} }) {
   const accentColor = settings.accentColor || '#3b82f6';
   const productsPerRow = settings.productsPerRow || 3;
   
+  // Ported logic from AislePreview: Use 'sections' from the Layout Builder
+  const layoutSections = settings.sections || [];
+  const useLayoutBuilder = layoutSections.length > 0;
+
   const gridCols = {
     2: 'grid-cols-2',
     3: 'grid-cols-2 md:grid-cols-3',
     4: 'grid-cols-2 md:grid-cols-4'
   }[productsPerRow] || 'grid-cols-2 md:grid-cols-3';
 
-  // --- DATA LOOKUP FOR SPOTLIGHT ---
-  const spotlight = settings?.featuredSpotlight || settings?.aisleSettings?.featuredSpotlight;
-  
+  // --- FEATURED SPOTLIGHT DATA ---
+  const spotlight = settings?.featuredSpotlight;
   const featuredItem = spotlight?.enabled ? (
     spotlight.type === 'product' 
-      ? products.find(p => (p.id?.toString() || p._id?.toString()) === spotlight.itemId?.toString())
-      : ipAssets.find(a => (a.id?.toString() || a._id?.toString()) === spotlight.itemId?.toString())
+      ? products.find(p => safeId(p) === spotlight.itemId?.toString())
+      : ipAssets.find(a => safeId(a) === spotlight.itemId?.toString())
   ) : null;
 
   return (
@@ -56,21 +74,16 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                 <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
                   {featuredItem.title || featuredItem.name}
                 </h2>
-                <p className="text-slate-400 mb-8 line-clamp-3 text-lg">
+                <h2 className="text-slate-400 mb-8 line-clamp-3 text-lg">
                   {featuredItem.description}
-                </p>
+                </h2>
                 <Button 
                   asChild
                   size="lg" 
                   className="w-full md:w-fit font-bold px-8 py-6 text-lg text-white hover:opacity-90 transition-opacity"
                   style={{ backgroundColor: accentColor }}
                 >
-                  <Link 
-                    href={spotlight.type === 'product' 
-                      ? `/products/${featuredItem.id || featuredItem._id}` 
-                      : `/ip/${featuredItem.id || featuredItem._id}`
-                    }
-                  >
+                  <Link href={spotlight.type === 'product' ? `/products/${safeId(featuredItem)}` : `/ip/${safeId(featuredItem)}`}>
                     View Featured Item
                   </Link>
                 </Button>
@@ -80,117 +93,67 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
         </div>
       )}
 
-      <Tabs defaultValue="all" className="w-full">
-        <div className="flex items-center justify-between mb-8 border-b border-slate-800 pb-4">
-          <TabsList className="bg-transparent gap-8 h-auto p-0">
-            <TabsTrigger 
-              value="all" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-4 text-slate-400 data-[state=active]:text-white font-semibold transition-none border-primary"
-              style={{ '--primary': accentColor }}
-            >
-              <LayoutGrid className="w-4 h-4 mr-2" />
-              All Items
-            </TabsTrigger>
+      {/* --- DYNAMIC LAYOUT SECTIONS --- */}
+      <div className="space-y-20 mt-12 pb-20">
+        {useLayoutBuilder ? (
+          layoutSections.filter(s => s.enabled !== false).map((section) => {
+            let items = [];
             
-            <TabsTrigger 
-              value="products" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-4 text-slate-400 data-[state=active]:text-white font-semibold transition-none border-primary"
-              style={{ '--primary': accentColor }}
-            >
-              <Package className="w-4 h-4 mr-2" />
-              Products ({products.length})
-            </TabsTrigger>
+            if (section.displayType === 'all-products') {
+              items = products;
+            } else if (section.displayType === 'all-ip-assets') {
+              items = ipAssets;
+            } else if (section.displayType === 'collection' && section.collectionId) {
+              const targetId = String(section.collectionId);
+              const col = settings.collections?.find(c => safeId(c) === targetId);
+              
+              if (col) {
+                const stringIds = (col.itemIds || []).map(id => String(id));
+                const allAvailableItems = [...products, ...ipAssets];
+                items = allAvailableItems.filter(p => stringIds.includes(safeId(p)));
+              }
+            }
 
-            <TabsTrigger 
-              value="ip" 
-              className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-4 text-slate-400 data-[state=active]:text-white font-semibold transition-none border-primary"
-              style={{ '--primary': accentColor }}
-            >
-              <ShieldCheck className="w-4 h-4 mr-2" />
-              IP Assets ({ipAssets.length})
-            </TabsTrigger>
-          </TabsList>
-        </div>
+            if (items.length === 0) return null;
 
-        {/* --- ALL ITEMS TAB --- */}
-        <TabsContent value="all" className="mt-0 outline-none">
-          {/* Collections Logic */}
-          {(settings.collections || []).length > 0 && (
-            <div className="space-y-12 mb-12">
-              {settings.collections.map((col) => {
-                const collectionProducts = products.filter(p => {
-                  const pId = (p.id || p._id)?.toString();
-                  return col.itemIds?.some(id => id.toString() === pId);
-                });
-                
-                if (collectionProducts.length === 0) return null;
-
-                return (
-                  <div key={col.id || col._id} className="space-y-6">
-                    <div className="border-l-4 border-primary pl-4" style={{ borderColor: accentColor }}>
-                      <h2 className="text-2xl font-bold text-white">{col.name}</h2>
-                      {col.description && <p className="text-slate-400 text-sm">{col.description}</p>}
-                    </div>
-                    <div className={cn("grid gap-6", gridCols)}>
-                      {/* FIX: Map over collectionProducts specifically */}
-                      {collectionProducts.map((item) => (
-                        <AisleProductCard 
-                          key={item.id || item._id} 
-                          product={item} 
-                          accentColor={accentColor} 
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Standard Grid for Mixed Content */}
-          <div className="border-t border-slate-800 pt-8 mt-8">
-            <h3 className="text-lg font-semibold text-slate-400 mb-6 px-2">All Assets</h3>
-            <div className={cn("grid gap-6", gridCols)}>
-              {products.map((item) => (
-                <AisleProductCard key={item.id || item._id} product={item} accentColor={accentColor} />
-              ))}
-              {ipAssets.map((item) => (
-                <AisleIPAssetCard key={item.id || item._id} item={item} accentColor={accentColor} />
-              ))}
-            </div>
+            return (
+              <section key={section.id || Math.random()} className="space-y-6">
+                <div className="border-l-4 pl-4" style={{ borderColor: accentColor }}>
+                  <h2 className="text-2xl font-bold text-white uppercase tracking-wide">{section.title}</h2>
+                </div>
+                <div className={cn("grid gap-6", gridCols)}>
+                  {items.map(item => (
+                    item.licensingFee !== undefined ? (
+                      <AisleIPAssetCard key={safeId(item)} asset={item} accentColor={accentColor} />
+                    ) : (
+                      <AisleProductCard key={safeId(item)} product={item} accentColor={accentColor} />
+                    )
+                  ))}
+                </div>
+              </section>
+            );
+          })
+        ) : (
+          /* FALLBACK: If no sections defined, show everything */
+          <div className="space-y-12">
+             <div className="border-l-4 pl-4" style={{ borderColor: accentColor }}>
+                <h2 className="text-2xl font-bold text-white">All Items</h2>
+             </div>
+             <div className={cn("grid gap-6", gridCols)}>
+                {products.map(p => <AisleProductCard key={safeId(p)} product={p} accentColor={accentColor} />)}
+                {ipAssets.map(a => <AisleIPAssetCard key={safeId(a)} asset={a} accentColor={accentColor} />)}
+             </div>
           </div>
-          
-          {products.length === 0 && ipAssets.length === 0 && <EmptyState />}
-        </TabsContent>
+        )}
 
-        {/* --- PRODUCTS TAB --- */}
-        <TabsContent value="products" className="mt-0 outline-none">
-          <div className={cn("grid gap-6", gridCols)}>
-            {products.map((item) => (
-              <AisleProductCard key={item.id || item._id} product={item} accentColor={accentColor} />
-            ))}
+        {products.length === 0 && ipAssets.length === 0 && (
+          <div className="text-center py-32 bg-slate-900/20 rounded-3xl border border-dashed border-slate-800">
+            <Package className="w-12 h-12 mx-auto mb-4 text-slate-700" />
+            <h3 className="text-xl font-medium text-slate-400">No items found</h3>
+            <p className="text-slate-500 text-sm mt-1">This creator hasn't listed any items yet.</p>
           </div>
-        </TabsContent>
-
-        {/* --- IP ASSETS TAB --- */}
-        <TabsContent value="ip" className="mt-0 outline-none">
-          <div className={cn("grid gap-6", gridCols)}>
-            {ipAssets.map((item) => (
-              <AisleIPAssetCard key={item.id || item._id} item={item} accentColor={accentColor} />
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="text-center py-32 bg-slate-900/20 rounded-3xl border border-dashed border-slate-800">
-      <Package className="w-12 h-12 mx-auto mb-4 text-slate-700" />
-      <h3 className="text-xl font-medium text-slate-400">No items found</h3>
-      <p className="text-slate-500 text-sm mt-1">This creator hasn't listed any items yet.</p>
+        )}
+      </div>
     </div>
   );
 }
