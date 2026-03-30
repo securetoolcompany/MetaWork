@@ -1,238 +1,287 @@
 'use client';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect } from 'react';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
+import { Plus, Trash2, GripVertical } from 'lucide-react';
+import { toast } from 'sonner';
 
-const CARD_STYLES = [
-  {
-    id: 'minimal',
-    name: 'Minimal',
-    description: 'Image + name + price only',
-    preview: 'Clean and simple'
-  },
-  {
-    id: 'standard',
-    name: 'Standard',
-    description: '+ creator attribution + hover effects',
-    preview: 'Balanced design'
-  },
-  {
-    id: 'detailed',
-    name: 'Detailed',
-    description: '+ description + sales count',
-    preview: 'Maximum info'
-  }
-];
+// StrictModeDroppable helps beautiful-dnd work in Next.js
+const StrictModeDroppable = ({ children, ...props }) => {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const animation = requestAnimationFrame(() => setEnabled(true));
+    return () => {
+      cancelAnimationFrame(animation);
+      setEnabled(false);
+    };
+  }, []);
+  if (!enabled) return null;
+  return <Droppable {...props}>{children}</Droppable>;
+};
 
-const HEADER_STYLES = [
-  {
-    id: 'full-banner',
-    name: 'Full Banner',
-    description: 'Large banner with overlapping avatar',
-    preview: 'Most visual impact'
-  },
-  {
-    id: 'compact',
-    name: 'Compact',
-    description: 'Smaller banner, side-by-side layout',
-    preview: 'Balanced space'
-  },
-  {
-    id: 'minimal',
-    name: 'Minimal',
-    description: 'No banner, just avatar and name',
-    preview: 'Clean and simple'
-  }
-];
+export default function LayoutTab({ 
+  settings, 
+  updateSettings, 
+  products, 
+  ipAssets, 
+  collections,
+  setCollections,
+  setActiveTab
+}) {
+  const [dndEnabled, setDndEnabled] = useState(false);
 
-export default function LayoutDisplayTab({ settings, updateSettings }) {
-  const aisleSettings = settings?.aisleSettings || {};
+  useEffect(() => {
+    const animation = requestAnimationFrame(() => setDndEnabled(true));
+    return () => cancelAnimationFrame(animation);
+  }, []);
+
+  const addSection = () => {
+    const newSection = {
+      id: Date.now().toString(),
+      type: 'products',
+      title: 'New Section',
+      description: '',
+      enabled: true,
+      displayType: 'all-products',
+      category: null,
+      collectionId: null
+    };
+    updateSettings('sections', [...(settings.sections || []), newSection]);
+  };
+
+  const updateSection = (id, updates) => {
+    const updatedSections = settings.sections.map(section => 
+      section.id === id ? { ...section, ...updates } : section
+    );
+    updateSettings('sections', updatedSections);
+  };
+
+  const deleteSection = (id) => {
+    updateSettings('sections', settings.sections.filter(section => section.id !== id));
+  };
+
+  const onDragEnd = (result) => {
+    if (!result.destination) return;
+    const items = Array.from(settings.sections || []);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+    updateSettings('sections', items);
+    toast.success("Layout updated locally. Save to apply changes.");
+  };
+
+  const createCollection = () => {
+    const newCollection = {
+      id: Date.now().toString(),
+      name: 'New Collection',
+      description: '',
+      type: 'products',
+      itemIds: [],
+      publishDate: ''
+    };
+    setCollections([...collections, newCollection]);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Global Layout Settings */}
-      <Card data-tutorial="global-products-row">
+      {/* Featured Spotlight */}
+      <Card>
         <CardHeader>
-          <CardTitle>Global Layout Settings</CardTitle>
-          <CardDescription>Set default display preferences for your Aisle</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Featured Spotlight</CardTitle>
+              <CardDescription>Highlight one top-tier item at the very top of your aisle</CardDescription>
+            </div>
+            <Switch
+              checked={!!settings?.featuredSpotlight?.enabled}
+              onCheckedChange={(checked) => updateSettings('featuredSpotlight.enabled', checked)}
+            />
+          </div>
         </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Products Per Row */}
-          <div className="space-y-2">
-            <Label>Default Products Per Row</Label>
-            <p className="text-xs text-muted-foreground mb-3">How many products to show in each row</p>
-            <div className="flex gap-2">
-              {[2, 3, 4].map(num => (
-                <Button
-                  key={num}
-                  variant={aisleSettings.productsPerRow === num ? 'default' : 'outline'}
-                  onClick={() => updateSettings('aisleSettings.productsPerRow', num)}
-                  className="flex-1"
+        {settings?.featuredSpotlight?.enabled && (
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Spotlight Type</Label>
+                <Select
+                  value={settings?.featuredSpotlight?.type || 'product'}
+                  onValueChange={(value) => updateSettings('featuredSpotlight.type', value)}
                 >
-                  {num} Products
-                </Button>
-              ))}
+                  <SelectTrigger><SelectValue placeholder="Choose type" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="product">Product</SelectItem>
+                    <SelectItem value="ip-asset">IP Asset</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Select Item</Label>
+                <Select
+                  value={settings?.featuredSpotlight?.itemId || ''}
+                  onValueChange={(value) => updateSettings('featuredSpotlight.itemId', value)}
+                >
+                  <SelectTrigger><SelectValue placeholder="Choose an item" /></SelectTrigger>
+                  <SelectContent>
+                    {((settings?.featuredSpotlight?.type === 'product' ? products : ipAssets) || []).map(item => {
+                      const itemId = item.id || item._id?.toString();
+                      return (
+                        <SelectItem key={itemId} value={itemId}>
+                          {item.title || item.name}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-          </div>
-        </CardContent>
+          </CardContent>
+        )}
       </Card>
 
-      {/* Product Card Style */}
-      <Card data-tutorial="card-style">
+      {/* Dynamic Sections */}
+      <Card>
         <CardHeader>
-          <CardTitle>Product Card Style</CardTitle>
-          <CardDescription>Choose how much information to display on product cards</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Aisle Sections</CardTitle>
+              <CardDescription>Drag handles to reorder your page layout</CardDescription>
+            </div>
+            <Button size="sm" onClick={addSection}>
+              <Plus className="w-4 h-4 mr-1" /> Add New Section
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {CARD_STYLES.map(style => (
-              <button
-                key={style.id}
-                onClick={() => updateSettings('aisleSettings.cardStyle', style.id)}
-                className={cn(
-                  "w-full text-left p-4 rounded-lg border-2 transition-all hover:shadow-md",
-                  aisleSettings.cardStyle === style.id
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/50"
+          {dndEnabled && (
+            <DragDropContext onDragEnd={onDragEnd}>
+              <StrictModeDroppable droppableId="sections">
+                {(provided) => (
+                  <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-4">
+                    {(settings.sections || []).map((section, index) => (
+                      <Draggable key={section.id} draggableId={section.id} index={index}>
+                        {(provided) => (
+                          <div ref={provided.innerRef} {...provided.draggableProps} className="mb-4">
+                            <Card className="bg-slate-900/50 border-slate-800">
+                              <CardContent className="pt-6 space-y-4">
+                                {/* Header Controls */}
+                                <div className="flex items-start justify-between">
+                                  <div className="flex items-center gap-2 flex-1">
+                                    <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing p-1">
+                                      <GripVertical className="w-5 h-5 text-muted-foreground" />
+                                    </div>
+                                    <div className="flex-1">
+                                      <Input
+                                        value={section.title}
+                                        onChange={(e) => updateSection(section.id, { title: e.target.value })}
+                                        placeholder="Section Title"
+                                        className="font-semibold bg-background"
+                                      />
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 ml-4">
+                                    <Switch
+                                      checked={section.enabled}
+                                      onCheckedChange={(checked) => updateSection(section.id, { enabled: checked })}
+                                    />
+                                    <Button variant="ghost" size="sm" onClick={() => deleteSection(section.id)}>
+                                      <Trash2 className="w-4 h-4 text-destructive" />
+                                    </Button>
+                                  </div>
+                                </div>
+                                <Textarea
+                                  value={section.description || ''}
+                                  onChange={(e) => updateSection(section.id, { description: e.target.value })}
+                                  placeholder="Optional subtitle for this section..."
+                                  rows={1}
+                                />
+                                
+                                {/* Content Type Logic */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  <div className="space-y-2">
+                                    <Label>Content Type</Label>
+                                    <Select
+                                      value={section.displayType}
+                                      onValueChange={(val) => updateSection(section.id, { 
+                                        displayType: val, 
+                                        category: null, 
+                                        collectionId: null,
+                                        type: val.includes('ip-assets') ? 'ip-assets' : 'products'
+                                      })}
+                                    >
+                                      <SelectTrigger className="bg-background">
+                                        <SelectValue placeholder="Select source..." />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="all-products">All My Products</SelectItem>
+                                        <SelectItem value="all-ip-assets">All My IP Assets</SelectItem>
+                                        <SelectItem value="category">Specific Category</SelectItem>
+                                        <SelectItem value="collection">Hand-Picked Collection</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+
+                                  {/* Dynamic Logic Selectors */}
+                                  {section.displayType === 'category' && (
+                                    <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+                                      <Label>Select Category</Label>
+                                      <Select
+                                        value={section.category || ''}
+                                        onValueChange={(val) => updateSection(section.id, { category: val })}
+                                      >
+                                        <SelectTrigger className="bg-background"><SelectValue placeholder="Choose category..." /></SelectTrigger>
+                                        <SelectContent>
+                                          {[...new Set(
+                                            (section.type === 'products' ? products : ipAssets)
+                                              .flatMap(item => Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []))
+                                              .filter(Boolean)
+                                          )].sort().map(cat => (
+                                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  )}
+
+                                  {section.displayType === 'collection' && (
+                                    <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+                                      <Label>Select Collection</Label>
+                                      <div className="flex gap-2">
+                                        <Select
+                                          value={section.collectionId || ''}
+                                          onValueChange={(val) => updateSection(section.id, { collectionId: val })}
+                                        >
+                                          <SelectTrigger className="flex-1"><SelectValue placeholder="Choose group..." /></SelectTrigger>
+                                          <SelectContent>
+                                            {collections.map(col => (
+                                              <SelectItem key={col.id} value={col.id}>{col.name}</SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                        <Button variant="outline" size="icon" onClick={() => { createCollection(); setActiveTab('collections'); }}>
+                                          <Plus className="w-4 h-4" />
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </div>
+                        )}
+                      </Draggable>
+                    ))}
+                    {provided.placeholder}
+                  </div>
                 )}
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-semibold text-foreground mb-1">{style.name}</div>
-                    <div className="text-sm text-muted-foreground">{style.description}</div>
-                    <div className="text-xs text-muted-foreground mt-1 italic">{style.preview}</div>
-                  </div>
-                  <div className={cn(
-                    "h-5 w-5 rounded-full border-2 flex items-center justify-center",
-                    aisleSettings.cardStyle === style.id
-                      ? "border-primary"
-                      : "border-muted-foreground"
-                  )}>
-                    {aisleSettings.cardStyle === style.id && (
-                      <div className="h-3 w-3 rounded-full bg-primary" />
-                    )}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Aisle Header Style */}
-      <Card data-tutorial="header-style">
-        <CardHeader>
-          <CardTitle>Aisle Header Style</CardTitle>
-          <CardDescription>Configure how your profile appears at the top</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {HEADER_STYLES.map(style => (
-              <button
-                key={style.id}
-                onClick={() => updateSettings('aisleSettings.headerStyle', style.id)}
-                className={cn(
-                  "w-full text-left p-4 rounded-lg border-2 transition-all hover:shadow-md",
-                  aisleSettings.headerStyle === style.id
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/50"
-                )}
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-semibold text-foreground mb-1">{style.name}</div>
-                    <div className="text-sm text-muted-foreground">{style.description}</div>
-                    <div className="text-xs text-muted-foreground mt-1 italic">{style.preview}</div>
-                  </div>
-                  <div className={cn(
-                    "h-5 w-5 rounded-full border-2 flex items-center justify-center",
-                    aisleSettings.headerStyle === style.id
-                      ? "border-primary"
-                      : "border-muted-foreground"
-                  )}>
-                    {aisleSettings.headerStyle === style.id && (
-                      <div className="h-3 w-3 rounded-full bg-primary" />
-                    )}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Product Sorting */}
-      <Card data-tutorial="default-sorting">
-        <CardHeader>
-          <CardTitle>Default Product Sorting</CardTitle>
-          <CardDescription>How products are ordered by default</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <Label>Default Sort Order</Label>
-            <Select 
-              value={aisleSettings.defaultSort || 'newest'} 
-              onValueChange={(value) => updateSettings('aisleSettings.defaultSort', value)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest First</SelectItem>
-                <SelectItem value="best-selling">Best Selling</SelectItem>
-                <SelectItem value="price-low">Price: Low to High</SelectItem>
-                <SelectItem value="price-high">Price: High to Low</SelectItem>
-                <SelectItem value="trending">Trending</SelectItem>
-                <SelectItem value="custom">Custom (in Collections)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Visibility Settings */}
-      <Card data-tutorial="visibility-toggles">
-        <CardHeader>
-          <CardTitle>Visibility Settings</CardTitle>
-          <CardDescription>Control what information is displayed</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Show "Powered by MetaWork" Badge</Label>
-              <p className="text-xs text-muted-foreground">Display platform attribution in footer</p>
-            </div>
-            <Switch
-              checked={aisleSettings.showPoweredBy || false}
-              onCheckedChange={(checked) => updateSettings('aisleSettings.showPoweredBy', checked)}
-            />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Allow Product Reviews</Label>
-              <p className="text-xs text-muted-foreground">Let customers leave reviews on products</p>
-            </div>
-            <Switch
-              checked={aisleSettings.allowReviews || false}
-              onCheckedChange={(checked) => updateSettings('aisleSettings.allowReviews', checked)}
-            />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>Show Sales Counter on Products</Label>
-              <p className="text-xs text-muted-foreground">Display number of sales per product</p>
-            </div>
-            <Switch
-              checked={aisleSettings.showSalesCounter || false}
-              onCheckedChange={(checked) => updateSettings('aisleSettings.showSalesCounter', checked)}
-            />
-          </div>
+              </StrictModeDroppable>
+            </DragDropContext>
+          )}
         </CardContent>
       </Card>
     </div>
