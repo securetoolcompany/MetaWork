@@ -86,51 +86,57 @@ console.log('Header Debug:', {
         </div>
 
         <div className="flex items-center gap-2 justify-end">
-  {/* Dynamic button based on location and auth */}
-  {loading ? (
-    // Show nothing while loading (prevents flash)
-    <div className="w-[180px]" /> // Empty space to prevent layout shift
-  ) : isShowroom ? (
-    // On showroom: show Dashboard or Get Account button
-    isAuthenticated ? (
-      <Link href="/">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
-        >
-          <LayoutDashboard className="h-4 w-4" />
-          <span className="hidden md:inline">Dashboard</span>
-        </Button>
-      </Link>
-    ) : (
-      <Link href="/register">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span className="hidden md:inline">Get a Free Creator Account</span>
-          <span className="md:hidden">Sign Up</span>
-        </Button>
-      </Link>
-    )
-  ) : (
-    // On dashboard: show Showroom button
-    <Link href="/showroom" target="_blank">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
-      >
-        <Store className="h-4 w-4" />
-        <span className="hidden md:inline">Showroom</span>
-      </Button>
-    </Link>
-  )}
+          {loading ? (
+            <div className="w-[180px]" /> 
+          ) : (
+            <>
+              {/* ALWAYS SHOW DASHBOARD (If authenticated) */}
+              {isAuthenticated ? (
+                <Link href="/">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground",
+                      pathname === '/' && "text-foreground bg-accent"
+                    )}
+                  >
+                    <LayoutDashboard className="h-4 w-4" />
+                    <span className="hidden md:inline">Dashboard</span>
+                  </Button>
+                </Link>
+              ) : (
+                /* Optional: Keep Register button for logged-out users */
+                <Link href="/register">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span className="hidden md:inline">Get Account</span>
+                  </Button>
+                </Link>
+              )}
 
-  <CartButton />
+              {/* ALWAYS SHOW SHOWROOM */}
+              <Link href="/showroom">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "text-xs md:text-sm gap-2 text-muted-foreground hover:text-foreground",
+                    isShowroom && "text-foreground bg-accent"
+                  )}
+                >
+                  <Store className="h-4 w-4" />
+                  <span className="hidden md:inline">Showroom</span>
+                </Button>
+              </Link>
+            </>
+          )}
+
+          <CartButton />
           <div className="text-[10px] md:text-xs text-muted-foreground hidden md:block">
             Auth: {isAuthenticated ? '✓' : '✗'}
           </div>
