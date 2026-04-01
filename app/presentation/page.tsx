@@ -82,7 +82,7 @@ const slides = [
   },
   // SLIDE 4: FOUNDING METAWORK
   {
-    title: "Protocol",
+    title: "Platform",
     content: (
       <div className="space-y-8 md:space-y-12">
         <div className="grid grid-cols-3 gap-2 font-mono">
