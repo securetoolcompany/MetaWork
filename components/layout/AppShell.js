@@ -8,7 +8,7 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   
   // 1. Define your public route criteria
-  const isHomePage = pathname === '/welcome';
+  const isHomePage = pathname === '/';
   const isPublicAisle = pathname?.startsWith('/aisle');
   const isShowroom = pathname?.startsWith('/showroom');
   const isPublicProfile = pathname?.startsWith('/profile');

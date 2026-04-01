@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Home, Zap, Shield, Target, Rocket, Cpu } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronLeft, ChevronRight, Zap, Shield, Target, Rocket, Cpu } from 'lucide-react';
 import Link from 'next/link';
 
 const slides = [
@@ -80,7 +80,7 @@ const slides = [
       </div>
     )
   },
-  // SLIDE 4: FOUNDING METAWORK
+  // SLIDE 4: PLATFORM
   {
     title: "Platform",
     content: (
@@ -100,79 +100,204 @@ const slides = [
       </div>
     )
   },
-  // SLIDE 5: HOW YOU MAKE MONEY
+  // SLIDE 5: EARNINGS (Symmetrical with 3D Wireframe)
   {
     title: "Earnings",
-    subtitle: "Design Platform",
+    subtitle: "MetaManufacturing Revenue Streams",
     content: (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-16">
-        <div className="space-y-4">
-          <h3 className="text-3xl md:text-6xl font-black text-blue-500 italic uppercase">Standard</h3>
-          <div className="flex flex-wrap gap-2">
-            {["Shirts", "Pillows", "Backpacks", "Wallpaper"].map(i => (
-              <span key={i} className="px-3 py-1 bg-white/5 border-l-2 border-blue-500 text-xs md:text-xl">{i}</span>
-            ))}
+      <div className="relative grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+        {/* 3D WIREFRAME OBJECT (Top Right) */}
+        <div className="absolute -top-16 -right-8 w-32 h-32 md:w-48 md:h-48 pointer-events-none opacity-40">
+          <div className="relative w-full h-full animate-spin-slow" style={{ transformStyle: 'preserve-3d' }}>
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'rotateX(90deg) translateZ(40px)' }} />
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'rotateX(-90deg) translateZ(40px)' }} />
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'translateZ(40px)' }} />
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'rotateY(180deg) translateZ(40px)' }} />
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'rotateY(-90deg) translateZ(40px)' }} />
+            <div className="absolute inset-0 border-[1px] border-primary/50 bg-primary/5" style={{ transform: 'rotateY(90deg) translateZ(40px)' }} />
           </div>
         </div>
-        <div className="space-y-4">
-          <h3 className="text-3xl md:text-6xl font-black text-green-500 italic uppercase">3D Printed</h3>
-          <ul className="space-y-2 text-xs md:text-xl">
-            <li className="p-2 bg-white/5 border-l-2 border-green-500 font-bold">Statues & Figurines</li>
-            <li className="p-2 bg-white/5 border-l-2 border-green-500 font-bold">Functional Clocks</li>
-          </ul>
+
+        <div className="group relative bg-white/5 border border-white/10 rounded-[32px] p-6 md:p-10 transition-all hover:border-blue-500/50">
+          <div className="relative z-10 space-y-6">
+            <div>
+              <h3 className="text-4xl md:text-6xl font-black text-blue-500 italic uppercase tracking-tighter">Standard</h3>
+              <p className="text-[10px] md:text-sm font-mono uppercase tracking-widest text-muted-foreground">Print-on-Demand</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {["Apparel", "Home Decor", "Backpacks", "Wallpaper", "Stationery", "Textiles"].map((i) => (
+                <div key={i} className="flex items-center gap-2 p-3 bg-black/40 border border-white/5 rounded-xl">
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                  <span className="text-xs md:text-lg font-bold">{i}</span>
+                </div>
+              ))}
+            </div>
+            <p className="pt-4 border-t border-white/10 text-[10px] md:text-xs opacity-60">
+              Apply designs to physical templates instantly. High-margin, zero-inventory fulfillment.
+            </p>
+          </div>
+        </div>
+
+        <div className="group relative bg-white/5 border border-white/10 rounded-[32px] p-6 md:p-10 transition-all hover:border-green-500/50">
+          <div className="relative z-10 space-y-6">
+            <div>
+              <h3 className="text-4xl md:text-6xl font-black text-green-500 italic uppercase tracking-tighter">3D Printed</h3>
+              <p className="text-[10px] md:text-sm font-mono uppercase tracking-widest text-muted-foreground">Additive Manufacturing</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {["Figurines", "Horology", "Prototyping", "Art Pieces", "Gadgets", "Organizers"].map((i) => (
+                <div key={i} className="flex items-center gap-2 p-3 bg-black/40 border border-white/5 rounded-xl">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                  <span className="text-xs md:text-lg font-bold">{i}</span>
+                </div>
+              ))}
+            </div>
+            <p className="pt-4 border-t border-white/10 text-[10px] md:text-xs opacity-60">
+              Transform digital files into complex physical objects via decentralized production nodes.
+            </p>
+          </div>
         </div>
       </div>
     )
   },
-  // SLIDE 6: YOUR AISLE
-  {
-    title: "The Aisle",
-    subtitle: "Your Business Keystone",
-    content: (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 items-center">
-        <div className="space-y-3">
+  // SLIDE 6: THE AISLE (The "Money" Slide)
+{
+  title: "The Aisle",
+  subtitle: "Your Digital Storefront & Revenue Engine",
+  content: (
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-center">
+      {/* Left Side: The "Why" (2 Columns) */}
+      <div className="lg:col-span-2 space-y-6">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-green-500">
+          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+          <span className="text-[10px] font-black uppercase tracking-widest">Live Marketplace</span>
+        </div>
+
+        <div className="space-y-4">
           {[
-            "Sales page for your IP",
-            "Set your own price",
-            "Automated fulfillment",
-            "Social media ready"
-          ].map((text, idx) => (
-            <div key={idx} className="flex gap-4 items-center p-3 bg-neutral-900 border border-white/5 rounded-xl">
-              <div className="text-xl font-black text-primary italic opacity-20">0{idx+1}</div>
-              <p className="text-xs md:text-xl font-bold leading-tight">{text}</p>
+            { 
+              title: "Digital-to-Physical IP", 
+              desc: "Your designs become tangible assets instantly.",
+              icon: <Shield size={18} /> 
+            },
+            { 
+              title: "Full Price Control", 
+              desc: "You define the margins; we handle the math.",
+              icon: <Target size={18} /> 
+            },
+            { 
+              title: "Global Fulfillment", 
+              desc: "Orders are printed and shipped automatically.",
+              icon: <Rocket size={18} /> 
+            },
+            { 
+              title: "Viral Integration", 
+              desc: "Optimized for Instagram, TikTok, and X.",
+              icon: <Zap size={18} /> 
+            }
+          ].map((item, idx) => (
+            <motion.div 
+              key={idx}
+              whileHover={{ x: 10 }}
+              className="group flex gap-4 p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 hover:border-primary/50 transition-all"
+            >
+              <div className="text-primary mt-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                {item.icon}
+              </div>
+              <div>
+                <h4 className="text-sm md:text-lg font-black uppercase italic tracking-tighter">{item.title}</h4>
+                <p className="text-[10px] md:text-sm text-muted-foreground leading-tight">{item.desc}</p>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Right Side: The Visual "Aisle" Mockup (3 Columns) */}
+      <div className="lg:col-span-3 relative group">
+        {/* Glow Effect */}
+        <div className="absolute inset-0 bg-primary/20 blur-[100px] rounded-full group-hover:bg-primary/30 transition-all duration-700" />
+        
+        <div className="relative bg-neutral-900 border border-white/20 rounded-[40px] p-2 shadow-2xl overflow-hidden">
+          {/* Mock Browser Header */}
+          <div className="flex items-center gap-2 px-6 py-4 border-b border-white/10 bg-black/40">
+            <div className="flex gap-1.5">
+              <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
+              <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/50" />
+              <div className="w-2.5 h-2.5 rounded-full bg-green-500/50" />
+            </div>
+            <div className="mx-auto bg-white/5 px-4 py-1 rounded-full text-[8px] font-mono opacity-40">
+              metawork.com/your-brand-aisle
+            </div>
+          </div>
+
+          {/* Mock Store Content */}
+          <div className="p-6 space-y-6">
+            <div className="h-40 md:h-64 bg-gradient-to-br from-neutral-800 to-black rounded-2xl flex items-center justify-center border border-white/5 relative overflow-hidden">
+              <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=400')] opacity-30 bg-cover bg-center grayscale group-hover:grayscale-0 transition-all duration-700" />
+              <div className="relative z-10 text-center">
+                <div className="text-4xl md:text-6xl font-black italic uppercase tracking-tighter drop-shadow-2xl">Your IP</div>
+                <div className="text-[10px] font-mono tracking-[0.4em] opacity-60">READY FOR PURCHASE</div>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-4">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="space-y-2">
+                  <div className="aspect-square bg-white/5 rounded-xl border border-white/10" />
+                  <div className="h-1.5 w-full bg-white/10 rounded-full" />
+                  <div className="h-1.5 w-2/3 bg-primary/20 rounded-full" />
+                </div>
+              ))}
+            </div>
+
+            <button className="w-full py-4 bg-primary text-black font-black uppercase italic rounded-xl shadow-[0_0_20px_rgba(255,255,255,0.1)] hover:scale-[1.02] active:scale-95 transition-all">
+              Withdraw Earnings
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+},
+  // SLIDE 7: THE FLOW (Robust 4-Step)
+  {
+    title: "The Flow",
+    subtitle: "From Idea to Monetization",
+    content: (
+      <div className="relative w-full py-12">
+        <div className="absolute top-1/2 left-0 w-full h-[2px] bg-gradient-to-r from-primary via-blue-500 to-green-500 opacity-20 hidden md:block" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 md:gap-4 relative">
+          {[
+            { step: "01", label: "IDEA", desc: "Design standard or 3D products", icon: <Target className="text-primary" size={32} />, color: "border-primary" },
+            { step: "02", label: "PROTECT", desc: "Blockchain tokenization & Secure IP", icon: <Shield className="text-blue-500" size={32} />, color: "border-blue-500" },
+            { step: "03", label: "LIST", desc: "Instant 'Aisle' page creation", icon: <Cpu className="text-purple-500" size={32} />, color: "border-purple-500" },
+            { step: "04", label: "EARN", desc: "Automated royalties & global sales", icon: <Rocket className="text-green-500" size={32} />, color: "border-green-500" }
+          ].map((item, i) => (
+            <div key={i} className="flex flex-col items-center text-center space-y-4 group">
+              <div className={`relative z-10 w-24 h-24 rounded-3xl bg-neutral-900 border-2 ${item.color} flex items-center justify-center transition-transform group-hover:scale-110 duration-300`}>
+                <span className="absolute -top-3 -left-3 font-mono text-xs font-black px-2 py-1 bg-white text-black rounded">{item.step}</span>
+                {item.icon}
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-black italic text-xl uppercase tracking-tighter">{item.label}</h4>
+                <p className="text-[10px] md:text-sm text-muted-foreground max-w-[140px] leading-tight">{item.desc}</p>
+              </div>
             </div>
           ))}
         </div>
-        <div className="hidden md:block aspect-square bg-black border border-white/20 rounded-[32px] overflow-hidden" />
       </div>
     )
   },
-  // SLIDE 7: THE FLOW
-  {
-    title: "The Flow",
-    subtitle: "Seamless automated infrastructure",
-    content: (
-      <div className="h-[200px] md:h-[400px] w-full border-2 border-dashed border-white/10 rounded-3xl flex items-center justify-center">
-        <div className="flex gap-4 md:gap-8 items-center text-center scale-75 md:scale-100">
-          <div className="space-y-2">
-            <div className="w-16 h-16 md:w-24 md:h-24 rounded-full bg-white/5 border border-primary flex items-center justify-center mx-auto"><Target size={24} className="text-primary" /></div>
-            <p className="font-mono text-[10px] font-bold">DESIGN</p>
-          </div>
-          <div className="w-12 h-16 md:w-24 md:h-24 rounded-full bg-white/5 border border-blue-500 flex items-center justify-center mx-auto"><Shield size={24} className="text-blue-500" /></div>
-          <div className="w-12 h-16 md:w-24 md:h-24 rounded-full bg-white/5 border border-green-500 flex items-center justify-center mx-auto"><Rocket size={24} className="text-green-500" /></div>
-        </div>
-      </div>
-    )
-  },
-  // SLIDE 8: CREATE YOUR WALLET
+  // SLIDE 8: WALLET
   {
     title: "Wallet",
     subtitle: "Blockchain integration",
     content: (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-12">
         <div className="space-y-3">
-          <div className="p-4 bg-white/5 rounded-2xl border border-primary/20">
-            <ul className="space-y-2 font-bold text-sm md:text-2xl italic tracking-tighter">
+          <div className="p-6 bg-white/5 rounded-2xl border border-primary/20">
+            <ul className="space-y-4 font-bold text-xl md:text-3xl italic tracking-tighter">
               <li>1. Download Pera Wallet</li>
               <li>2. Create New Wallet</li>
               <li>3. Name Your Wallet</li>
@@ -181,9 +306,9 @@ const slides = [
         </div>
         <div className="space-y-4">
           <h3 className="font-black text-xs md:text-xl uppercase tracking-[0.3em] text-muted-foreground border-b border-white/10 pb-2 flex items-center gap-3">
-             <Shield className="text-red-500" size={16} /> Security
+            <Shield className="text-red-500" size={16} /> Security
           </h3>
-          <ul className="space-y-2 text-xs md:text-2xl font-medium opacity-80">
+          <ul className="space-y-2 text-sm md:text-2xl font-medium opacity-80">
             <li>• Select ‘More’</li>
             <li>• Select ‘View root wallet’</li>
             <li>• Acknowledge warnings</li>
@@ -200,9 +325,8 @@ export default function UnabridgedPresentation() {
   const next = () => current < slides.length - 1 && setCurrent(current + 1);
   const prev = () => current > 0 && setCurrent(current - 1);
 
-  // Keyboard navigation
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
+    const handleKey = (e) => {
       if (e.key === "ArrowRight" || e.key === " ") next();
       if (e.key === "ArrowLeft") prev();
     };
@@ -211,25 +335,26 @@ export default function UnabridgedPresentation() {
   }, [current]);
 
   return (
-    <div className="fixed inset-0 bg-neutral-950 text-white overflow-hidden selection:bg-primary touch-none">
+    <div className="fixed inset-0 bg-neutral-950 text-white selection:bg-primary touch-none flex flex-col overflow-hidden">
       
       {/* BACKGROUND EFFECTS */}
       <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[80%] h-[80%] bg-blue-600/10 rounded-full blur-[100px] md:blur-[140px] animate-mesh" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-primary/10 rounded-full blur-[100px] md:blur-[140px] animate-mesh [animation-delay:4s]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:24px_24px] md:bg-[size:32px_32px]" />
+        <div className="absolute top-[-10%] left-[-10%] w-[80%] h-[80%] bg-blue-600/10 rounded-full blur-[140px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-primary/10 rounded-full blur-[140px]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:32px_32px]" />
       </div>
 
       <div className="relative z-10 flex flex-col h-full">
-        <header className="p-4 md:p-10 flex justify-end items-center">
-          <Link href="/dashboard" className="px-4 py-2 border border-white/10 rounded-full text-[8px] md:text-[10px] font-bold tracking-[0.3em] uppercase hover:bg-white hover:text-black transition-all">
+        {/* HEADER */}
+        <header className="shrink-0 p-6 md:px-10 md:py-8 flex justify-end items-center">
+          <Link href="/dashboard" className="px-4 py-2 border border-white/10 rounded-full text-[10px] font-bold tracking-[0.3em] uppercase hover:bg-white hover:text-black transition-all">
             Exit
           </Link>
         </header>
 
-        {/* Swipe Detection logic wrapped in motion.main */}
+        {/* MAIN SLIDE CONTENT */}
         <motion.main 
-          className="flex-1 flex items-center justify-center px-6 md:px-20 overflow-hidden"
+          className="flex-1 min-h-0 flex items-center justify-center px-6 md:px-20"
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           onDragEnd={(_, info) => {
@@ -243,48 +368,46 @@ export default function UnabridgedPresentation() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.2 }}
-              className="w-full max-w-7xl"
+              transition={{ duration: 0.3 }}
+              className="w-full max-w-7xl max-h-full flex flex-col"
             >
-              <div className="space-y-6 md:space-y-12">
-                <div className="space-y-2">
-                  <motion.h1 
-                    className="text-5xl md:text-9xl font-black italic uppercase tracking-tighter leading-[0.85]"
-                  >
-                    {slides[current].title}
-                  </motion.h1>
-                  {slides[current].subtitle && (
-                    <div className="flex items-center gap-2 md:gap-4 text-primary">
-                      <div className="h-[1px] md:h-[2px] w-6 md:w-12 bg-primary" />
-                      <span className="text-[10px] md:text-xl font-mono uppercase tracking-[0.2em]">{slides[current].subtitle}</span>
-                    </div>
-                  )}
-                </div>
+              <div className="mb-6 md:mb-10 shrink-0">
+                <h1 className="text-5xl md:text-8xl lg:text-9xl font-black italic uppercase tracking-tighter leading-[0.8]">
+                  {slides[current].title}
+                </h1>
+                {slides[current].subtitle && (
+                  <div className="flex items-center gap-4 text-primary mt-4">
+                    <div className="h-[2px] w-12 bg-primary" />
+                    <span className="text-xs md:text-xl font-mono uppercase tracking-[0.2em]">{slides[current].subtitle}</span>
+                  </div>
+                )}
+              </div>
 
-                <div className="pt-4 md:pt-10">
-                  {slides[current].content}
-                </div>
+              {/* Dynamic Content Area with scroll safety */}
+              <div className="min-h-0 overflow-y-auto no-scrollbar">
+                {slides[current].content}
               </div>
             </motion.div>
           </AnimatePresence>
         </motion.main>
 
-        <footer className="p-6 md:p-12 flex flex-col md:flex-row justify-between items-center gap-6 md:items-end">
-          <div className="flex flex-col gap-2 md:gap-4 items-center md:items-start w-full md:w-auto">
-             <div className="text-[8px] md:text-[10px] font-mono opacity-40 uppercase tracking-[0.5em]">Frame_0{current+1}</div>
+        {/* FOOTER */}
+        <footer className="shrink-0 p-8 md:px-12 md:py-10 flex flex-col md:flex-row justify-between items-center gap-6 md:items-end">
+          <div className="flex flex-col gap-4 items-center md:items-start w-full md:w-auto">
+             <div className="text-[10px] font-mono opacity-40 uppercase tracking-[0.5em]">Frame_0{current+1}</div>
              <div className="flex gap-1">
                 {slides.map((_, i) => (
-                  <div key={i} className={`h-1 transition-all duration-500 ${i === current ? 'w-8 md:w-16 bg-primary' : 'w-2 md:w-4 bg-white/10'}`} />
+                  <div key={i} className={`h-1 transition-all duration-500 ${i === current ? 'w-16 bg-primary' : 'w-4 bg-white/10'}`} />
                 ))}
              </div>
           </div>
 
           <div className="flex gap-3 w-full md:w-auto">
-            <button onClick={prev} disabled={current === 0} className="flex-1 md:flex-none p-4 md:p-6 border border-white/10 rounded-2xl disabled:opacity-5">
+            <button onClick={prev} disabled={current === 0} className="flex-1 md:flex-none p-5 border border-white/10 rounded-2xl disabled:opacity-5 transition-opacity">
               <ChevronLeft size={24} />
             </button>
-            <button onClick={next} disabled={current === slides.length - 1} className="flex-[3] md:flex-none group flex items-center justify-center gap-4 px-6 md:pl-10 md:pr-6 py-4 md:py-6 bg-primary text-black font-black rounded-2xl active:scale-95 disabled:opacity-10">
-              <span className="text-xs md:text-lg tracking-tighter uppercase italic">Next</span>
+            <button onClick={next} disabled={current === slides.length - 1} className="flex-[3] md:flex-none group flex items-center justify-center gap-4 px-10 py-5 bg-primary text-black font-black rounded-2xl active:scale-95 disabled:opacity-10 transition-all">
+              <span className="text-sm tracking-tighter uppercase italic">Next Step</span>
               <ChevronRight size={24} />
             </button>
           </div>
