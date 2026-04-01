@@ -32,7 +32,7 @@ export default function WelcomePage() {
           </h1>
 
           <p className="text-xl md:text-2xl text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-light">
-            SECURE MetaWork is a powerhouse ecosystem where physical assets, intellectual property, and creative vision transform into <span className="text-white font-medium">high-yield digital assets</span>. No intermediaries. No limits.
+            SECURE MetaWork is a blockchain ecosystem where physical assets, intellectual property, and creative vision transform into <span className="text-white font-medium">tokenized digital assets</span>. No intermediaries. No limits.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
