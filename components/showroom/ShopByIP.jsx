@@ -1,115 +1,183 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Search, X, Filter } from 'lucide-react';
+import { Search, X, Filter, ChevronDown } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AisleIPAssetCard from '@/components/aisle-public/AisleIPAssetCard';
 
 const ITEMS_PER_PAGE = 12;
 
+const IP_FILTER_GROUPS = [
+  {
+    id: 'type',
+    title: 'Asset Type',
+    icon: '💎',
+    options: ['Illustration', 'Logo & Icon', 'Pattern & Texture', 'Typography', '3D Model', 'Photography'],
+  },
+  {
+    id: 'style',
+    title: 'Visual Style',
+    icon: '🎨',
+    options: ['Anime & Manga', 'Cyberpunk', 'Minimalist', 'Vintage & Retro', 'Street Art', 'Realistic', 'Cartoon'],
+  },
+  {
+    id: 'usage',
+    title: 'Best For',
+    icon: '🚀',
+    options: ['Merch Designs', 'Social Media', 'Game Assets', 'Apparel Print', 'Brand Identity'],
+  },
+  {
+    id: 'theme',
+    title: 'Theme',
+    icon: '🎭',
+    options: ['Esports & Gaming', 'Nature & Wildlife', 'Sci-Fi & Fantasy', 'Spiritual', 'Corporate'],
+  },
+];
+
 export default function ShopByIP({ 
-  items,
-  activeCategories = [],
-  onCategoryToggle = (category) => {},
-  onClearCategories = () => {}
+  items = [], 
+  filters = { type: [], style: [], usage: [], theme: [] }, 
+  onToggleFilter, 
+  onClearAll 
 }) {
   const [page, setPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  
+  const [expandedGroups, setExpandedGroups] = useState({
+    type: false,
+    style: false,
+    usage: false,
+    theme: false,
+  });
+
   const isMobile = useIsMobile();
 
-  // Categories derived from available IP assets
-  const availableCategories = useMemo(() => {
-    const cats = new Set();
-    items.forEach(item => {
-      if (item.categories) {
-        item.categories.forEach(c => cats.add(c));
-      }
-    });
-    return Array.from(cats).sort();
-  }, [items]);
+  const toggleGroup = (id) => {
+    setExpandedGroups(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
+  // Filter Logic matching the original high-quality structure
   const filteredItems = useMemo(() => {
     return items.filter(item => {
-      const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          item.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      // 1. Search Match
+      const matchesSearch = !searchQuery || 
+        `${item.title} ${item.name} ${item.description}`.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const matchesCategory = activeCategories.length === 0 || 
-                             (item.categories && item.categories.some(cat => activeCategories.includes(cat)));
-      
-      return matchesSearch && matchesCategory;
+      if (!matchesSearch) return false;
+
+      // 2. Hierarchical Filter Match
+      return Object.keys(filters).every(groupId => {
+        if (!filters[groupId] || filters[groupId].length === 0) return true;
+        
+        // Check categories, tags, or specific IP fields
+        const itemValues = [
+          ...(item.categories || []),
+          ...(item.tags || []),
+          item.category,
+          item.visualStyle,
+          item.usageType,
+          item.assetTheme
+        ].filter(Boolean).map(v => String(v).toLowerCase());
+
+        return filters[groupId].some(val => itemValues.includes(val.toLowerCase()));
+      });
     });
-  }, [items, searchQuery, activeCategories]);
+  }, [items, searchQuery, filters]);
 
+  const hasActiveFilters = Object.values(filters).some(group => group && group.length > 0);
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
-  const currentPage = Math.min(page, totalPages);
+  const pageItems = filteredItems.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
-  const pageItems = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    const end = start + ITEMS_PER_PAGE;
-    return filteredItems.slice(start, end);
-  }, [filteredItems, currentPage]);
-
+  // Shared Filter UI Component
   const FilterContent = () => (
     <div className="space-y-6">
-      {/* Filter Status */}
+      {/* Active Filter Status Widget */}
       <div className="bg-slate-900/50 rounded-lg p-4 border border-white/10">
         <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">
           Filter Status
         </div>
-        {activeCategories.length === 0 ? (
-          <p className="text-xs text-slate-500 italic">No category filters</p>
+        {!hasActiveFilters ? (
+          <p className="text-xs text-slate-500 italic">No filters applied</p>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-1">
-              {activeCategories.map((val) => (
-                <span key={val} className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/10 rounded text-[10px] text-slate-200 border border-white/5">
-                  {val}
-                  <button onClick={() => onCategoryToggle(val)} className="text-slate-500 hover:text-white">✕</button>
-                </span>
-              ))}
-            </div>
-            <button onClick={onClearCategories} className="w-full py-1.5 bg-blue-500/10 text-blue-400 rounded text-[11px] font-bold uppercase">
-              Reset Filters
+            {Object.keys(filters).map((groupId) => {
+              const activeValues = filters[groupId];
+              if (!activeValues?.length) return null;
+              return (
+                <div key={groupId} className="space-y-1">
+                  <div className="text-[9px] font-medium text-slate-500 uppercase">
+                    {groupId} ({activeValues.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {activeValues.map((val) => (
+                      <span key={`${groupId}-${val}`} className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/10 rounded text-[10px] text-blue-200 border border-blue-500/20">
+                        {val}
+                        <button onClick={() => onToggleFilter(groupId, val)} className="hover:text-white">✕</button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            <button onClick={onClearAll} className="w-full py-1.5 mt-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded text-[11px] font-bold uppercase transition-all">
+              Reset All Filters
             </button>
           </div>
         )}
       </div>
 
-      {/* Category List */}
-      <div className="bg-[#0f172a] rounded-lg border border-white/10 p-2">
-        <div className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-          IP Categories
+      {/* Hierarchical Filter Groups */}
+      {IP_FILTER_GROUPS.map((group) => (
+        <div key={group.id} className="bg-[#0f172a] rounded-lg border border-white/10 overflow-hidden">
+          <button 
+            onClick={() => toggleGroup(group.id)}
+            className="w-full px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-lg">{group.icon}</span>
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-tight">{group.title}</span>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${expandedGroups[group.id] ? 'rotate-180' : ''}`} />
+          </button>
+          
+          {expandedGroups[group.id] && (
+            <div className="px-2 pb-2 space-y-1">
+              {group.options.map(opt => {
+                const isActive = filters[group.id]?.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    onClick={() => onToggleFilter(group.id, opt)}
+                    className={`w-full text-left px-3 py-1.5 rounded-md text-sm transition-all ${
+                      isActive 
+                      ? 'bg-blue-600 text-white shadow-lg font-semibold' 
+                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <div className="space-y-1">
-          {availableCategories.map(cat => (
-            <button
-              key={cat}
-              onClick={() => onCategoryToggle(cat)}
-              className={`w-full text-left px-3 py-2 rounded-md text-sm transition-all ${
-                activeCategories.includes(cat) ? 'bg-white text-black font-semibold' : 'hover:bg-white/5 text-gray-300'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
+      ))}
     </div>
   );
 
   return (
     <div className="flex flex-col md:flex-row gap-6 relative px-4 md:px-0">
       
-      {/* Mobile Filter Button */}
+      {/* Mobile Filter Toggle Button */}
       {isMobile && (
         <button
           onClick={() => setIsFilterDrawerOpen(true)}
           className="fixed bottom-24 right-6 z-50 flex items-center gap-2 bg-blue-600 text-white px-4 py-3 rounded-full shadow-2xl active:scale-95 transition-transform"
         >
           <Filter className="w-5 h-5" />
-          <span className="text-sm font-bold uppercase">Filters {activeCategories.length > 0 && `(${activeCategories.length})`}</span>
+          <span className="text-sm font-bold uppercase">
+            Filters {hasActiveFilters && `(${Object.values(filters).flat().length})`}
+          </span>
         </button>
       )}
 
@@ -122,8 +190,8 @@ export default function ShopByIP({
       <main className="flex-1 min-w-0">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
           <div>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Browse IP Assets</h2>
-            <p className="text-sm text-gray-400 mt-1">License world-class designs for your products</p>
+            <h2 className="text-2xl md:text-3xl font-black italic uppercase tracking-tighter text-white">Browse IP Assets</h2>
+            <p className="text-slate-400 text-sm">Discover {filteredItems.length} professional creations.</p>
           </div>
 
           <div className="relative w-full sm:w-72">
@@ -133,29 +201,29 @@ export default function ShopByIP({
               placeholder="Search assets..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              className="w-full bg-slate-900 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-white"
             />
           </div>
         </div>
 
         {filteredItems.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-center">
-            <div className="text-4xl mb-4">🎨</div>
+          <div className="h-64 flex flex-col items-center justify-center text-center bg-slate-900/20 rounded-2xl border border-dashed border-white/10">
+            <div className="text-4xl mb-4 text-slate-600">🎨</div>
             <h3 className="text-lg font-medium text-white">No IP assets found</h3>
-            <p className="text-slate-400 text-sm">Try adjusting your search or filters</p>
+            <p className="text-slate-500 text-sm">Try adjusting your search or resetting filters</p>
           </div>
         ) : (
           <div className="pb-32">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
-              {pageItems.map((asset) => (
-                <AisleIPAssetCard key={asset.id || asset._id} asset={asset} />
+              {pageItems.map((item) => (
+                <AisleIPAssetCard key={item.id || item._id} asset={item} accentColor="#3b82f6" />
               ))}
             </div>
           </div>
         )}
       </main>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer Overlay */}
       {isMobile && isFilterDrawerOpen && (
         <div className="fixed inset-0 z-[60] flex justify-end">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsFilterDrawerOpen(false)} />
@@ -163,9 +231,9 @@ export default function ShopByIP({
             <div className="p-4 border-b border-white/10 flex items-center justify-between bg-slate-900/50">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-blue-400" />
-                <h2 className="text-sm font-bold uppercase tracking-widest text-white">Filters</h2>
+                <h2 className="text-sm font-bold uppercase tracking-widest text-white">IP Filters</h2>
               </div>
-              <button onClick={() => setIsFilterDrawerOpen(false)} className="p-2 hover:bg-white/10 rounded-full">
+              <button onClick={() => setIsFilterDrawerOpen(false)} className="p-2 hover:bg-white/10 rounded-full transition-colors">
                 <X className="w-5 h-5 text-slate-400" />
               </button>
             </div>
@@ -181,14 +249,28 @@ export default function ShopByIP({
         </div>
       )}
 
-      {/* Shared Pagination */}
+      {/* Shared Pagination Bar */}
       {totalPages > 1 && (
         <div className="fixed bottom-0 left-0 right-0 bg-[#020617] border-t border-white/10 py-4 z-20">
           <div className="container mx-auto px-6 md:ml-64 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-            <span className="text-gray-400">Showing {(currentPage-1)*ITEMS_PER_PAGE+1}–{Math.min(currentPage*ITEMS_PER_PAGE, filteredItems.length)} of {filteredItems.length}</span>
+            <span className="text-gray-400 font-medium">
+              Showing {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, filteredItems.length)} of {filteredItems.length}
+            </span>
             <div className="flex items-center gap-2">
-              <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={currentPage === 1} className="px-3 py-1 rounded-md border border-white/20 text-gray-200 disabled:opacity-30">Previous</button>
-              <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages} className="px-3 py-1 rounded-md border border-white/20 text-gray-200 disabled:opacity-30">Next</button>
+              <button
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="px-4 py-1.5 rounded-md border border-white/20 text-gray-200 disabled:opacity-30 transition-all hover:bg-white/5 active:scale-95"
+              >
+                Previous
+              </button>
+              <button
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="px-4 py-1.5 rounded-md border border-white/20 text-gray-200 disabled:opacity-30 transition-all hover:bg-white/5 active:scale-95"
+              >
+                Next
+              </button>
             </div>
           </div>
         </div>
