@@ -4,156 +4,91 @@ import { connectToDatabase } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Helper: Normalize image URL - adds https: prefix if needed
- * Priority: thumbnailUrl > mockupImages[0] > imageUrl > images[0]
- */
 function normalizeImageUrl(url) {
   if (!url || typeof url !== 'string') return null;
   const trimmed = url.trim();
   if (!trimmed) return null;
-  
-  // Add https: prefix if URL starts with //
-  if (trimmed.startsWith('//')) {
-    return 'https:' + trimmed;
-  }
-  
+  if (trimmed.startsWith('//')) return 'https:' + trimmed;
   return trimmed;
 }
 
-/**
- * Helper: Get best available image from product
- * Priority: thumbnailUrl > mockupImages[0] > imageUrl > images[0]
- */
 function getProductImageUrl(product) {
-  // Try thumbnailUrl first
-  if (product.thumbnailUrl) {
-    return normalizeImageUrl(product.thumbnailUrl);
-  }
-  
-  // Try mockupImages array
-  if (product.mockupImages && product.mockupImages.length > 0 && product.mockupImages[0]) {
-    return normalizeImageUrl(product.mockupImages[0]);
-  }
-  
-  // Try imageUrl
-  if (product.imageUrl) {
-    return normalizeImageUrl(product.imageUrl);
-  }
-  
-  // Try images array
-  if (product.images && product.images.length > 0 && product.images[0]) {
-    return normalizeImageUrl(product.images[0]);
-  }
-  
+  // FIX: Add mockupUrl to the top of the priority list
+  if (product.mockupUrl) return normalizeImageUrl(product.mockupUrl);
+  if (product.thumbnailUrl) return normalizeImageUrl(product.thumbnailUrl);
+  if (product.mockupImages && product.mockupImages.length > 0 && product.mockupImages[0]) return normalizeImageUrl(product.mockupImages[0]);
+  if (product.imageUrl) return normalizeImageUrl(product.imageUrl);
+  if (product.images && product.images.length > 0 && product.images[0]) return normalizeImageUrl(product.images[0]);
   return null;
 }
-
-/**
- * Helper: Check if string is valid ObjectId
- */
+  
 function isValidObjectId(str) {
   if (!str || typeof str !== 'string') return false;
   return /^[a-fA-F0-9]{24}$/.test(str);
 }
 
-/**
- * GET /api/products/[id]
- * Fetch a single product by ID
- */
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
     
-    if (!id) {
-      return NextResponse.json(
-        { success: false, error: 'Product ID is required' },
-        { status: 400 }
-      );
-    }
+    if (!id) return NextResponse.json({ success: false, error: 'Product ID is required' }, { status: 400 });
 
     const { db } = await connectToDatabase();
     
-    console.log(`🔍 Looking up product: ${id}`);
-    
-    // Try multiple lookup strategies
-    let product = null;
-    
-    // Strategy 1: Try by id field
-    product = await db.collection('products').findOne({ id: id });
-    
-    // Strategy 2: Try by _id if it's a valid ObjectId
+    let product = await db.collection('products').findOne({ id: id });
     if (!product && isValidObjectId(id)) {
-      console.log(`  → Trying ObjectId lookup for: ${id}`);
       product = await db.collection('products').findOne({ _id: new ObjectId(id) });
     }
-    
-    // Strategy 3: Try by legacyProductId (WordPress products)
     if (!product) {
-      console.log(`  → Trying legacyProductId lookup for: ${id}`);
       product = await db.collection('products').findOne({ legacyProductId: id });
     }
     
     if (!product) {
-      console.log(`❌ Product not found: ${id}`);
-      return NextResponse.json(
-        { success: false, error: 'Product not found' },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
-    
-    console.log(`✅ Found product: ${product.title || product.name || id}`);
 
-    // Normalize product ID and image URL
+    let rawImages = product.mockupImages || product.images || [];
+    if (rawImages.length === 0) {
+      const fallbackImg = product.mockupUrl || product.imageUrl || product.thumbnailUrl;
+      if (fallbackImg) rawImages = [fallbackImg];
+    }
+
+    let allImages = [];
+    if (Array.isArray(product.images)) allImages.push(...product.images);
+    if (Array.isArray(product.mockupImages)) allImages.push(...product.mockupImages);
+    if (Array.isArray(product.mockupUrls)) allImages.push(...product.mockupUrls); // ✅ Catches the newly linked mockups!
+    if (product.mockupUrl) allImages.push(product.mockupUrl);
+    if (product.imageUrl) allImages.push(product.imageUrl);
+    if (product.thumbnailUrl) allImages.push(product.thumbnailUrl);
+
+    const uniqueImages = [...new Set(allImages.filter(Boolean))];
+
     const normalizedProduct = {
-      ...product,
-      id: product.id || product._id?.toString(),
-      _id: product._id?.toString(),
-      imageUrl: getProductImageUrl(product),
-      images: product.mockupImages || product.images || []
+        ...product,
+        id: product._id.toString(),
+        name: product.title || product.name,
+        images: uniqueImages, 
+        imageUrl: uniqueImages[0] || null,
+        mockupUrl: uniqueImages[0] || null
     };
 
-    // Fetch creator info
-    let creator = null;
+let creator = null;
     const creatorId = product.userId || product.creatorId;
     if (creatorId) {
-      // Try by id field first
-      creator = await db.collection('users').findOne(
-        { id: creatorId },
-        { projection: { password: 0 } }
-      );
-      
-      // If not found and valid ObjectId, try _id
+      creator = await db.collection('users').findOne({ id: creatorId }, { projection: { password: 0 } });
       if (!creator && isValidObjectId(creatorId)) {
-        creator = await db.collection('users').findOne(
-          { _id: new ObjectId(creatorId) },
-          { projection: { password: 0 } }
-        );
+        creator = await db.collection('users').findOne({ _id: new ObjectId(creatorId) }, { projection: { password: 0 } });
       }
     }
 
-    // Fetch related products - ONLY from same creator
     const productIdForExclusion = product.id || product._id?.toString();
     let relatedProducts = [];
-    
     if (creatorId) {
       relatedProducts = await db.collection('products')
         .find({
-          // Exclude current product
           $and: [
-            { 
-              $or: [
-                { id: { $ne: productIdForExclusion } },
-                { _id: { $ne: product._id } }
-              ]
-            },
-            // Only same creator
-            {
-              $or: [
-                { userId: creatorId },
-                { creatorId: creatorId }
-              ]
-            }
+            { $or: [{ id: { $ne: productIdForExclusion } }, { _id: { $ne: product._id } }] },
+            { $or: [{ userId: creatorId }, { creatorId: creatorId }] }
           ],
           isVisible: true,
         })
@@ -182,17 +117,11 @@ export async function GET(request, { params }) {
 
   } catch (error) {
     console.error('❌ Product API Error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Server Error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: 'Server Error' }, { status: 500 });
   }
 }
 
-/**
- * PATCH /api/products/[id]
- * Update product fields
- */
+
 export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
@@ -203,12 +132,10 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
     }
 
-    // Determine query filter (handle both raw ObjectId and string ID)
     const filter = isValidObjectId(id) 
       ? { $or: [{ _id: new ObjectId(id) }, { id: id }] }
       : { id: id };
 
-    // Perform the update
     const result = await db.collection('products').updateOne(
       filter,
       { 
@@ -236,7 +163,6 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    // Return success (no duplicate check)
     return NextResponse.json({ 
       success: true, 
       message: 'Product updated successfully',
