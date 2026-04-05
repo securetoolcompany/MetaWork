@@ -1,9 +1,12 @@
+'use client';
+
 import React from 'react';
+import { useRouter, usePathname } from 'next/navigation'; // Added usePathname
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { ShareButton } from '@/components/ui/share-button'; // Added Import
+import { ShareButton } from '@/components/ui/share-button';
 import { 
   User, 
   MapPin, 
@@ -23,8 +26,27 @@ import {
 } from 'lucide-react';
 
 export default function IPConsumerDialog({ ip, onBack, onSelect, ...props }) {
+  const router = useRouter();
+  const pathname = usePathname(); // Detect where the user is
+
   if (!ip) return null;
 
+  // Check if we are currently on the creator page
+  const isInsideCreator = pathname.includes('/products/creator');
+
+  const handleAction = () => {
+    if (isInsideCreator && onSelect) {
+      // SCENARIO 1: User is in the Library Panel of the Creator
+      // Apply the art directly to the canvas and close the dialog
+      onSelect(ip);
+    } else {
+      // SCENARIO 2: User is in the Marketplace/Aisle
+      // Send them to the creator with this IP pre-selected
+      router.push(`/products/creator?ipId=${ip.id || ip._id}`);
+    }
+  }; 
+  
+  
   // Calculate stats
   const usageCount = ip.usageCount || 0;
   const totalRevenue = ip.totalRevenue || 0;
@@ -45,10 +67,10 @@ export default function IPConsumerDialog({ ip, onBack, onSelect, ...props }) {
       </div>
 
       <div className="flex-1 overflow-hidden">
-        <div className="grid md:grid-cols-12 h-full">
+        <div className="grid grid-cols-1 md:grid-cols-12 h-auto md:h-full">
           
           {/* Left: Image */}
-          <div className="md:col-span-5 bg-muted/30 p-8 flex items-center justify-center border-r">
+          <div className="md:col-span-5 bg-muted/30 p-6 md:p-8 flex items-center justify-center border-b md:border-b-0 md:border-r">
              <div className="relative aspect-square w-full max-w-sm rounded-lg overflow-hidden shadow-sm border bg-background">
                 <img 
                   src={ip.imageUrl || ip.thumbnailUrl} 
@@ -59,7 +81,7 @@ export default function IPConsumerDialog({ ip, onBack, onSelect, ...props }) {
           </div>
 
           {/* Right: Info */}
-          <div className="md:col-span-7 flex flex-col h-full">
+          <div className="md:col-span-7 flex flex-col h-auto md:h-full overflow-hidden">
             <ScrollArea className="flex-1">
               <div className="p-6 space-y-6">
                 
@@ -218,7 +240,7 @@ export default function IPConsumerDialog({ ip, onBack, onSelect, ...props }) {
                         Valid for commercial use
                      </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap md:flex-nowrap gap-2 justify-end w-full">
                      <ShareButton 
                        url={typeof window !== 'undefined' ? `${window.location.origin}/ip/${ip.id || ip._id}` : ''}
                        title={`Check out this IP: ${ip.name}`}

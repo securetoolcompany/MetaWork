@@ -264,7 +264,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto bg-[#020617] border-white/10 text-white p-6 md:p-8">
+      <DialogContent className="max-w-6xl w-[95vw] md:w-full max-h-[95vh] md:max-h-[90vh] overflow-y-auto bg-[#020617] border-white/10 text-white p-4 md:p-8">
         <DialogHeader>
           <DialogTitle className="sr-only">
             {loading ? 'Loading product...' : productName}
@@ -416,7 +416,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
                 </div>
 
                 {creator && (
-                  <div className="flex items-center gap-4 p-4 bg-gradient-to-r from-[#1e293b] to-[#0f172a] rounded-xl border border-white/10">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 bg-gradient-to-r from-[#1e293b] to-[#0f172a] rounded-xl border border-white/10">
                     <Avatar className="h-12 w-12 border-2 border-emerald-500/50">
                       <AvatarImage src={creator.avatar} />
                       <AvatarFallback className="bg-emerald-900 text-emerald-200">
@@ -544,7 +544,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
                   Customer Reviews ({reviews.length})
                 </h3>
 
-                <div className="grid md:grid-cols-3 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                   {/* Write a Review Panel */}
                   <div className="md:col-span-1 bg-[#1e293b] p-6 rounded-xl border border-white/10 h-fit">
                     <h4 className="font-semibold mb-4 text-lg">Leave a Review</h4>
@@ -638,7 +638,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
               {relatedProducts && relatedProducts.length > 0 && (
                 <div className="pt-8">
                   <h3 className="font-bold text-2xl mb-6">More from this creator</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10">
                     {relatedProducts.map((related) => (
                       <button
                         key={related.id}
