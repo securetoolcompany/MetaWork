@@ -264,8 +264,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl w-[95vw] md:w-full max-h-[95vh] md:max-h-[90vh] overflow-y-auto bg-[#020617] border-white/10 text-white p-4 md:p-8">
-        <DialogHeader>
+      <DialogContent className="w-[95vw] max-w-6xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto bg-[#020617] border-white/10 text-white p-4 md:p-8">        <DialogHeader>
           <DialogTitle className="sr-only">
             {loading ? 'Loading product...' : productName}
           </DialogTitle>
@@ -280,8 +279,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
           <div className="flex flex-col gap-12">
             
             {/* TOP SECTION: Split Pane Image / Details */}
-            <div className="grid lg:grid-cols-2 gap-10">
-              
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 w-full overflow-hidden">              
               {/* Left Column - Sticky Images */}
               <div className="space-y-4 lg:sticky lg:top-0 h-fit">
                 <div className="relative aspect-square bg-gray-900 rounded-xl overflow-hidden border border-white/10">
