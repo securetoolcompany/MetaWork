@@ -37,7 +37,7 @@ export default function Sidebar() {
     { icon: LayoutGrid, label: 'Showroom', href: '/showroom' }, // Showroom is now a primary public link
     { icon: Info, label: 'About Us', href: '/about-us' },
     { icon: Landmark, label: 'Tokenization', href: '/tokenization' },
-    { icon: Box, label: 'Product Process', href: '/product-process' },
+    { icon: Box, label: 'Create Product', href: '/product-creation' },
     { icon: Zap, label: 'Minting Process', href: '/minting-process' },
     { icon: Globe, label: 'Industries', href: '/industries' },
   ];
