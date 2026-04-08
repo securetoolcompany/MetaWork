@@ -156,6 +156,154 @@ const LiveProductsTelemetry = () => {
   );
 };
 
+// 2A: Global Interest Rates (Bonds)
+const BondsWidget = () => {
+  const container = useRef();
+  useEffect(() => {
+    if (container.current && !container.current.querySelector('script')) {
+      const script = document.createElement("script");
+      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js";
+      script.type = "text/javascript";
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        "colorTheme": "dark",
+        "isTransparent": true,
+        "dateRange": "12M",
+        "showChart": false,
+        "locale": "en",
+        "width": "100%",
+        "height": "100%",
+        "tabs": [{
+          "title": "Government Bonds",
+          "symbols": [
+            { "s": "TVC:US10Y", "d": "US 10-Year Treasury" },
+            { "s": "TVC:US02Y", "d": "US 2-Year Treasury" },
+            { "s": "TVC:US30Y", "d": "US 30-Year Treasury" },
+            { "s": "TVC:UK10Y", "d": "UK 10-Year Gilt" },
+            { "s": "TVC:DE10Y", "d": "Germany 10-Year Bund" },
+            { "s": "TVC:JP10Y", "d": "Japan 10-Year JGB" },
+            { "s": "TVC:AU10Y", "d": "Australia 10-Year" },
+            { "s": "TVC:CA10Y", "d": "Canada 10-Year" },
+            { "s": "TVC:IT10Y", "d": "Italy 10-Year BTP" }
+          ]
+        }]
+      });
+      container.current.appendChild(script);
+    }
+  }, []);
+  return <div className="tradingview-widget-container h-full w-full" ref={container} />;
+};
+
+// 2B: Fiat & Dollar Pulse (DXY)
+const ForexWidget = () => {
+  const container = useRef();
+  useEffect(() => {
+    if (container.current && !container.current.querySelector('script')) {
+      const script = document.createElement("script");
+      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js";
+      script.type = "text/javascript";
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        "colorTheme": "dark",
+        "isTransparent": true,
+        "dateRange": "12M",
+        "showChart": false,
+        "locale": "en",
+        "width": "100%",
+        "height": "100%",
+        "tabs": [{
+          "title": "Currencies & DXY",
+          "symbols": [
+            { "s": "TVC:DXY", "d": "US Dollar Index" },
+            { "s": "FX:EURUSD", "d": "Euro / US Dollar" },
+            { "s": "FX:USDJPY", "d": "US Dollar / Japanese Yen" },
+            { "s": "FX:GBPUSD", "d": "British Pound / USD" },
+            { "s": "FX:AUDUSD", "d": "Australian Dollar / USD" },
+            { "s": "FX:USDCAD", "d": "US Dollar / Canadian Dollar" },
+            { "s": "FX:USDCHF", "d": "US Dollar / Swiss Franc" },
+            { "s": "FX:USDCNH", "d": "US Dollar / Offshore Yuan" }
+          ]
+        }]
+      });
+      container.current.appendChild(script);
+    }
+  }, []);
+  return <div className="tradingview-widget-container h-full w-full" ref={container} />;
+};
+
+// 3A: Systemic Volatility (VIX)
+const VolatilityWidget = () => {
+  const container = useRef();
+  useEffect(() => {
+    if (container.current && !container.current.querySelector('script')) {
+      const script = document.createElement("script");
+      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js";
+      script.type = "text/javascript";
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        "colorTheme": "dark",
+        "isTransparent": true,
+        "dateRange": "12M",
+        "showChart": false,
+        "locale": "en",
+        "width": "100%",
+        "height": "100%",
+        "tabs": [{
+          "title": "Volatility Indices",
+          "symbols": [
+            { "s": "CBOE:VIX", "d": "S&P 500 VIX" },
+            { "s": "CBOE:VVIX", "d": "VIX Volatility Index" },
+            { "s": "CBOE:SKEW", "d": "S&P 500 Skew Index" },
+            { "s": "CBOE:VXN", "d": "Nasdaq 100 VIX" },
+            { "s": "CBOE:RVX", "d": "Russell 2000 VIX" },
+            { "s": "CBOE:VIX3M", "d": "3-Month VIX" },
+            { "s": "CME_MINI:ES1!", "d": "S&P 500 Futures (Ref)" }
+          ]
+        }]
+      });
+      container.current.appendChild(script);
+    }
+  }, []);
+  return <div className="tradingview-widget-container h-full w-full" ref={container} />;
+};
+
+// 3B: Hard Commodities
+const CommoditiesWidget = () => {
+  const container = useRef();
+  useEffect(() => {
+    if (container.current && !container.current.querySelector('script')) {
+      const script = document.createElement("script");
+      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js";
+      script.type = "text/javascript";
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        "colorTheme": "dark",
+        "isTransparent": true,
+        "dateRange": "12M",
+        "showChart": false,
+        "locale": "en",
+        "width": "100%",
+        "height": "100%",
+        "tabs": [{
+          "title": "Hard Assets",
+          "symbols": [
+            { "s": "OANDA:XAUUSD", "d": "Gold (USD)" },
+            { "s": "OANDA:XAGUSD", "d": "Silver (USD)" },
+            { "s": "OANDA:XPTUSD", "d": "Platinum (USD)" },
+            { "s": "TVC:USOIL", "d": "Crude Oil (WTI)" },
+            { "s": "TVC:UKOIL", "d": "Brent Crude Oil" },
+            { "s": "NYMEX:NG1!", "d": "Natural Gas" },
+            { "s": "COMEX:HG1!", "d": "Copper Futures" },
+            { "s": "CBOT:ZW1!", "d": "Wheat Futures" }
+          ]
+        }]
+      });
+      container.current.appendChild(script);
+    }
+  }, []);
+  return <div className="tradingview-widget-container h-full w-full" ref={container} />;
+};
+
 // 1A: TradingView Technical Analysis Gauge (Sentiment Proxy)
 const CryptoSentimentWidget = () => {
   const container = useRef();
@@ -277,41 +425,6 @@ const TargetedNewsWidget = () => {
         "width": "100%",
         "height": "100%",
         "locale": "en"
-      });
-      container.current.appendChild(script);
-    }
-  }, []);
-  return <div className="tradingview-widget-container h-full w-full" ref={container} />;
-};
-
-// 2B: Global Bond Yields (The "Smart Money" Macro Catalyst)
-const BondsWidget = () => {
-  const container = useRef();
-  useEffect(() => {
-    if (container.current && !container.current.querySelector('script')) {
-      const script = document.createElement("script");
-      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js";
-      script.type = "text/javascript";
-      script.async = true;
-      script.innerHTML = JSON.stringify({
-        "colorTheme": "dark",
-        "isTransparent": true,
-        "dateRange": "12M",
-        "showChart": false, // <--- CHANGED TO FALSE
-        "locale": "en",
-        "width": "100%",
-        "height": "100%",
-        "tabs": [
-          {
-            "title": "Government Bonds",
-            "symbols": [
-              { "s": "TVC:US10Y", "d": "US 10-Year Treasury" },
-              { "s": "TVC:US02Y", "d": "US 2-Year Treasury" },
-              { "s": "TVC:UK10Y", "d": "UK 10-Year Gilt" },
-              { "s": "TVC:JP10Y", "d": "Japan 10-Year JGB" }
-            ]
-          }
-        ]
       });
       container.current.appendChild(script);
     }
@@ -495,73 +608,75 @@ export default function DashboardHome() {
       </div>
 
       <Tabs defaultValue="operations" className="w-full">
-        <TabsList className="bg-slate-900/50 border border-white/5 p-1 h-12 rounded-2xl mb-8">
-          <TabsTrigger value="operations" className="rounded-xl px-8 data-[state=active]:bg-green-600 italic font-bold uppercase text-xs">Operations</TabsTrigger>
-          <TabsTrigger value="macro" className="rounded-xl px-8 data-[state=active]:bg-blue-600 italic font-bold uppercase text-xs">Market Fundamentals</TabsTrigger>
-          <TabsTrigger value="intelligence" className="rounded-xl px-8 data-[state=active]:bg-purple-600 italic font-bold uppercase text-xs opacity-80">Market Intelligence</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-xl px-8 data-[state=active]:bg-purple-600 italic font-bold uppercase text-xs opacity-80">Personal</TabsTrigger>
-        </TabsList>
+        <div className="relative w-full">
+          <TabsList className="bg-slate-900/50 border border-white/5 p-1 h-12 rounded-2xl mb-8 overflow-x-auto flex-nowrap max-w-full custom-scrollbar">
+            <TabsTrigger value="operations" className="rounded-xl px-8 data-[state=active]:bg-green-600 italic font-bold uppercase text-xs">Operations</TabsTrigger>
+            <TabsTrigger value="macro" className="rounded-xl px-8 data-[state=active]:bg-blue-600 italic font-bold uppercase text-xs">Market Fundamentals</TabsTrigger>
+            <TabsTrigger value="intelligence" className="rounded-xl px-8 data-[state=active]:bg-purple-600 italic font-bold uppercase text-xs opacity-80">Market Intelligence</TabsTrigger>
+            <TabsTrigger value="custom" className="rounded-xl px-8 data-[state=active]:bg-purple-600 italic font-bold uppercase text-xs opacity-80">Personal</TabsTrigger>
+          </TabsList>
+        <div className="absolute top-0 right-0 h-12 w-32 bg-gradient-to-l from-black/100 via-black/70 to-transparent pointer-events-none md:hidden" /></div>
 
         {/* --- INTERNAL OPERATIONS TAB --- */}
-<TabsContent value="operations" className="mt-0 space-y-6 focus-visible:ring-0">
-  
-  {/* ROW 1: INFRASTRUCTURE & TREASURY */}
-  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    
-    {/* 1A: WALLET NODE (Left 4 columns) */}
-    <Card className="lg:col-span-4 bg-black border-white/10 overflow-hidden h-[200px] flex flex-col">
-      <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
-        <CardTitle className="text-xs uppercase font-black italic text-cyan-400 tracking-widest">Protocol Connection</CardTitle>
-        <span className="text-[9px] font-bold text-slate-500 uppercase">useWallet Status</span>
-      </CardHeader>
-      <CardContent className="p-0 flex-1 bg-[#131722]">
-        <WalletStatusWidget />
-      </CardContent>
-    </Card>
+        <TabsContent value="operations" className="mt-0 space-y-6 focus-visible:ring-0">
+          
+          {/* ROW 1: INFRASTRUCTURE & TREASURY */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* 1A: WALLET NODE (Left 4 columns) */}
+            <Card className="lg:col-span-4 bg-black border-white/10 overflow-hidden h-[200px] flex flex-col">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
+                <CardTitle className="text-xs uppercase font-black italic text-cyan-400 tracking-widest">Protocol Connection</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">useWallet Status</span>
+              </CardHeader>
+              <CardContent className="p-0 flex-1 bg-[#131722]">
+                <WalletStatusWidget />
+              </CardContent>
+            </Card>
 
-    {/* 1B: SYSTEM ALERTS / LOGS (Right 8 columns) */}
-    <Card className="lg:col-span-8 bg-black border-white/10 overflow-hidden h-[200px]">
-      <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
-        <CardTitle className="text-xs uppercase font-black italic tracking-widest">Event Telemetry</CardTitle>
-        <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-bold text-slate-400 uppercase">System Logs</span>
-      </CardHeader>
-      <CardContent className="p-6 h-full bg-[#131722] font-mono text-xs text-slate-400 flex flex-col justify-center space-y-2">
-        <div className="flex gap-4"><span className="text-cyan-400">[SYS]</span> <span>Smart Contract 'ASA-8824' successfully verified.</span></div>
-        <div className="flex gap-4"><span className="text-green-400">[TXN]</span> <span>Incoming royalty distribution: 450 USDC.</span></div>
-        <div className="flex gap-4"><span className="text-orange-400">[WRN]</span> <span>Oracle data feed for 'Brand Trademark' awaiting sync.</span></div>
-      </CardContent>
-    </Card>
+            {/* 1B: SYSTEM ALERTS / LOGS (Right 8 columns) */}
+            <Card className="lg:col-span-8 bg-black border-white/10 overflow-hidden h-[200px]">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
+                <CardTitle className="text-xs uppercase font-black italic tracking-widest">Event Telemetry</CardTitle>
+                <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-bold text-slate-400 uppercase">System Logs</span>
+              </CardHeader>
+              <CardContent className="p-6 h-full bg-[#131722] font-mono text-xs text-slate-400 flex flex-col justify-center space-y-2">
+                <div className="flex gap-4"><span className="text-cyan-400">[SYS]</span> <span>Smart Contract 'ASA-8824' successfully verified.</span></div>
+                <div className="flex gap-4"><span className="text-green-400">[TXN]</span> <span>Incoming royalty distribution: 450 USDC.</span></div>
+                <div className="flex gap-4"><span className="text-orange-400">[WRN]</span> <span>Oracle data feed for 'Brand Trademark' awaiting sync.</span></div>
+              </CardContent>
+            </Card>
 
-  </div>
+          </div>
 
-  {/* ROW 2: INVENTORY & MARKETS */}
-  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    
-    {/* 2A: IP ASSET LEDGER (Left 8 columns) */}
-    <Card className="lg:col-span-8 bg-black border-white/10 overflow-hidden h-[500px]">
-      <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
-        <CardTitle className="text-xs uppercase font-black italic text-purple-400">Tokenized IP Inventory</CardTitle>
-        <span className="text-[9px] font-bold text-slate-500 uppercase">inventory.ipAssets</span>
-      </CardHeader>
-      <CardContent className="p-0 h-full bg-[#131722]">
-        <IPAssetLedger />
-      </CardContent>
-    </Card>
+          {/* ROW 2: INVENTORY & MARKETS */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* 2A: IP ASSET LEDGER (Left 8 columns) */}
+            <Card className="lg:col-span-8 bg-black border-white/10 overflow-hidden h-[500px]">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
+                <CardTitle className="text-xs uppercase font-black italic text-purple-400">Tokenized IP Inventory</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">inventory.ipAssets</span>
+              </CardHeader>
+              <CardContent className="p-0 h-full bg-[#131722]">
+                <IPAssetLedger />
+              </CardContent>
+            </Card>
 
-    {/* 2B: LIVE PRODUCTS (Right 4 columns) */}
-    <Card className="lg:col-span-4 bg-black border-white/10 overflow-hidden h-[500px]">
-      <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
-        <CardTitle className="text-xs uppercase font-black italic text-green-400">Live Product Telemetry</CardTitle>
-        <span className="text-[9px] font-bold text-slate-500 uppercase">liveProducts</span>
-      </CardHeader>
-      <CardContent className="p-0 h-[450px] bg-[#131722]">
-        <LiveProductsTelemetry />
-      </CardContent>
-    </Card>
+            {/* 2B: LIVE PRODUCTS (Right 4 columns) */}
+            <Card className="lg:col-span-4 bg-black border-white/10 overflow-hidden h-[500px]">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row">
+                <CardTitle className="text-xs uppercase font-black italic text-green-400">Live Product Telemetry</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">liveProducts</span>
+              </CardHeader>
+              <CardContent className="p-0 h-[450px] bg-[#131722]">
+                <LiveProductsTelemetry />
+              </CardContent>
+            </Card>
 
-  </div>
+          </div>
 
-</TabsContent>
+        </TabsContent>
 
         {/* --- GLOBAL MARKETS TAB --- */}
         <TabsContent value="macro" className="mt-0 space-y-6 focus-visible:ring-0">
@@ -590,41 +705,61 @@ export default function DashboardHome() {
             </Card>
           </div>
 
-          {/* ROW 2: THE DATA FEEDS (3-COLUMN GRID) */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* ROW 2: COST OF CAPITAL */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
             
-            {/* 2A: MARKET NEWS */}
-            <Card className="bg-black border-white/10 overflow-hidden h-[420px]">
-              <CardHeader className="py-3 border-b border-white/5 bg-slate-950">
-                <CardTitle className="text-xs uppercase font-black italic">Macro News Flow</CardTitle>
+            {/* 2A: GLOBAL INTEREST RATES */}
+            <Card className="bg-black border-white/10 overflow-hidden h-[420px] flex flex-col">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row shrink-0">
+                <CardTitle className="text-xs uppercase font-black italic text-blue-400">Global Interest Rates</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">The Smart Money</span>
               </CardHeader>
-              <CardContent className="p-0 h-full bg-[#131722]">
-                <NewsWidget />
+              <CardContent className="p-0 flex-1 bg-[#131722]">
+                <BondsWidget />
               </CardContent>
             </Card>
 
-            {/* 2B: IMPACT CALENDAR */}
-            <Card className="bg-black border-white/10 overflow-hidden h-[420px]">
-              <CardHeader className="py-3 border-b border-white/5 bg-slate-950">
-                <CardTitle className="text-xs uppercase font-black italic text-orange-400">Economic Events</CardTitle>
+            {/* 2B: FIAT & DOLLAR PULSE */}
+            <Card className="bg-black border-white/10 overflow-hidden h-[420px] flex flex-col">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row shrink-0">
+                <CardTitle className="text-xs uppercase font-black italic text-emerald-400">Fiat & Dollar Pulse</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">Global Liquidity</span>
               </CardHeader>
-              <CardContent className="p-0 h-full bg-[#131722]">
-                <CalendarWidget />
+              <CardContent className="p-0 flex-1 bg-[#131722]">
+                <ForexWidget />
               </CardContent>
             </Card>
 
-            {/* 2C: STOCK MARKET WATCH (Hotlists) */}
-            <Card className="bg-black border-white/10 overflow-hidden h-[420px]">
-              <CardHeader className="py-3 border-b border-white/5 bg-slate-950">
-                <CardTitle className="text-xs uppercase font-black italic text-green-400">Market Movers</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 h-full bg-[#131722]">
-                <StockMarketWidget />
-              </CardContent>
-            </Card>
           </div>
 
-          {/* ROW 3: DEEP DIVE (ADVANCED CHART) */}
+          {/* ROW 3: FLIGHT TO SAFETY & RISK */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            
+            {/* 3A: SYSTEMIC VOLATILITY */}
+            <Card className="bg-black border-white/10 overflow-hidden h-[420px] flex flex-col">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row shrink-0">
+                <CardTitle className="text-xs uppercase font-black italic text-red-400">Systemic Volatility</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">Risk Barometer</span>
+              </CardHeader>
+              <CardContent className="p-0 flex-1 bg-[#131722]">
+                <VolatilityWidget />
+              </CardContent>
+            </Card>
+
+            {/* 3B: HARD COMMODITIES */}
+            <Card className="bg-black border-white/10 overflow-hidden h-[420px] flex flex-col">
+              <CardHeader className="py-3 border-b border-white/5 bg-slate-950 flex justify-between items-center flex-row shrink-0">
+                <CardTitle className="text-xs uppercase font-black italic text-yellow-500">Hard Commodities</CardTitle>
+                <span className="text-[9px] font-bold text-slate-500 uppercase">Inflation Hedges</span>
+              </CardHeader>
+              <CardContent className="p-0 flex-1 bg-[#131722]">
+                <CommoditiesWidget />
+              </CardContent>
+            </Card>
+
+          </div>
+
+          {/* ROW 4: DEEP DIVE (ADVANCED CHART) */}
           <Card className="bg-black border-white/10 overflow-hidden h-[800px]">
             <CardContent className="p-0 h-full bg-[#131722]">
               {/* Note the style=2 parameter for the Line Graph */}
