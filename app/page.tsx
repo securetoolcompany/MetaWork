@@ -55,7 +55,7 @@ export default function WelcomePage() {
             </div>
             <div className="relative aspect-video w-full overflow-hidden rounded-md bg-zinc-950 flex items-center justify-center border border-zinc-800/50">
               <img 
-                src="https://res.cloudinary.com/dqrtdxgom/image/upload/v1741639912/image_906001_s2tqcx.png" 
+                src="https://res.cloudinary.com/dplnacuyy/image/upload/v1775738117/Operations_ndfrqb.png" 
                 alt="MetaWork Dashboard Interface" 
                 className="object-cover w-full h-full opacity-80"
               />
@@ -415,7 +415,7 @@ export default function WelcomePage() {
         <p className="text-zinc-400 mb-10 max-w-xl mx-auto">
           Join thousands of creators, businesses, and investors who are already leveraging the MetaWork Operating System.
         </p>
-        <Link href="/register">
+        <Link href="/login">
           <Button size="lg" className="h-14 px-10 text-lg bg-white text-black hover:bg-zinc-200 rounded-none font-bold tracking-wide transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]">
             <Lock className="mr-2 h-5 w-5" /> Create Free Account
           </Button>
