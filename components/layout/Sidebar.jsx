@@ -88,7 +88,7 @@ export default function Sidebar() {
     { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
     { icon: Store, label: 'Aisle Settings', href: '/aisle-settings' },
     { icon: Palette, label: 'Product Creator', href: '/products/creator' },
-    { icon: LayoutGrid, label: 'Showroom', href: '/showroom' },
+    //{ icon: LayoutGrid, label: 'Showroom', href: '/showroom' },
     { icon: Database, label: 'My IP Assets', href: '/my-ip' },
     { icon: ShoppingBag, label: 'My Products', href: '/my-products' },
     { icon: TrendingUp, label: 'Earnings', href: '/earnings' },
@@ -98,7 +98,7 @@ export default function Sidebar() {
 
   const publicMenuItems = [
     { icon: Home, label: 'Welcome', href: '/' },
-    { icon: LayoutGrid, label: 'Showroom', href: '/showroom' },
+    //{ icon: LayoutGrid, label: 'Showroom', href: '/showroom' },
     { icon: Info, label: 'About Us', href: '/about-us' },
     { icon: Landmark, label: 'Tokenization', href: '/tokenization' },
     { icon: Box, label: 'Product Creation', href: '/product-creation' },
