@@ -61,7 +61,7 @@ export default function Header({ title }: { title?: string }) {
         <div className="flex items-center gap-1 md:gap-2 justify-end">
           {!loading && (
             isShowroom ? (
-              <Link href={isAuthenticated ? "/dashboard" : "/register"}>
+              <Link href={isAuthenticated ? "/dashboard" : "/login"}>
                 <Button variant="ghost" size="sm" className="gap-2">
                   {isAuthenticated ? <LayoutDashboard className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                   <span className="hidden md:inline">{isAuthenticated ? "Dashboard" : "Get Account"}</span>
