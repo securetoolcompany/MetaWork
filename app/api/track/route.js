@@ -1,75 +1,108 @@
 import { NextResponse } from 'next/server';
-import clientPromise from '@/lib/mongodb';
+import { connectToDatabase } from '@/lib/mongodb';
 
 export async function POST(req) {
   try {
-    const { email, orderNumber } = await req.json();
+    const { identifier, orderNumber, isLoggedIn, userEmail, userWallet } = await req.json();
 
-    if (!email || !orderNumber) {
-      return NextResponse.json({ error: "Email and Order Number are required." }, { status: 400 });
+    const { db } = await connectToDatabase();
+
+    // 1. DYNAMIC IDENTITY QUERY: Support both Web2 (Email) and Web3 (Wallet)
+    let identityQuery = [];
+
+    if (isLoggedIn) {
+      if (userEmail) identityQuery.push({ email: userEmail.toLowerCase().trim() });
+      if (userWallet) identityQuery.push({ walletAddress: userWallet.trim() });
+      // Also check the shipping info, just in case a wallet user provided an email at checkout
+      if (userEmail) identityQuery.push({ 'shippingInfo.email': userEmail.toLowerCase().trim() });
+    } else {
+      if (!identifier) {
+        return NextResponse.json({ error: "Email or Wallet Address is required." }, { status: 400 });
+      }
+      const cleanId = identifier.trim();
+      identityQuery.push({ email: cleanId.toLowerCase() });
+      identityQuery.push({ walletAddress: cleanId });
+      identityQuery.push({ 'shippingInfo.email': cleanId.toLowerCase() });
     }
 
-    const client = await clientPromise;
-    const db = client.db('metawork'); // Make sure this matches your DB name
-
-    // 1. Verify the order exists in your database and the email matches
-    // Note: Adjust the field names if your DB uses different keys (e.g. 'order_id' instead of 'orderNumber')
-    const order = await db.collection('orders').findOne({
-      email: email.toLowerCase().trim(),
-      orderNumber: orderNumber 
-    });
-
-    if (!order) {
-      return NextResponse.json({ error: "We couldn't find an order matching that email and number." }, { status: 404 });
+    if (identityQuery.length === 0) {
+      return NextResponse.json({ error: "Valid user identification required." }, { status: 400 });
     }
 
-    if (!order.printfulOrderId) {
-      // If it hasn't been sent to Printful yet, it's still processing locally
-      return NextResponse.json({ 
-        orderNumber: order.orderNumber,
-        status: "processing", 
-        tracking: [],
-        items: [] 
+    const matchCondition = { $or: identityQuery };
+
+    // 2. GUEST SECURITY CHECK
+    if (!isLoggedIn) {
+      if (!orderNumber) {
+        return NextResponse.json({ error: "Order Number is required for guest tracking." }, { status: 400 });
+      }
+      
+      const cleanOrderNumber = orderNumber.replace('#', '').trim();
+      const verifyOrder = await db.collection('orders').findOne({
+        ...matchCondition,
+        orderNumber: cleanOrderNumber
       });
+
+      if (!verifyOrder) {
+        return NextResponse.json({ error: "We couldn't find an order matching those details." }, { status: 404 });
+      }
     }
 
-    // 2. Fetch live data from Printful using your API key
-    const printfulRes = await fetch(`https://api.printful.com/orders/${order.printfulOrderId}`, {
-      headers: {
-        'Authorization': `Bearer ${process.env.PRINTFUL_ACCESS_TOKEN}`,
-      },
-    });
+    // 3. FETCH ALL ORDERS MATCHING THIS IDENTITY
+    const allOrders = await db.collection('orders')
+      .find(matchCondition)
+      .sort({ createdAt: -1 })
+      .toArray();
 
-    const printfulData = await printfulRes.json();
+    // 4. ENRICH WITH LIVE PRINTFUL DATA
+    const enrichedOrders = await Promise.all(allOrders.map(async (order) => {
+      if (!order.printfulOrderId) {
+        return {
+          orderNumber: order.orderNumber,
+          date: order.createdAt,
+          status: order.status || 'pending',
+          tracking: [],
+          items: order.items || []
+        };
+      }
 
-    if (!printfulRes.ok) {
-      console.error("Printful Error:", printfulData);
-      return NextResponse.json({ error: "Could not connect to the fulfillment center." }, { status: 500 });
-    }
+      try {
+        const pfRes = await fetch(`https://api.printful.com/orders/${order.printfulOrderId}`, {
+          headers: { 'Authorization': `Bearer ${process.env.PRINTFUL_ACCESS_TOKEN}` },
+        });
 
-    const pfOrder = printfulData.result;
+        if (!pfRes.ok) throw new Error("Printful fetch failed");
+        
+        const pfData = await pfRes.json();
+        const pfOrder = pfData.result;
 
-    // 3. Extract the shipments array (this contains the FedEx/USPS links)
-    const trackingInfo = pfOrder.shipments && pfOrder.shipments.length > 0
-      ? pfOrder.shipments.map(s => ({
-          carrier: s.carrier,
-          trackingNumber: s.tracking_number,
-          trackingUrl: s.tracking_url,
-          shipDate: s.ship_date
-        }))
-      : [];
+        const trackingInfo = pfOrder.shipments && pfOrder.shipments.length > 0
+          ? pfOrder.shipments.map(s => ({
+              carrier: s.carrier,
+              trackingNumber: s.tracking_number,
+              trackingUrl: s.tracking_url,
+            }))
+          : [];
 
-    // Return the cleaned data to the frontend
-    return NextResponse.json({
-      orderNumber: order.orderNumber,
-      date: order.createdAt || pfOrder.created,
-      status: pfOrder.status, // e.g., 'pending', 'inprocess', 'fulfilled'
-      tracking: trackingInfo,
-      items: pfOrder.items.map(item => ({
-         name: item.name,
-         quantity: item.quantity
-      }))
-    });
+        return {
+          orderNumber: order.orderNumber,
+          date: order.createdAt || pfOrder.created,
+          status: pfOrder.status, 
+          tracking: trackingInfo,
+          items: order.items || [] 
+        };
+      } catch (err) {
+        return {
+          orderNumber: order.orderNumber,
+          date: order.createdAt,
+          status: order.status || 'processing',
+          tracking: [],
+          items: order.items || []
+        };
+      }
+    }));
+
+    return NextResponse.json(enrichedOrders);
 
   } catch (error) {
     console.error("TRACKING API ERROR:", error);

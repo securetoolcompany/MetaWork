@@ -1,7 +1,8 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
-import clientPromise from '@/lib/mongodb';
+import { connectToDatabase } from '@/lib/mongodb';
 import { distributeRoyalties } from '@/lib/algorand';
+import { ObjectId } from 'mongodb'; // <-- Added this to query by ID
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -21,7 +22,7 @@ export async function POST(req) {
     return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
   }
 
-  // 1. CHANGE: Listen for payment_intent.succeeded instead of checkout session
+  // 1. Listen for successful custom checkout payments
   if (event.type === 'payment_intent.succeeded') {
     const paymentIntent = event.data.object;
     
@@ -29,28 +30,15 @@ export async function POST(req) {
     const { customer_email, customer_name, order_id } = paymentIntent.metadata;
 
     try {
-      const client = await clientPromise;
-      const db = client.db('metawork');
+      const { db } = await connectToDatabase();
 
-      // 2. FETCH THE PENDING ORDER FROM DB
-      // Note: You must ensure /api/checkout saves the cart items as a "pending" order 
-      // in MongoDB and passes that ObjectId into the Stripe metadata as 'order_id'.
-      // Stripe metadata is too small to hold an entire array of shopping cart items.
-      /*
-      const { ObjectId } = require('mongodb');
+      // 2. FETCH THE REAL PENDING ORDER FROM DB
+      if (!order_id) throw new Error("No order_id found in Stripe metadata");
+      
       const orderData = await db.collection('orders').findOne({ _id: new ObjectId(order_id) });
-      */
-
-      // --- MOCK DATA FOR TESTING PURPOSES ---
-      // Replace this with your actual orderData from the DB fetch above
-      const orderData = {
-        orderNumber: paymentIntent.id.slice(-6).toUpperCase(), // e.g. "A7B9C2"
-        items: [], // The products they bought
-      };
-      // -------------------------------------
+      if (!orderData) throw new Error("Order not found in database");
 
       // 3. SEND ORDER TO PRINTFUL
-      // We map the Stripe shipping data and your DB cart items to Printful's format
       const printfulPayload = {
         recipient: {
           name: customer_name || paymentIntent.shipping?.name,
@@ -61,13 +49,17 @@ export async function POST(req) {
           country_code: paymentIntent.shipping?.address?.country,
           zip: paymentIntent.shipping?.address?.postal_code,
         },
-        // items: orderData.items.map(item => ({ sync_variant_id: item.printfulVariantId, quantity: item.quantity }))
-        items: [] // Placeholder
+        // Map the real cart items to Printful's required format
+        // Note: Ensure your cart items have the 'printfulVariantId' property 
+        items: orderData.items.map(item => ({ 
+          sync_variant_id: item.printfulVariantId || item.id, 
+          quantity: item.quantity 
+        }))
       };
 
       let printfulOrderId = null;
 
-      // UNCOMMENT THIS WHEN YOUR PRINTFUL API KEY IS READY
+      // UNCOMMENT THIS ONCE YOUR PRINTFUL API KEY IS IN YOUR .ENV FILE
       /*
       const pfRes = await fetch('https://api.printful.com/orders', {
         method: 'POST',
@@ -80,16 +72,16 @@ export async function POST(req) {
       
       if (pfRes.ok) {
         const pfData = await pfRes.json();
-        printfulOrderId = pfData.result.id; // This is what the /track page needs!
+        printfulOrderId = pfData.result.id; // Saves the live tracking ID!
       } else {
         console.error("Printful API Rejected Order:", await pfRes.text());
       }
       */
 
       // 4. SAVE COMPLETED ORDER TO MONGODB
-      // This allows the /track page to actually find it!
+      // Update the pending order to 'paid' and attach the new Printful ID
       await db.collection('orders').updateOne(
-        { orderNumber: orderData.orderNumber }, // If you generated a number earlier
+        { _id: new ObjectId(order_id) }, 
         { 
           $set: {
             status: 'paid',
@@ -97,19 +89,17 @@ export async function POST(req) {
             printfulOrderId: printfulOrderId || 'testing-12345',
             paidAt: new Date(),
           }
-        },
-        { upsert: true } // If no pending order existed, create it now
+        }
       );
 
       // 5. DISTRIBUTE ALGORAND ROYALTIES
-      // Your existing royalty logic, using the parsed orderData
+      // Now orderData.items actually contains the products with their IP owners!
       await distributeRoyalties(orderData);
 
     } catch (error) {
       console.error("WEBHOOK FULFILLMENT ERROR:", error);
-      // Important: Do not return a 500 error here if the payment succeeded.
-      // If you do, Stripe will keep retrying and you might fulfill the order 5 times.
-      // In production, send yourself an email or Slack alert if this catch block fires.
+      // We do not return a 500 error here. If we do, Stripe thinks the payment 
+      // failed to record and will keep pinging this webhook for 3 days.
     }
   }
 
