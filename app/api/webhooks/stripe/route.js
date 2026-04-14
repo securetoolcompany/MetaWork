@@ -118,7 +118,7 @@ export async function POST(req) {
       };
 
       console.log(`[DEBUG] 🚀 Sending to Printful...Payload:`, JSON.stringify(printfulPayload, null, 2));
-
+      console.log(`[DEBUG] 🔍 Vercel sees Store ID:`, process.env.PRINTFUL_STORE_ID || 'UNDEFINED');
       try {
         const headers = {
           Authorization: `Bearer ${process.env.PRINTFUL_API_KEY}`,
