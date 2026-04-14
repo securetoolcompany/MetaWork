@@ -87,9 +87,9 @@ export async function POST(req) {
     console.log(`[DEBUG] 🛒 Raw Cart Items from DB:`, JSON.stringify(orderData.items, null, 2));
 
     const printfulItems = (orderData.items || [])
-      .filter((item) => item.sync_variant_id || item.printfulVariantId)
+      .filter((item) => item.sync_variant_id || item.printfulVariantId || item.variationId)
       .map((item) => ({
-        sync_variant_id: item.sync_variant_id || item.printfulVariantId,
+        sync_variant_id: item.sync_variant_id || item.printfulVariantId || item.variationId,
         quantity: item.quantity,
       }));
       
