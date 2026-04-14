@@ -24,10 +24,23 @@ export async function POST(req) {
       else if (promoCode === 'HALFOFF') discountAmount = itemsSubtotal * 0.5;
     }
 
-    const discountedSubtotal = Math.max(itemsSubtotal - discountAmount, 0);
-    const baseTotal = discountedSubtotal + parseFloat(shippingCost || 0);
+    // Prevent negative subtotal
+    discountAmount = Math.min(discountAmount, itemsSubtotal);
+    const discountedSubtotal = itemsSubtotal - discountAmount;
+
+    // Calculate proportional discount multiplier to avoid overcharging tax
+    // e.g. A $10 discount on a $50 cart = 0.8 multiplier applied to all items
+    const discountMultiplier = itemsSubtotal > 0 ? (discountedSubtotal / itemsSubtotal) : 1;
 
     // 2. ASK STRIPE FOR THE EXACT TAX AMOUNT (International & Domestic)
+    const lineItems = items.map((item) => ({
+      // Apply the discount directly to the line item so Stripe taxes the right amount
+      amount: Math.round(parseFloat(item.priceSnapshot || item.price) * item.quantity * discountMultiplier * 100),
+      reference: item.title || item.name || 'Item',
+      tax_behavior: 'exclusive',
+    }));
+
+    // Generate the tax calculation with shipping properly separated
     const taxCalculation = await stripe.tax.calculations.create({
       currency: 'usd',
       customer_details: {
@@ -36,24 +49,21 @@ export async function POST(req) {
           city: shippingInfo.city,
           state: shippingInfo.state_code,
           postal_code: shippingInfo.zip,
-          country: shippingInfo.country_code, 
+          country: shippingInfo.country_code,
         },
         address_source: 'shipping',
       },
-      line_items: [
-        {
-          amount: Math.round(baseTotal * 100), 
-          reference: 'Cart Total',
-          tax_behavior: 'exclusive',
-        }
-      ],
+      line_items: lineItems,
+      shipping_cost: parseFloat(shippingCost || 0) > 0 ? {
+        amount: Math.round(parseFloat(shippingCost) * 100),
+        tax_behavior: 'exclusive',
+      } : undefined,
     });
 
     const finalAmountInCents = taxCalculation.amount_total;
     const exactTaxAmount = taxCalculation.tax_amount_exclusive / 100;
 
     // 3. CREATE PENDING ORDER IN MONGODB
-    // FIX: Add parentheses to call the function and destructure 'db' from the result
     const { db } = await connectToDatabase(); 
     
     // Generate a clean 6-digit order number for the user
@@ -63,13 +73,13 @@ export async function POST(req) {
       orderNumber: generatedOrderNumber,
       email: shippingInfo.email.toLowerCase().trim(),
       shippingInfo: shippingInfo,
-      items: items, // Contains Printful IDs and Royalties for the webhook
+      items: items, 
       subtotal: itemsSubtotal,
       discount: discountAmount,
       shippingCost: parseFloat(shippingCost || 0),
       tax: exactTaxAmount,
       total: finalAmountInCents / 100,
-      status: 'pending', // Webhook will change this to 'paid'
+      status: 'pending', 
       createdAt: new Date(),
     };
 
@@ -84,7 +94,7 @@ export async function POST(req) {
       metadata: {
         customer_email: shippingInfo.email,
         customer_name: shippingInfo.name,
-        order_id: orderId, // Crucial: Gives the Webhook the DB reference
+        order_id: orderId, 
         shipping_country: shippingInfo.country_code,
         applied_promo: promoCode || 'none',
         discount_amount: discountAmount.toFixed(2),
@@ -94,12 +104,13 @@ export async function POST(req) {
     });
 
     // Return the secret to the frontend so it can render the card inputs safely
-    return NextResponse.json({ 
+    return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
-      exactTax: exactTaxAmount,
-      orderNumber: generatedOrderNumber
+      orderNumber: generatedOrderNumber,
+      amountSubtotal: taxCalculation.amount_subtotal,
+      amountTax: taxCalculation.tax_amount_exclusive,
+      amountTotal: taxCalculation.amount_total,
     });
-
   } catch (err) {
     console.error("STRIPE BACKEND ERROR:", err.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
