@@ -104,7 +104,7 @@ export async function POST(req) {
       console.error(`[DEBUG] ❌ ${printfulError}`);
     } else {
       const printfulPayload = {
-        confirm: true, 
+        //confirm: true, 
         recipient: {
           name: orderData.shippingInfo?.name,
           email: orderData.email,
