@@ -125,6 +125,15 @@ export async function POST(req) {
           'Content-Type': 'application/json',
         };
 
+        const storeId = process.env.PRINTFUL_STORE_ID;
+        if (storeId) {
+          headers['X-PF-Store-Id'] = storeId;
+        }
+
+        const apiUrl = storeId 
+          ? `https://api.printful.com/orders?store_id=${storeId}` 
+          : 'https://api.printful.com/orders';
+
         const pfRes = await fetch('https://api.printful.com/orders', {
           method: 'POST',
           headers,
