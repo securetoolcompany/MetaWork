@@ -136,7 +136,7 @@ export async function POST(req) {
         if (pfRes.ok) {
           const pfData = await pfRes.json();
           printfulOrderId = pfData?.result?.id ?? null;
-          fulfillmentStatus = 'submitted';
+          fulfillmentStatus = 'awaiting_approval';
           console.log(`[DEBUG] ✅ Printful Order Created! ID: ${printfulOrderId}`);
         } else {
           fulfillmentStatus = 'failed';
