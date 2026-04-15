@@ -89,8 +89,7 @@ export async function POST(req) {
     const printfulItems = (orderData.items || [])
       .filter((item) => item.sync_variant_id || item.printfulVariantId || item.variationId)
       .map((item) => ({
-        //sync_variant_id: item.sync_variant_id || item.printfulVariantId || item.variationId,
-        sync_variant_id: '5026369530',
+        sync_variant_id: item.sync_variant_id || item.printfulVariantId || item.variationId,
         quantity: item.quantity,
       }));
       
