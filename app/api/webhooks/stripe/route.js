@@ -131,6 +131,15 @@ export async function POST(req) {
           headers['X-PF-Store-Id'] = process.env.PRINTFUL_STORE_ID;
         }
 
+        console.log('[Printful DEBUG] Payload:', JSON.stringify({
+          payload: printfulPayload,
+          headers: {
+            'Content-Type': headers['Content-Type'],
+            'X-PF-Store-Id': headers['X-PF-Store-Id'] || null,
+            // Do NOT log Authorization value
+          },
+        }, null, 2));
+
         const pfRes = await fetch('https://api.printful.com/orders', {
           method: 'POST',
           headers,
