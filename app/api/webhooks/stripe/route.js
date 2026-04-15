@@ -90,7 +90,7 @@ export async function POST(req) {
       .filter((item) => item.sync_variant_id || item.printfulVariantId || item.variationId)
       .map((item) => ({
         //sync_variant_id: item.sync_variant_id || item.printfulVariantId || item.variationId,
-        sync_variant_id: '398551621',
+        sync_variant_id: '5026369530',
         quantity: item.quantity,
       }));
       
