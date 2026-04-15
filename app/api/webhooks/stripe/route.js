@@ -1,14 +1,15 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
-import { ObjectId } from 'mongodb';
+//import { ObjectId } from 'mongodb';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 export async function POST(req) {
   const payload = await req.text();
   const sig = req.headers.get('stripe-signature');
-
+  const { ObjectId } = await import('mongodb');
+  
   let event;
 
   try {
