@@ -8,16 +8,16 @@ import {
   TrendingUp, Gift, Info, Landmark, Box, Zap, Globe, 
   Home, LogIn, LogOut, UserPlus, Store, Palette, 
   LayoutGrid, Terminal, Menu, ChevronDown, Dumbbell, 
-  GraduationCap, Coffee, HeartHandshake, ShoppingCart
+  GraduationCap, Coffee, HeartHandshake, ShoppingCart,
+  Wrench
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-// Interactive NavItem for handling nested menus
+// Interactive NavItem for handling nested menus AND parent links
 const NavItem = ({ item, pathname }) => {
-  // Check if current route matches parent or any children
   const isExactActive = pathname === item.href;
   const isChildActive = item.subItems?.some(sub => pathname === sub.href);
   const isActive = isExactActive || isChildActive;
@@ -27,21 +27,43 @@ const NavItem = ({ item, pathname }) => {
   if (item.subItems) {
     return (
       <div className="space-y-1">
-        <button
-          onClick={() => setIsOpen(!isOpen)}
+        <div
           className={cn(
-            'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
+            'w-full flex items-center justify-between pr-3 rounded-xl text-sm font-medium transition-all group',
             isActive && !isExactActive
               ? 'bg-blue-500/5 border border-blue-500/20'
               : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
           )}
         >
-          <div className="flex items-center gap-3">
+          {/* Left side: Acts as a link if href exists, otherwise just text */}
+          <Link 
+            href={item.href || '#'}
+            onClick={(e) => {
+              if (!item.href) {
+                e.preventDefault();
+                setIsOpen(!isOpen);
+              } else {
+                setIsOpen(true); // Ensure menu opens when visiting the hub page
+              }
+            }}
+            className="flex-1 flex items-center gap-3 px-3 py-2.5"
+          >
             <item.icon className={cn("h-4 w-4", isActive ? "text-blue-400" : "text-slate-500")} />
             <span className={cn(isActive ? "text-white font-bold" : "")}>{item.label}</span>
-          </div>
-          <ChevronDown className={cn("h-4 w-4 transition-transform text-slate-500", isOpen ? "rotate-180" : "")} />
-        </button>
+          </Link>
+          
+          {/* Right side: Chevron acts as the accordion toggle */}
+          <button 
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsOpen(!isOpen);
+            }} 
+            className="p-1 hover:bg-white/10 rounded-md transition-colors"
+          >
+            <ChevronDown className={cn("h-4 w-4 transition-transform text-slate-500", isOpen ? "rotate-180" : "")} />
+          </button>
+        </div>
         
         {isOpen && (
           <div className="pl-9 pr-3 space-y-1 mt-1 border-l border-zinc-800 ml-5">
@@ -155,15 +177,15 @@ export default function Sidebar() {
   const publicMenuItems = [
     { icon: Home, label: 'System Home', href: '/' },
     { icon: LayoutGrid, label: 'Global Showroom', href: '/showroom' },
-    { icon: Wrench, label: 'MetaWork Toolbox', href: '/tools' },
+    { icon: Wrench, label: 'The Toolbox', href: '/tools' }, // NEW TOOLBOX PAGE
     { 
       icon: Terminal, 
-      label: 'Platform Architecture',
+      label: 'MetaWork Overview',
+      href: '/metawork-overview',
       subItems: [
-        { icon: Zap, label: 'Asset Tokenization', href: '/minting-process' },
-        { icon: Box, label: 'MetaManufacturing', href: '/product-creation' },
-        { icon: Store, label: 'MetaCommerce Engine', href: '/selling' },
-        { icon: Database, label: 'Whitepaper', href: '/selling/architecture' },
+        { icon: Zap, label: 'Asset Tokenization', href: '/metawork-overview/minting-process' },
+        { icon: Box, label: 'MetaManufacturing', href: '/metawork-overview/product-creation' },
+        { icon: Store, label: 'MetaCommerce Engine', href: '/metawork-overview/selling' },
       ]
     },
     { 
