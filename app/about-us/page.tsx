@@ -147,7 +147,7 @@ export default function AboutUsPage() {
                   NODE_02: ARCHITECTURE & DEPLOYMENT
                 </div>
                 <h3 className="text-3xl font-bold mb-2">Scott Holbrook</h3>
-                <p className="text-zinc-500 font-mono text-sm mb-6">Co-Founder & Lead Developer</p>
+                <p className="text-zinc-500 font-mono text-sm mb-6">Co-Founder & COO</p>
                 
                 <div className="space-y-4 text-zinc-400 text-sm leading-relaxed mb-8">
                   <p>
