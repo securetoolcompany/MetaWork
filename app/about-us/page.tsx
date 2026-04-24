@@ -117,17 +117,17 @@ export default function AboutUsPage() {
               </div>
               <div className="relative z-10">
                 <div className="inline-flex items-center rounded bg-emerald-500/10 px-2 py-1 text-[10px] font-mono text-emerald-400 mb-6 border border-emerald-500/20">
-                  NODE_01: OPERATIONS & ENTERPRISE
+                  NODE_01: STRATEGY & ENTERPRISE PARTNERSHIPS
                 </div>
                 <h3 className="text-3xl font-bold mb-2">Adam Paul Smolak</h3>
                 <p className="text-zinc-500 font-mono text-sm mb-6">Co-Founder & CEO</p>
                 
                 <div className="space-y-4 text-zinc-400 text-sm leading-relaxed mb-8">
                   <p>
-                    Adam bridges the gap between massive physical operations and decentralized digital systems. With extensive executive experience founding and scaling physical product companies (such as SECURE Tool Company), Adam understands the inherent friction and immense overhead of legacy supply chains.
+                    Adam-Paul bridges the gap between massive physical operations and decentralized digital systems. With extensive executive experience founding and scaling physical product companies (such as SECURE Tool Company), Adam-Paul understands the inherent friction and immense overhead of legacy supply chains.
                   </p>
                   <p>
-                    At MetaWork, he drives the strategic vision, forging the physical infrastructure networks—from manufacturing nodes to enterprise partnerships—that allow our users to originate real-world products globally with zero inventory risk.
+                    At MetaWork, he drives the strategic vision, forging the physical infrastructure networks (from manufacturing nodes to enterprise partnerships) that allow our users to originate real-world products globally with zero inventory risk.
                   </p>
                 </div>
                 
