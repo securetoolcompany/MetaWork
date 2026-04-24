@@ -155,6 +155,7 @@ export default function Sidebar() {
   const publicMenuItems = [
     { icon: Home, label: 'System Home', href: '/' },
     { icon: LayoutGrid, label: 'Global Showroom', href: '/showroom' },
+    { icon: Wrench, label: 'MetaWork Toolbox', href: '/tools' },
     { 
       icon: Terminal, 
       label: 'Platform Architecture',
