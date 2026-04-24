@@ -157,12 +157,12 @@ export default function Sidebar() {
     { icon: LayoutGrid, label: 'Global Showroom', href: '/showroom' },
     { 
       icon: Terminal, 
-      label: 'How It Works',
+      label: 'Platform Architecture',
       subItems: [
         { icon: Zap, label: 'Asset Tokenization', href: '/minting-process' },
         { icon: Box, label: 'MetaManufacturing', href: '/product-creation' },
         { icon: Store, label: 'MetaCommerce Engine', href: '/selling' },
-        { icon: Database, label: 'Protocol Architecture', href: '/selling/architecture' },
+        { icon: Database, label: 'Whitepaper', href: '/selling/architecture' },
       ]
     },
     { 
