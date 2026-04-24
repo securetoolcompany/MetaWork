@@ -9,7 +9,7 @@ import {
   Home, LogIn, LogOut, UserPlus, Store, Palette, 
   LayoutGrid, Terminal, Menu, ChevronDown, Dumbbell, 
   GraduationCap, Coffee, HeartHandshake, ShoppingCart,
-  Wrench
+  Wrench, FileText
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
@@ -203,6 +203,7 @@ export default function Sidebar() {
     },
     { icon: LayoutGrid, label: 'Global Showroom', href: '/showroom' },
     { icon: Info, label: 'About Us', href: '/about-us' },
+    { icon: FileText, label: 'Official Whitepaper', href: '/whitepaper' },
   ];
 
   if (loading) return null;
