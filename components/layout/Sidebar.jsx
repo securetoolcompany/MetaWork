@@ -126,7 +126,7 @@ const NavContent = ({ isAuthenticated, menuItems, menuTitle, pathname, logout, r
             <LogIn className="h-4 w-4" />
             <span className="font-mono text-xs">User_Auth</span>
           </Button>
-          <Button onClick={() => router.push('/register')} className="w-full justify-start gap-3 bg-blue-600 hover:bg-blue-700 rounded-none shadow-[0_0_20px_rgba(37,99,235,0.3)]">
+          <Button onClick={() => router.push('/login')} className="w-full justify-start gap-3 bg-blue-600 hover:bg-blue-700 rounded-none shadow-[0_0_20px_rgba(37,99,235,0.3)]">
             <UserPlus className="h-4 w-4" />
             <span className="font-mono text-[11px] uppercase tracking-widest">Initialize_Acct</span>
           </Button>
