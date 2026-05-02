@@ -105,10 +105,12 @@ export default function MetaManufacturingPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
               {products.map((product) => (
                 <BlankProductCard 
-                  key={product.id} 
-                  product={product}
-                  hideButtons={true} // Strips all interactions and links away
-                />
+                    key={product.id} 
+                    product={product}
+                    hideButtons={true}
+                    onSelect={() => {}}  // Satisfies TypeScript
+                    onInspect={() => {}} // Satisfies TypeScript
+                    />
               ))}
             </div>
           )}
