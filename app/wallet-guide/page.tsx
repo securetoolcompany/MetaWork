@@ -4,7 +4,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { 
   Terminal, Wallet, Key, Coins, ShieldCheck, 
-  ArrowRight, Smartphone, Building2, Zap 
+  ArrowRight, Smartphone, Building2, Zap, Info 
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -83,8 +83,7 @@ export default function WalletGuidePage() {
                 </Button>
               </a>
             </div>
-
-            </div>
+          </div>
 
           <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-lg flex gap-4 mt-6">
             <Key className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
@@ -106,26 +105,46 @@ export default function WalletGuidePage() {
           <p className="text-zinc-400 text-sm">To pay the ~0.003 network fee when minting, your wallet needs a small amount of ALGO. We recommend acquiring at least 5-10 ALGO to cover years of transactions.</p>
           
           <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-lg">
-              <Building2 className="h-6 w-6 text-zinc-400 mb-4" />
+            <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-lg flex flex-col h-full">
+              <Building2 className="h-6 w-6 text-blue-400 mb-4 shrink-0" />
               <h4 className="font-bold mb-2">Centralized Exchanges (CEX)</h4>
-              <p className="text-xs text-zinc-500 mb-4 leading-relaxed">
-                The cheapest way to buy ALGO is through a major exchange. Purchase ALGO with your bank account, then withdraw it to your Pera wallet address.
+              <p className="text-xs text-zinc-500 mb-6 leading-relaxed flex-grow">
+                The most cost-effective way to buy ALGO. Purchase with your bank account, then withdraw it to your Pera wallet address. <br/><br/>
+                <strong className="text-zinc-300">Recommendation:</strong> We suggest using <a href="https://www.kraken.com" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Kraken</a>. Because it operates as a fully chartered bank in the US, it offers an additional layer of regulatory compliance and institutional security.
               </p>
-              <div className="flex gap-2 flex-wrap">
-                <span className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400">Coinbase</span>
-                <span className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400">Kraken</span>
-                <span className="px-2 py-1 bg-zinc-900 border border-zinc-800 rounded text-[10px] font-mono text-zinc-400">Binance</span>
+              <div className="flex gap-2 flex-wrap mt-auto">
+                <a href="https://www.kraken.com" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 transition-colors rounded text-[10px] font-mono text-blue-400 flex items-center gap-1">
+                  Kraken <ArrowRight className="h-3 w-3" />
+                </a>
+                <a href="https://www.coinbase.com" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors rounded text-[10px] font-mono text-zinc-400 flex items-center gap-1">
+                  Coinbase <ArrowRight className="h-3 w-3" />
+                </a>
               </div>
             </div>
 
-            <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-lg">
-              <Coins className="h-6 w-6 text-zinc-400 mb-4" />
-              <h4 className="font-bold mb-2">Direct On-Ramps</h4>
-              <p className="text-xs text-zinc-500 mb-4 leading-relaxed">
-                Many wallets (like Pera) allow you to buy ALGO directly inside the app using a credit card via third-party providers like MoonPay or Sardine. This is faster but carries higher credit card fees.
+            <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-lg flex flex-col h-full">
+              <Coins className="h-6 w-6 text-amber-400 mb-4 shrink-0" />
+              <h4 className="font-bold mb-2">Direct In-App On-Ramps</h4>
+              <p className="text-xs text-zinc-500 mb-6 leading-relaxed flex-grow">
+                Wallets like Pera allow you to buy ALGO directly inside the app using a debit or credit card via integrated third-party providers. This is the fastest method, but it carries higher processing fees from the providers.
               </p>
+              <div className="flex gap-2 flex-wrap mt-auto">
+                <a href="https://www.moonpay.com/" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors rounded text-[10px] font-mono text-zinc-400 flex items-center gap-1">
+                  MoonPay <ArrowRight className="h-3 w-3" />
+                </a>
+                <a href="https://www.sardine.ai/" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 transition-colors rounded text-[10px] font-mono text-zinc-400 flex items-center gap-1">
+                  Sardine <ArrowRight className="h-3 w-3" />
+                </a>
+              </div>
             </div>
+          </div>
+
+          {/* DISCLAIMER */}
+          <div className="mt-4 p-4 border border-zinc-800/50 bg-black rounded-lg flex items-start gap-3">
+            <Info className="h-4 w-4 text-zinc-600 shrink-0 mt-0.5" />
+            <p className="text-[10px] font-mono text-zinc-600 leading-relaxed uppercase tracking-widest">
+              Disclaimer: MetaWork is not affiliated with Kraken, Coinbase, MoonPay, Sardine, or Pera Wallet. We do not provide financial advice. Cryptocurrency transactions are irreversible. Always verify destination addresses before withdrawing funds from an exchange to your self-custody wallet.
+            </p>
           </div>
         </section>
 
