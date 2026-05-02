@@ -191,8 +191,8 @@ export default function Sidebar() {
       href: '/tools',
       subItems: [
         { icon: Box, label: 'Manufacturing Catalog', href: '/catalog' },
-        { icon: DollarSignIcon, label: 'Minting', href: '/tutorials/minting' },
-        { icon: Wallet, label: 'Wallet Initialization', href: '/wallet-guide' },
+        { icon: DollarSignIcon, label: 'Tokenization', href: '/tutorials/minting' },
+        { icon: Wallet, label: 'Secure Wallet', href: '/wallet-guide' },
       ]
     },
     { 
