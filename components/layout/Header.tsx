@@ -65,14 +65,14 @@ export default function Header({ title }: { title?: string }) {
   };
 
   const handleLanguageChange = (code: string) => {
-    window.doGTranslate?.(code);
+    const lang = code.split('|')[1];
+    document.cookie = `googtrans=/en/${lang}; path=/`;
+    document.cookie = `googtrans=/en/${lang}; domain=${window.location.hostname}; path=/`;
+    window.location.reload();
   };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur w-full">
-      {/* Hidden GTranslate mount point — required by the script */}
-      <div className="gtranslate_wrapper" />
-
       <div className="grid h-16 grid-cols-[256px,1fr,auto] items-center px-4 md:px-8 gap-4">
         <div className="hidden md:block" />
 
@@ -84,7 +84,6 @@ export default function Header({ title }: { title?: string }) {
 
         <div className="flex items-center gap-1 md:gap-2 justify-end">
 
-          {/* Custom language dropdown using your existing UI components */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-2">
