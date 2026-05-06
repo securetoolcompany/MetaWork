@@ -41,9 +41,21 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
 
   const getDisplayImage = (item) => {
     if (!item) return '/placeholder.png';
-    let url = item.mockupUrl || item.thumbnailUrl || item.imageUrl || item.images?.[0] || item.mockupImages?.[0];
-    if (!url) return '/placeholder.png';
-    return url.startsWith('//') ? `https:${url}` : url;
+    const candidates = [
+      item.mockupImages?.[0],
+      item.images?.[0],
+      item.mockupUrl,
+      item.thumbnailUrl,
+      item.imageUrl,
+      item.image,
+    ];
+    for (const val of candidates) {
+      if (!val) continue;
+      let url = typeof val === 'object' ? (val.secure_url || val.url) : val;
+      if (!url) continue;
+      return url.startsWith('//') ? `https:${url}` : url;
+    }
+    return '/placeholder.png';
   };
 
   return (
@@ -85,7 +97,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                         <p className="text-muted-foreground text-sm mt-2">Curated Collection</p>
                       </div>
                     ) : (
-                      <AisleIPAssetCard asset={featuredItem} accentColor={accentColor} />
+                      <AisleIPAssetCard item={featuredItem} accentColor={accentColor} />
                     )}
                 </div>
               </div>
@@ -182,7 +194,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                   {populatedItems.map((item, idx) => {
                     const isIPAsset = item.licensingFee !== undefined || item.vaultType !== undefined;
                     return isIPAsset 
-                      ? <AisleIPAssetCard key={`${safeId(item)}-${idx}`} asset={item} accentColor={accentColor} />
+                      ? <AisleIPAssetCard key={`${safeId(item)}-${idx}`} item={item} accentColor={accentColor} />
                       : <AisleProductCard key={`${safeId(item)}-${idx}`} product={item} accentColor={accentColor} />;
                   })}
                 </div>

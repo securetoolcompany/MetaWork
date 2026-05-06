@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
 import { useWallet } from '@/lib/WalletContext';
 import { useAuth } from '@/lib/AuthContext';
+import InsufficientCreditsModal from '@/components/credits/InsufficientCreditsModal';
 
 export default function UploadIPPage() {
   return (
@@ -52,7 +53,8 @@ function UploadIPInner() {
   const [charCount, setCharCount] = useState(0);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-
+  const [showCreditsModal, setShowCreditsModal] = useState(false);
+  
   useEffect(() => {
     if (isTutorial) {
       setTutorialStep(1);
@@ -142,23 +144,34 @@ function UploadIPInner() {
       const step1 = await res1.json();
       if (!res1.ok) throw new Error(step1.error || 'Deployment failed');
 
-      // ... (The rest of your transaction signing logic remains exactly the same)
       // 4. Sign NFT Mint Txn
       toast.loading('Sign NFT Mint Transaction...', { id: toastId });
       const signedNft = await signTransactionGroup([
-        new Uint8Array(Buffer.from(step1.transaction, 'base64')),
+        [new Uint8Array(Buffer.from(step1.transaction, 'base64'))],  // ✅ array of groups
       ]);
+      if (!signedNft || signedNft.length === 0) throw new Error('NFT signing cancelled');
 
+      // 5. Confirm NFT mint on-chain  ← THIS FETCH WAS MISSING
+      toast.loading('Confirming NFT on chain...', { id: toastId });
+      const res2 = await fetch('/api/ip/mint-v2', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({
+          step: 'confirm_nft',
+          ipAssetId: step1.ipAssetId,
+          signedTxns: signedNft.map((t) => Buffer.from(t).toString('base64')),
+        }),
+      });
       const step2 = await res2.json();
       if (!res2.ok) throw new Error(step2.error || 'NFT Confirmation failed');
 
-      // 5. Sign Pool Setup Group
+      // 6. Sign Pool Setup Group
       toast.loading(`Sign ${step2.transactions.length} transactions to launch pool...`, { id: toastId });
       const poolTxns = step2.transactions.map((t) => new Uint8Array(Buffer.from(t, 'base64')));
-      const signedPool = await signTransactionGroup(poolTxns);
+      const signedPool = await signTransactionGroup([poolTxns]);  // ✅ array of groups
       if (!signedPool || signedPool.length === 0) throw new Error('Pool setup signing cancelled');
-
-      // 6. FINAL: Confirm Pool Creation
+      
+      // 7. Confirm Pool Creation  ← ADD THIS FETCH
       toast.loading('Finalizing Revenue Pool...', { id: toastId });
       const res3 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
@@ -187,10 +200,31 @@ function UploadIPInner() {
       }, 1000);
     } catch (error) {
       console.error(error);
-      const msg = error.message.includes('balance')
+      toast.dismiss(toastId);
+
+      console.log('>>> error.message:', error.message);
+      if (
+        error.message?.toLowerCase().includes('insufficient credits') ||
+        error.message?.toLowerCase().includes('not enough credits')
+      ) {
+        console.log('>>> SETTING CREDITS MODAL TO TRUE');
+        setShowCreditsModal(true);
+        return;
+      }
+
+      // Intercept credits error — show buy modal instead of dead toast
+      if (
+        error.message?.toLowerCase().includes('insufficient credits') ||
+        error.message?.toLowerCase().includes('not enough credits')
+      ) {
+        setShowCreditsModal(true);
+        return;
+      }
+
+      const msg = error.message?.includes('balance')
         ? 'Insufficient ALGO balance (Need ~0.5 ALGO)'
         : error.message;
-      toast.error(msg, { id: toastId });
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -493,6 +527,10 @@ function UploadIPInner() {
           </div>
         </div>
       )}
+      <InsufficientCreditsModal
+        open={showCreditsModal}
+        onClose={() => setShowCreditsModal(false)}
+      />
     </div>
   );
 }
