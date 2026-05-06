@@ -17,7 +17,6 @@ import {
   UserPlus,
   Languages,
 } from 'lucide-react';
-import MobileSidebar from './MobileSidebar';
 import CartButton from '@/components/cart/CartButton';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -147,10 +146,6 @@ export default function Header({ title }: { title?: string }) {
                 : 'Sign In'}
             </span>
           </Button>
-
-          <div className="md:hidden">
-            <MobileSidebar />
-          </div>
         </div>
       </div>
     </header>
