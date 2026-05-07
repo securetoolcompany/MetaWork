@@ -1,265 +1,146 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Search, Loader2, Image as ImageIcon, DollarSign, User, Filter, Globe, Lock, Store } from 'lucide-react';
-import { toast } from 'sonner';
-import IPConsumerDialog from '@/components/ip/IPConsumerDialog';
-import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Image as ImageIcon, Search, Plus, Sparkles, TrendingUp } from 'lucide-react';
+import IPLibraryDialog from '@/components/product-creator/IPLibraryDialog';
+import { useIsMobile } from '@/hooks/use-mobile'; // Assuming this is the correct path for your hook
+import { cn } from '@/lib/utils';
 
-export default function IPLibraryDialog({ open, onOpenChange, onSelectIP, isConnected, initialIP, }) {
-  const [activeTab, setActiveTab] = useState('global');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedCreator, setSelectedCreator] = useState('all');
-  
-  const [ips, setIps] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState([]);
-  const [creators, setCreators] = useState([]);
-  
-  // Track which IP is being viewed in detail
-  const [viewingIP, setViewingIP] = useState(null);
+export default function IPLibraryPanel({
+  onIPClick,
+  selectedIPs,
+  onRemoveIP,
+  product,
+  isConnected,
+}) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [trendingIPs, setTrendingIPs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [initialIP, setInitialIP] = useState(null);
+  const isMobile = useIsMobile();
 
-  // Reset view when dialog closes
-    useEffect(() => {
-      if (open && initialIP) {
-        // dialog just opened with a preselected IP from the panel
-        setViewingIP(initialIP);
-      }
-      if (!open) {
-        // dialog closed; clean up detail view
-        setViewingIP(null);
-      }
-    }, [open, initialIP]);
+  const handleOpenDetails = (ip) => {
+    setInitialIP(ip);
+    setIsDialogOpen(true);
+  };
 
-  // Fetch logic
-  const fetchIPs = useCallback(async () => {
-    setLoading(true);
-    try {
-      let url = activeTab === 'global' ? '/api/ip/library' : '/api/ip/my-library';
-      const params = new URLSearchParams();
-      
-      if (searchQuery) params.set('search', searchQuery);
-      if (selectedCategory && selectedCategory !== 'all') params.set('category', selectedCategory);
-      if (selectedCreator && selectedCreator !== 'all') params.set('creator', selectedCreator);
-      
-      const response = await fetch(`${url}?${params.toString()}`);
-      const data = await response.json();
-
-      if (data.success) {
-        setIps(data.ipAssets || []);
-        if (data.filters?.categories) setCategories(data.filters.categories);
-        if (data.filters?.creators) setCreators(data.filters.creators);
-      }
-    } catch (error) {
-      console.error('Error fetching IPs:', error);
-      toast.error('Failed to load IP library');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeTab, searchQuery, selectedCategory, selectedCreator]);
+  const handleClickIP = (ip) => {
+    if (onIPClick) onIPClick(ip);
+  };
 
   useEffect(() => {
-    if (open) fetchIPs();
-  }, [open, fetchIPs]);
-
-  // Handle clicking a card -> Open Detail View
-  const handleCardClick = (ip) => {
-    setViewingIP(ip);
-  };
-
-  // Handle final selection from Detail View
-  const handleConfirmSelect = (ip) => {
-    onSelectIP(ip);
-    onOpenChange(false);
-    setViewingIP(null);
-    toast.success(`Selected "${ip.name}"`);
-  };
-
-  const renderCard = (ip) => (
-    <div 
-      key={ip._id || ip.id} 
-      className="group relative border rounded-lg overflow-hidden cursor-pointer hover:border-primary hover:shadow-md transition-all bg-card flex flex-col"
-      onClick={() => handleCardClick(ip)}
-    >
-      <div className="aspect-square relative bg-muted">
-        {ip.thumbnailUrl || ip.imageUrl ? (
-          <img 
-            src={ip.thumbnailUrl || ip.imageUrl} 
-            alt={ip.name} 
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="flex items-center justify-center h-full text-muted-foreground">
-            <ImageIcon className="h-8 w-8" />
-          </div>
-        )}
-        <div className="absolute top-2 left-2 flex gap-1">
-            <Badge variant="secondary" className="opacity-90 text-xs shadow-sm">{ip.category}</Badge>
-        </div>
-      </div>
-      <div className="p-3 flex flex-col flex-1">
-        <h4 className="font-medium truncate text-sm" title={ip.name}>{ip.name}</h4>
-        
-        {ip.ownerName && (
-           <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-             <User className="h-3 w-3" />
-             <span className="truncate">{ip.ownerName}</span>
-           </div>
-        )}
-
-        <div className="mt-auto pt-2 flex items-center justify-between text-xs">
-          <span className="flex items-center gap-1 text-green-600 font-medium bg-green-50 px-2 py-0.5 rounded-full">
-            <DollarSign className="h-3 w-3" />
-            {ip.licensingFee?.toFixed(2) || '0.00'}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
+    const fetchTrending = async () => {
+      try {
+        const res = await fetch('/api/ip/library?limit=8&sort=random');
+        const data = await res.json();
+        if (data.success) setTrendingIPs(data.ipAssets);
+      } catch (e) {
+        console.error('Failed to load trending IP', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTrending();
+  }, []);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[85vh] flex flex-col p-0 gap-0 bg-background/95 backdrop-blur-xl">
+    <div className="flex flex-col h-full bg-card border-b md:border-r border-border">
+      {/* Header: More compact on mobile to save vertical space */}
+      <div className="p-3 md:p-4 border-b flex md:flex-col items-center md:items-start justify-between gap-3">
+        <h3 className="font-semibold flex items-center gap-2 text-sm md:text-base whitespace-nowrap">
+          <Sparkles className="h-4 w-4 text-yellow-500" />
+          <span className="hidden xs:inline">IP Discovery</span>
+          <span className="xs:hidden">Discovery</span>
+        </h3>
         
-        {/* Render DETAILS view if an IP is selected */}
-        {viewingIP ? (
-        <>
-          {/* A11y-only title for this content */}
-          <VisuallyHidden>
-            <DialogHeader>
-              <DialogTitle>{viewingIP.name}</DialogTitle>
-              <DialogDescription>IP asset details</DialogDescription>
-            </DialogHeader>
-          </VisuallyHidden>
+        <Button
+          className="h-8 md:h-10 md:w-full gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white border-0 text-xs"
+          onClick={() => setIsDialogOpen(true)}
+        >
+          <Search className="h-3.5 w-3.5 md:h-4 md:w-4" />
+          {isMobile ? 'Browse' : 'Browse Full Library'}
+        </Button>
+      </div>
 
-          <IPConsumerDialog
-            ip={viewingIP}
-            onBack={() => setViewingIP(null)}
-            onSelect={(ipToUse) => {
-              onOpenChange(false);
-              setViewingIP(null);
-              setTimeout(() => {
-                onSelectIP?.(ipToUse);
-              }, 50);
-            }}
-          />
-        </>
-        ) : (
-          /* Render LIST view otherwise */
-          <>
-            <DialogHeader className="p-4 border-b">
-              <DialogTitle>IP Asset Library</DialogTitle>
-              <DialogDescription>Discover and license unique IP from our creator community.</DialogDescription>
-            </DialogHeader>
-
-            {/* Filters Bar */}
-            <div className="p-4 border-b flex flex-wrap gap-3 items-center bg-muted/30">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search assets, descriptions, or creators..." 
-                  className="pl-9 bg-background"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              
-              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="w-[160px] bg-background">
-                  <Filter className="w-4 h-4 mr-2 text-muted-foreground" />
-                  <SelectValue placeholder="Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  {categories.map(cat => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedCreator} onValueChange={setSelectedCreator}>
-                <SelectTrigger className="w-[180px] bg-background border-dashed border-primary/50 text-primary">
-                  <Store className="w-4 h-4 mr-2" />
-                  <SelectValue placeholder="Shop by Creator" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Creators</SelectItem>
-                  {creators.map(c => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {/* Content Area: Horizontal scroll on mobile, Vertical on desktop */}
+      <ScrollArea className={cn("w-full", isMobile ? "h-32 whitespace-nowrap" : "flex-1")}>
+        <div className={cn("p-3", isMobile ? "flex gap-3" : "space-y-4")}>
+          
+          {!isMobile && (
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <TrendingUp className="h-3 w-3" />
+              Trending Now
             </div>
+          )}
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-              <div className="px-4 pt-2 border-b">
-                <TabsList className="bg-transparent p-0 gap-4">
-                  <TabsTrigger 
-                    value="global" 
-                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-2 pb-2"
-                  >
-                    Global Market
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="my-ip" 
-                    disabled={!isConnected}
-                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-2 pb-2"
-                  >
-                    My Uploads
-                  </TabsTrigger>
-                </TabsList>
-              </div>
+          {/* Dynamic Grid vs Flex layout */}
+          <div className={cn(
+            "grid gap-2", 
+            isMobile ? "flex flex-row" : "grid-cols-2"
+          )}>
+            {loading ? (
+              [1, 2, 3, 4].map((i) => (
+                <div 
+                  key={i} 
+                  className={cn("bg-muted animate-pulse rounded-md", isMobile ? "h-20 w-20 shrink-0" : "aspect-square")} 
+                />
+              ))
+            ) : (
+              trendingIPs.map((ip) => (
+                <div
+                  key={ip.id}
+                  className={cn(
+                    "group relative bg-muted rounded-md overflow-hidden cursor-pointer border hover:border-primary/50 transition-all shadow-sm",
+                    isMobile ? "h-20 w-20 shrink-0" : "aspect-square"
+                  )}
+                  onClick={() => handleOpenDetails(ip)}
+                >
+                  {ip.thumbnailUrl || ip.imageUrl ? (
+                    <img
+                      src={ip.thumbnailUrl || ip.imageUrl}
+                      alt={ip.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-muted-foreground">
+                      <ImageIcon className="h-4 w-4 md:h-6 md:w-6" />
+                    </div>
+                  )}
 
-              <TabsContent value="global" className="flex-1 overflow-hidden p-0 m-0 bg-muted/10">
-                <ScrollArea className="h-full">
-                  <div className="p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-20">
-                    {loading ? (
-                      <div className="col-span-full flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-                    ) : ips.length === 0 ? (
-                      <div className="col-span-full text-center text-muted-foreground py-20">
-                        <p>No IP found matching your filters.</p>
-                      </div>
-                    ) : (
-                      ips.map(renderCard)
-                    )}
+                  {/* Overlay Actions: Simplified for Mobile */}
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <Plus className="text-white h-5 w-5 md:h-8 md:w-8 drop-shadow-md" />
                   </div>
-                </ScrollArea>
-              </TabsContent>
 
-              <TabsContent value="my-ip" className="flex-1 overflow-hidden p-0 m-0 bg-muted/10">
-                <ScrollArea className="h-full">
-                  <div className="p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-20">
-                     {loading ? (
-                      <div className="col-span-full flex justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-                    ) : ips.length === 0 ? (
-                      <div className="col-span-full text-center text-muted-foreground py-20">
-                        <p>You haven't uploaded any IP yet.</p>
-                        <Button variant="link" onClick={() => window.open('/upload-ip', '_blank')}>Upload New IP</Button>
-                      </div>
-                    ) : (
-                      ips.map(renderCard)
-                    )}
-                  </div>
-                </ScrollArea>
-              </TabsContent>
-            </Tabs>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+                  {/* Text: Hidden on mobile scroll view to maximize image visibility */}
+                  {!isMobile && (
+                    <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/90 via-black/50 to-transparent">
+                      <p className="text-[10px] text-white font-medium truncate">{ip.name}</p>
+                      {ip.ownerName && (
+                        <p className="text-[9px] text-gray-300 truncate">{ip.ownerName}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        {isMobile && <ScrollBar orientation="horizontal" />}
+      </ScrollArea>
+
+      <IPLibraryDialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) setInitialIP(null);
+        }}
+        onSelectIP={handleClickIP}
+        isConnected={isConnected}
+        initialIP={initialIP}
+      />
+    </div>
   );
 }
