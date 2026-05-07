@@ -146,38 +146,74 @@ export default function CityHighPresentation() {
 
       case "products":
         return (
-          <div className="relative w-full max-w-[450px] aspect-square">
-            {/* Needs anymount.jpg in public folder */}
-            <div className="absolute top-0 left-0 w-2/3 aspect-square rounded-2xl overflow-hidden border-4 border-zinc-800 shadow-2xl z-10 rotate-[-5deg] hover:rotate-0 transition-transform">
-              <img src="/anymount.jpg" alt="Anymount" className="w-full h-full object-cover bg-zinc-900" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1530124566582-a618bc2615dc?q=80&w=400&auto=format&fit=crop"}/>
+          <div className="w-full max-w-[450px] grid grid-cols-2 gap-4 p-4 bg-zinc-900/50 rounded-[2rem] border border-zinc-800 shadow-[0_0_50px_rgba(251,191,36,0.15)] backdrop-blur-sm">
+            
+            {/* Slot 1: SuperRatchet */}
+            <div className="aspect-square rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 shadow-lg relative group">
+              <img src="/superratchet.jpg" alt="SuperRatchet" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1586864387967-d02ef85d93e8?q=80&w=400&auto=format&fit=crop"}/>
+              <div className="absolute bottom-0 inset-x-0 bg-black/70 p-2 text-[10px] font-mono text-center text-amber-400 font-bold backdrop-blur-md">SUPERRATCHET</div>
             </div>
-            {/* Needs superratchet.jpg in public folder */}
-            <div className="absolute bottom-0 right-0 w-2/3 aspect-square rounded-2xl overflow-hidden border-4 border-zinc-800 shadow-2xl z-20 rotate-[5deg] hover:rotate-0 transition-transform">
-              <img src="/superratchet.jpg" alt="SuperRatchet" className="w-full h-full object-cover bg-zinc-900" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1586864387967-d02ef85d93e8?q=80&w=400&auto=format&fit=crop"}/>
+
+            {/* Slot 2: Anymount */}
+            <div className="aspect-square rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 shadow-lg relative group">
+              <img src="/anymount.avif" alt="Anymount" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1530124566582-a618bc2615dc?q=80&w=400&auto=format&fit=crop"}/>
+              <div className="absolute bottom-0 inset-x-0 bg-black/70 p-2 text-[10px] font-mono text-center text-amber-400 font-bold backdrop-blur-md">ANYMOUNT</div>
             </div>
-            {/* Needs glove.jpg in public folder */}
-            <div className="absolute top-1/4 right-[-10%] w-1/2 aspect-square rounded-2xl overflow-hidden border-4 border-zinc-800 shadow-2xl z-0 rotate-[15deg]">
-              <img src="/glove.jpg" alt="SECURE Glove" className="w-full h-full object-cover bg-zinc-900" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1556888335-95371827d5e4?q=80&w=400&auto=format&fit=crop"}/>
+
+            {/* Slot 3: SECURE Glove */}
+            <div className="aspect-square rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 shadow-lg relative group">
+              <img src="/glove.jpg" alt="SECURE Glove" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1556888335-95371827d5e4?q=80&w=400&auto=format&fit=crop"}/>
+              <div className="absolute bottom-0 inset-x-0 bg-black/70 p-2 text-[10px] font-mono text-center text-amber-400 font-bold backdrop-blur-md">MAGNETIC GLOVE</div>
             </div>
+
+            {/* Slot 4: AnyStrike */}
+            <div className="aspect-square rounded-xl overflow-hidden border border-zinc-700 bg-zinc-950 shadow-lg relative group">
+               <img src="/anystrike.jpg" alt="AnyStrike" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = "https://images.unsplash.com/photo-1580983546594-f28876c4fb80?q=80&w=400&auto=format&fit=crop"}/>
+               <div className="absolute bottom-0 inset-x-0 bg-black/70 p-2 text-[10px] font-mono text-center text-amber-400 font-bold backdrop-blur-md">ANYSTRIKE</div>
+            </div>
+
           </div>
         );
 
       case "ownership":
         return (
-          <div className="relative w-full max-w-[350px] aspect-[3/4] bg-zinc-900 rounded-xl border border-zinc-700 shadow-[0_0_50px_rgba(239,68,68,0.2)] p-6 flex flex-col justify-between transform rotate-3">
-             <div className="flex justify-between items-start">
-               <div className="h-12 w-12 bg-red-500/20 rounded-lg flex items-center justify-center text-red-500 text-2xl">🔒</div>
-               <div className="px-3 py-1 bg-red-500 text-white text-[10px] font-bold uppercase rounded-full tracking-widest">Protected IP</div>
-             </div>
-             <div className="space-y-3">
-               <div className="h-4 w-3/4 bg-zinc-800 rounded"></div>
-               <div className="h-4 w-full bg-zinc-800 rounded"></div>
-               <div className="h-4 w-5/6 bg-zinc-800 rounded"></div>
-             </div>
-             <div className="mt-8 p-4 bg-black rounded-lg border border-zinc-800 text-xs font-mono text-zinc-500">
-               OWNER: 0x7F4A...B921<br/>
-               STATUS: SECURED
-             </div>
+          <div className="relative w-full max-w-[450px] h-[400px] md:h-[450px] flex items-center justify-center">
+            
+            {/* IP 1: Music / Beats */}
+            <div className="absolute top-0 left-0 md:left-4 bg-zinc-900 border border-purple-500/50 p-4 md:p-5 rounded-2xl shadow-lg transform -rotate-6 hover:rotate-0 hover:scale-105 transition-all duration-300 z-10 w-40 md:w-48 backdrop-blur-sm bg-opacity-90">
+              <div className="text-3xl md:text-4xl mb-2 drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]">🎧</div>
+              <div className="text-[10px] md:text-xs font-black tracking-widest text-purple-400 mb-1">BEATS / AUDIO</div>
+              <div className="text-xs text-zinc-300 font-mono">Original Lofi Track</div>
+            </div>
+
+            {/* IP 2: Gaming Asset */}
+            <div className="absolute top-[15%] right-0 md:right-4 bg-zinc-900 border border-green-500/50 p-4 md:p-5 rounded-2xl shadow-lg transform rotate-6 hover:rotate-0 hover:scale-105 transition-all duration-300 z-20 w-40 md:w-48 backdrop-blur-sm bg-opacity-90">
+              <div className="text-3xl md:text-4xl mb-2 drop-shadow-[0_0_15px_rgba(34,197,94,0.5)]">🕹️</div>
+              <div className="text-[10px] md:text-xs font-black tracking-widest text-green-400 mb-1">GAMING ASSET</div>
+              <div className="text-xs text-zinc-300 font-mono">Custom 3D Avatar</div>
+            </div>
+
+            {/* IP 3: Comic / Art */}
+            <div className="absolute bottom-[20%] left-2 md:left-8 bg-zinc-900 border border-red-500/50 p-4 md:p-5 rounded-2xl shadow-lg transform -rotate-3 hover:rotate-0 hover:scale-105 transition-all duration-300 z-30 w-40 md:w-48 backdrop-blur-sm bg-opacity-90">
+              <div className="text-3xl md:text-4xl mb-2 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]">📖</div>
+              <div className="text-[10px] md:text-xs font-black tracking-widest text-red-400 mb-1">COMIC / MANGA</div>
+              <div className="text-xs text-zinc-300 font-mono">Character Design</div>
+            </div>
+
+            {/* IP 4: Social / Video */}
+            <div className="absolute bottom-0 right-2 md:right-8 bg-zinc-900 border border-blue-500/50 p-4 md:p-5 rounded-2xl shadow-lg transform rotate-3 hover:rotate-0 hover:scale-105 transition-all duration-300 z-40 w-40 md:w-48 backdrop-blur-sm bg-opacity-90">
+              <div className="text-3xl md:text-4xl mb-2 drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">🕺</div>
+              <div className="text-[10px] md:text-xs font-black tracking-widest text-blue-400 mb-1">SOCIAL / VIDEO</div>
+              <div className="text-xs text-zinc-300 font-mono">Viral Choreography</div>
+            </div>
+
+            {/* Center Overlay Lock */}
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50">
+              <div className="bg-black/90 backdrop-blur-xl border border-zinc-600 text-white p-6 rounded-full shadow-[0_0_50px_rgba(255,255,255,0.15)] flex flex-col items-center hover:scale-110 transition-transform duration-500 cursor-default">
+                 <div className="text-5xl drop-shadow-2xl">🔒</div>
+                 <div className="text-[10px] font-black uppercase tracking-widest mt-2 text-zinc-300">Secured IP</div>
+              </div>
+            </div>
           </div>
         );
 
@@ -196,19 +232,76 @@ export default function CityHighPresentation() {
 
       case "manufacturing":
         return (
-          <div className="relative w-full max-w-[400px] aspect-video bg-zinc-950 rounded-2xl border border-zinc-800 flex overflow-hidden shadow-[0_0_50px_rgba(99,102,241,0.2)]">
-            <div className="w-1/2 h-full p-6 flex flex-col justify-center border-r border-zinc-800 bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=400&auto=format&fit=crop')] bg-cover opacity-50 mix-blend-luminosity">
-              <div className="text-white text-center font-mono text-xs mb-2">YOUR IP</div>
+          <div className="w-full max-w-[500px] bg-zinc-950 border border-zinc-800 rounded-[2rem] p-6 md:p-8 shadow-[0_0_60px_rgba(99,102,241,0.2)] flex flex-col relative overflow-hidden flex-shrink-0">
+            {/* Background Blueprint Grid */}
+            <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px]" />
+
+            {/* Header */}
+            <div className="relative z-10 border-b border-zinc-800 pb-4 mb-8 flex justify-between items-center">
+              <div>
+                <h3 className="font-black italic text-indigo-400 text-2xl tracking-widest uppercase">Creator Engine</h3>
+                <p className="text-[10px] md:text-xs text-zinc-500 font-mono tracking-widest mt-1">SUPPLY_CHAIN.INIT()</p>
+              </div>
+              <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.6)]" />
             </div>
-            <div className="w-1/2 h-full bg-indigo-600 flex items-center justify-center relative">
-               <div className="absolute left-[-15px] top-1/2 -translate-y-1/2 h-8 w-8 bg-black rounded-full flex items-center justify-center border-2 border-indigo-500 z-10">
-                 <ArrowRight className="h-4 w-4 text-white" />
-               </div>
-               <div className="text-center">
-                 <div className="text-5xl mb-2">👕</div>
-                 <div className="text-white font-bold text-sm tracking-widest">PHYSICAL</div>
-               </div>
+
+            {/* The Engine Math: IP + Blank = Product */}
+            <div className="relative z-10 flex items-center justify-between bg-zinc-900/80 backdrop-blur-sm p-4 md:p-6 rounded-2xl border border-zinc-700 mb-10 shadow-lg">
+              
+              {/* Input 1: IP */}
+              <div className="flex flex-col items-center w-20">
+                <div className="h-12 w-12 md:h-14 md:w-14 bg-blue-500/10 border border-blue-500/50 rounded-xl flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(59,130,246,0.3)]">💎</div>
+                <span className="text-[9px] md:text-[10px] font-mono text-blue-400 mt-2 text-center leading-tight">TOKENIZED IP</span>
+              </div>
+
+              <div className="text-zinc-500 font-black text-xl">+</div>
+
+              {/* Input 2: Blank Canvas */}
+              <div className="flex flex-col items-center w-20">
+                <div className="h-12 w-12 md:h-14 md:w-14 bg-zinc-800 border border-zinc-600 rounded-xl flex items-center justify-center text-2xl">👕</div>
+                <span className="text-[9px] md:text-[10px] font-mono text-zinc-400 mt-2 text-center leading-tight">BLANK CANVAS</span>
+              </div>
+
+              <div className="text-indigo-500 font-black text-xl animate-pulse">→</div>
+
+              {/* Output: Product */}
+              <div className="flex flex-col items-center w-24">
+                <div className="h-16 w-16 md:h-20 md:w-20 bg-indigo-500/20 border-2 border-indigo-500 rounded-xl flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(99,102,241,0.5)]">🔥</div>
+                <span className="text-[10px] md:text-xs font-black text-indigo-400 mt-2 uppercase tracking-wider text-center leading-tight">Ready to Sell</span>
+              </div>
             </div>
+
+            {/* Supply Chain Flow */}
+            <div className="relative z-10 bg-black/50 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-[10px] font-mono text-zinc-500 tracking-widest mb-4 text-center">AUTOMATED GLOBAL SUPPLY CHAIN</h4>
+              
+              <div className="flex justify-between items-center relative px-2">
+                {/* Connecting Line */}
+                <div className="absolute top-1/2 left-6 right-6 h-0.5 bg-zinc-800 -translate-y-1/2 z-0" />
+                
+                {/* Flow steps */}
+                <div className="relative z-10 flex flex-col items-center gap-2 bg-zinc-950">
+                  <div className="h-8 w-8 md:h-10 md:w-10 flex items-center justify-center rounded-full border-2 border-green-500/50 bg-green-500/10 text-green-400 text-sm shadow-[0_0_10px_rgba(34,197,94,0.2)]">🛒</div>
+                  <span className="text-[8px] md:text-[9px] font-mono text-zinc-400 font-bold">ORDER</span>
+                </div>
+                
+                <div className="relative z-10 flex flex-col items-center gap-2 bg-zinc-950">
+                  <div className="h-8 w-8 md:h-10 md:w-10 flex items-center justify-center rounded-full border-2 border-indigo-500/50 bg-indigo-500/10 text-indigo-400 text-sm shadow-[0_0_10px_rgba(99,102,241,0.2)]">🏭</div>
+                  <span className="text-[8px] md:text-[9px] font-mono text-zinc-400 font-bold">PRINT</span>
+                </div>
+                
+                <div className="relative z-10 flex flex-col items-center gap-2 bg-zinc-950">
+                  <div className="h-8 w-8 md:h-10 md:w-10 flex items-center justify-center rounded-full border-2 border-amber-500/50 bg-amber-500/10 text-amber-400 text-sm shadow-[0_0_10px_rgba(245,158,11,0.2)]">📦</div>
+                  <span className="text-[8px] md:text-[9px] font-mono text-zinc-400 font-bold">SHIP</span>
+                </div>
+                
+                <div className="relative z-10 flex flex-col items-center gap-2 bg-zinc-950">
+                  <div className="h-8 w-8 md:h-10 md:w-10 flex items-center justify-center rounded-full border-2 border-purple-500/50 bg-purple-500/10 text-purple-400 text-sm shadow-[0_0_10px_rgba(168,85,247,0.2)]">🏠</div>
+                  <span className="text-[8px] md:text-[9px] font-mono text-zinc-400 font-bold">DELIVER</span>
+                </div>
+              </div>
+            </div>
+
           </div>
         );
 
@@ -262,21 +355,90 @@ export default function CityHighPresentation() {
 
       case "terminal":
         return (
-          <div className="w-full max-w-[450px] bg-black border border-zinc-700 rounded-lg overflow-hidden shadow-[0_0_50px_rgba(59,130,246,0.2)]">
-            <div className="h-8 bg-zinc-900 flex items-center px-4 gap-2">
-              <div className="h-3 w-3 rounded-full bg-red-500"></div>
-              <div className="h-3 w-3 rounded-full bg-yellow-500"></div>
-              <div className="h-3 w-3 rounded-full bg-green-500"></div>
-              <div className="ml-4 font-mono text-[10px] text-zinc-500">metawork_terminal — bash</div>
+          <div className="w-full max-w-[600px] bg-zinc-900/50 backdrop-blur-xl border border-zinc-700 rounded-[2rem] p-6 md:p-8 shadow-[0_0_50px_rgba(59,130,246,0.2)] flex-shrink-0">
+            
+            {/* The 4-Step Pipeline Flow */}
+            <div className="flex flex-col md:flex-row items-center justify-between gap-2 relative">
+
+              {/* Step 1: Select Product */}
+              <div className="flex flex-col items-center gap-3 w-24 relative z-10">
+                 <div className="h-14 w-14 bg-purple-500/20 border-2 border-purple-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(168,85,247,0.4)]">
+                    <span className="text-xl">👕</span>
+                 </div>
+                 <div className="text-center">
+                   <div className="text-[9px] font-black text-purple-400 tracking-widest mb-1">STEP 1</div>
+                   <div className="text-[11px] text-white font-bold leading-tight">Select Product</div>
+                 </div>
+              </div>
+
+              {/* Flow Connector 1 */}
+              <div className="hidden md:block flex-1 h-0.5 bg-zinc-800 relative -mt-8 mx-2">
+                 <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-blue-500 opacity-50"></div>
+                 <div className="absolute top-1/2 left-0 h-1.5 w-1.5 bg-purple-400 rounded-full -translate-y-1/2 animate-[ping_2s_linear_infinite]"></div>
+              </div>
+              <div className="md:hidden w-0.5 h-6 bg-gradient-to-b from-purple-500 to-blue-500 opacity-50 my-1"></div>
+
+              {/* Step 2: Upload Art */}
+              <div className="flex flex-col items-center gap-3 w-24 relative z-10">
+                 <div className="h-14 w-14 bg-blue-500/20 border-2 border-blue-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(59,130,246,0.4)]">
+                    <span className="text-xl">🖼️</span>
+                 </div>
+                 <div className="text-center">
+                   <div className="text-[9px] font-black text-blue-400 tracking-widest mb-1">STEP 2</div>
+                   <div className="text-[11px] text-white font-bold leading-tight">Upload IP</div>
+                 </div>
+              </div>
+
+              {/* Flow Connector 2 */}
+              <div className="hidden md:block flex-1 h-0.5 bg-zinc-800 relative -mt-8 mx-2">
+                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-cyan-500 opacity-50"></div>
+                 <div className="absolute top-1/2 left-0 h-1.5 w-1.5 bg-blue-400 rounded-full -translate-y-1/2 animate-[ping_2s_linear_infinite_0.5s]"></div>
+              </div>
+              <div className="md:hidden w-0.5 h-6 bg-gradient-to-b from-blue-500 to-cyan-500 opacity-50 my-1"></div>
+
+              {/* Step 3: Mint */}
+              <div className="flex flex-col items-center gap-3 w-24 relative z-10">
+                 <div className="h-14 w-14 bg-cyan-500/20 border-2 border-cyan-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.4)]">
+                    <span className="text-xl">🔐</span>
+                 </div>
+                 <div className="text-center">
+                   <div className="text-[9px] font-black text-cyan-400 tracking-widest mb-1">STEP 3</div>
+                   <div className="text-[11px] text-white font-bold leading-tight">Tokenize</div>
+                 </div>
+              </div>
+
+              {/* Flow Connector 3 */}
+              <div className="hidden md:block flex-1 h-0.5 bg-zinc-800 relative -mt-8 mx-2">
+                 <div className="absolute inset-0 bg-gradient-to-r from-cyan-500 to-pink-500 opacity-50"></div>
+                 <div className="absolute top-1/2 left-0 h-1.5 w-1.5 bg-cyan-400 rounded-full -translate-y-1/2 animate-[ping_2s_linear_infinite_1s]"></div>
+              </div>
+              <div className="md:hidden w-0.5 h-6 bg-gradient-to-b from-cyan-500 to-pink-500 opacity-50 my-1"></div>
+
+              {/* Step 4: Deploy */}
+              <div className="flex flex-col items-center gap-3 w-24 relative z-10">
+                 <div className="h-14 w-14 bg-pink-500/20 border-2 border-pink-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(236,72,153,0.4)]">
+                    <span className="text-xl">🛍️</span>
+                 </div>
+                 <div className="text-center">
+                   <div className="text-[9px] font-black text-pink-400 tracking-widest mb-1">STEP 4</div>
+                   <div className="text-[11px] text-white font-bold leading-tight">Publish Aisle</div>
+                 </div>
+              </div>
+
             </div>
-            <div className="p-6 font-mono text-xs sm:text-sm text-green-400 space-y-2">
-              <div><span className="text-blue-500">creator@metawork</span>:~$ init upload --file my_art.png</div>
-              <div className="text-zinc-400">Uploading IP to decentralized storage... [OK]</div>
-              <div><span className="text-blue-500">creator@metawork</span>:~$ tokenize --network algorand</div>
-              <div className="text-zinc-400">Minting Asset ID #88412... [OK]</div>
-              <div><span className="text-blue-500">creator@metawork</span>:~$ deploy --product hoodie --aisle</div>
-              <div className="text-yellow-400 animate-pulse">Publishing live... █</div>
+
+            {/* Simulated UI Progress Bar below the flow */}
+            <div className="mt-8 bg-zinc-950 border border-zinc-800 rounded-xl p-4 flex items-center justify-between">
+               <div className="flex items-center gap-4">
+                 <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                 <div>
+                   <div className="text-sm font-bold text-white">System Processing...</div>
+                   <div className="text-[10px] font-mono text-zinc-500">Syncing to blockchain & generating 3D mockups</div>
+                 </div>
+               </div>
+               <div className="text-xs font-mono font-bold text-green-400 animate-pulse">98%</div>
             </div>
+            
           </div>
         );
 
