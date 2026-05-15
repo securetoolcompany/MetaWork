@@ -3,6 +3,7 @@ import React, { ReactNode } from 'react';
 import Script from 'next/script';
 import ClientLayoutWrapper from '@/components/layout/ClientLayoutWrapper';
 import { Viewport } from 'next';
+import { Analytics } from "@vercel/analytics/next"
 
 export const metadata = {
   title: 'MetaWork',
