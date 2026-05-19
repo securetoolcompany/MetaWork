@@ -188,7 +188,7 @@ export default function Sidebar() {
     // 4) Create Products
     { icon: Palette, label: 'Create Products', href: '/products/creator' },
 
-    // 5) Sales (Aisle Creator, Promotions, Analytics, Showroom)
+    // 5) Sales (Aisle Creator, Promotions, Analytics)
     {
       icon: Store,
       label: 'Sales & Marketing',
@@ -197,7 +197,6 @@ export default function Sidebar() {
         { icon: Store, label: 'Aisle Creator', href: '/aisle-settings' },
         { icon: Gift, label: 'Promotions & Marketing', href: '/promotions' },
         { icon: TrendingUp, label: 'Earnings', href: '/earnings' },
-        { icon: LayoutGrid, label: 'View Showroom', href: '/showroom' },
       ],
     },
 
