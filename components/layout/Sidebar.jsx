@@ -179,7 +179,7 @@ export default function Sidebar() {
   // AUTHENTICATED CREATOR MENU
   const dashboardMenuItems = [
     // 1) Dashboard Telemetry
-    { icon: LayoutDashboard, label: 'Dashboard Telemetry', href: '/dashboard' },
+    { icon: LayoutDashboard, label: 'Global Dashboard', href: '/dashboard' },
 
     // 2 & 3) Manage IP Assets split
     { icon: Shield, label: 'Minting Authentication', href: '/mint-authentication' },
