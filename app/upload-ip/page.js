@@ -9,9 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
-import { Upload, Info, Globe, Lock } from 'lucide-react';
+import { Upload, Info, Globe, Lock, Music, Film, FileText } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Header from '@/components/layout/Header';
 import { toast } from 'sonner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
@@ -25,7 +24,38 @@ export const IP_CATEGORY_GROUPS = [
   { id: 'style', icon: '✨', label: 'Visual Style',  options: ['Anime & Manga', 'Cyberpunk', 'Minimalist', 'Vintage & Retro', 'Street Art', 'Realistic', 'Cartoon'] },
   { id: 'usage', icon: '🎯', label: 'Best For',      options: ['Merch Designs', 'Social Media', 'Game Assets', 'Apparel Print', 'Brand Identity'] },
   { id: 'theme', icon: '🌌', label: 'Theme',         options: ['Esports & Gaming', 'Nature & Wildlife', 'Sci-Fi & Fantasy', 'Spiritual', 'Corporate'] },
+  { id: 'music', icon: '🎵', label: 'Music & Audio', options: ['Original Track', 'Beat / Instrumental', 'Sound Effect', 'Podcast / Voice', 'Sample Pack', 'Soundtrack'] },
+  { id: 'video', icon: '🎬', label: 'Video & Film',  options: ['Short Film', 'Music Video', 'Animation', 'Motion Graphics', 'Cinematic Clip', 'Tutorial / Course'] },
 ];
+
+// ── Auth document types (used when mode=auth) ─────────────────────────────────
+const AUTH_DOC_TYPES = [
+  'Contract', 'NDA', 'Property Deed', 'Patent',
+  'Diploma / Degree', 'Professional Certificate',
+  'License Agreement', 'Business Agreement', 'Other',
+];
+
+// ── File type config by mode ───────────────────────────────────────────────────
+const FILE_ACCEPT = {
+  auth:  '.pdf,.png,.jpg,.jpeg,.svg',
+  token: '.png,.jpg,.jpeg,.svg,.mp3,.wav,.flac,.aiff,.m4a,.mp4,.mov,.webm,.mkv',
+};
+
+const FILE_HINT = {
+  auth:  'PDF, PNG, JPG, SVG (max 50MB)',
+  token: 'PNG, JPG, SVG · MP3, WAV, FLAC, M4A · MP4, MOV, WEBM (max 50MB)',
+};
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
+
+// ── Detect media type from file ───────────────────────────────────────────────
+function getMediaType(file) {
+  if (!file) return null;
+  if (file.type.startsWith('audio/')) return 'audio';
+  if (file.type.startsWith('video/')) return 'video';
+  if (file.type === 'application/pdf') return 'pdf';
+  return 'image';
+}
 
 export default function UploadIPPage() {
   return (
@@ -39,24 +69,30 @@ function UploadIPInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isTutorial = searchParams.get('tutorial') === 'true';
+  const mode = searchParams.get('mode') ?? 'token';
+  const isAuth = mode === 'auth';
+
   const { accountAddress, signTransactionGroup } = useWallet();
   const { getAuthHeader } = useAuth();
 
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    category: [],          // array of selected values across all groups
+    category: [],
     pricingModel: 'per-use',
     isPublic: true,
     licensingFee: 2.50,
   });
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [mediaType, setMediaType] = useState(null);
   const [charCount, setCharCount] = useState(0);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState({ type: true, style: false, usage: false, theme: false });
+  const [expandedGroups, setExpandedGroups] = useState({
+    type: true, style: false, usage: false, theme: false, music: false, video: false,
+  });
 
   useEffect(() => { if (isTutorial) setTutorialStep(1); }, [isTutorial]);
 
@@ -72,14 +108,23 @@ function UploadIPInner() {
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      toast.error('File too large', { description: 'Maximum file size is 10MB' });
+    if (selectedFile.size > MAX_FILE_SIZE) {
+      toast.error('File too large', { description: 'Maximum file size is 50MB' });
       return;
     }
     setFile(selectedFile);
-    const reader = new FileReader();
-    reader.onloadend = () => setPreview(reader.result);
-    reader.readAsDataURL(selectedFile);
+    const detected = getMediaType(selectedFile);
+    setMediaType(detected);
+
+    if (detected === 'audio' || detected === 'video') {
+      setPreview(URL.createObjectURL(selectedFile));
+    } else if (detected === 'pdf') {
+      setPreview('pdf');
+    } else {
+      const reader = new FileReader();
+      reader.onloadend = () => setPreview(reader.result);
+      reader.readAsDataURL(selectedFile);
+    }
     if (tutorialStep === 4) setTimeout(() => setTutorialStep(5), 500);
   };
 
@@ -110,13 +155,14 @@ function UploadIPInner() {
       pinataData.append('file', file);
       const pinataRes = await fetch('/api/ipfs/upload', { method: 'POST', body: pinataData });
       const pinataJson = await pinataRes.json();
-      if (!pinataJson.success) throw new Error('IPFS upload failed');
+      if (!pinataJson.success && !pinataJson.ipfsHash) throw new Error('IPFS upload failed');
 
       const mintPayload = {
         walletAddress: accountAddress,
+        assetType: isAuth ? 'auth' : 'token',
         name: formData.name,
         description: formData.description,
-        category: formData.category.join(','),   // store as comma-string for API compat
+        category: formData.category.join(','),
         licensable: formData.isPublic,
         licenseFeeUsd: formData.licensingFee,
         isPublic: formData.isPublic,
@@ -141,7 +187,11 @@ function UploadIPInner() {
       const res2 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ step: 'confirm_nft', ipAssetId: step1.ipAssetId, signedTxns: signedNft.map(t => Buffer.from(t).toString('base64')) }),
+        body: JSON.stringify({
+          step: 'confirm_nft',
+          ipAssetId: step1.ipAssetId,
+          signedTxns: signedNft.map(t => Buffer.from(t).toString('base64')),
+        }),
       });
       const step2 = await res2.json();
       if (!res2.ok) throw new Error(step2.error || 'NFT Confirmation failed');
@@ -155,12 +205,16 @@ function UploadIPInner() {
       const res3 = await fetch('/api/ip/mint-v2', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ step: 'confirm_pool', ipAssetId: step1.ipAssetId, signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')) }),
+        body: JSON.stringify({
+          step: 'confirm_pool',
+          ipAssetId: step1.ipAssetId,
+          signedTxns: signedPool.map(t => Buffer.from(t).toString('base64')),
+        }),
       });
       const final = await res3.json();
       if (!res3.ok) throw new Error(final.error);
 
-      toast.success('IP Successfully Minted!', { id: toastId });
+      toast.success(isAuth ? 'Document Authenticated!' : 'IP Successfully Minted!', { id: toastId });
 
       if (isTutorial && typeof window !== 'undefined') {
         const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
@@ -183,11 +237,11 @@ function UploadIPInner() {
   };
 
   const tutorialSteps = [
-    { id: 1, title: 'Welcome to IP Upload!', description: 'Let\'s upload your first IP asset. You can upload artwork, logos, patterns, and more!' },
+    { id: 1, title: 'Welcome to IP Upload!', description: 'Let\'s upload your first IP asset. You can upload artwork, logos, music, video, and more!' },
     { id: 2, title: 'Choose Privacy Option', description: 'Decide if you want to share your IP globally for licensing (earn royalties) or keep it private for your own use.' },
     { id: 3, title: 'Enter IP Details', description: 'Give your IP a name and description. This helps others find and license your work if it\'s public.' },
-    { id: 4, title: 'Upload Your File', description: 'Click here to upload your IP file. Supported formats: PNG, JPG, SVG (max 10MB).' },
-    { id: 5, title: 'Set Categories & Fee', description: 'Choose categories and set your licensing fee if it\'s public. Pick from Asset Type, Visual Style, Best For, and Theme.' },
+    { id: 4, title: 'Upload Your File', description: 'Click here to upload your IP file. Supported formats: PNG, JPG, SVG, MP3, WAV, MP4, MOV (max 50MB).' },
+    { id: 5, title: 'Set Categories & Fee', description: 'Choose categories and set your licensing fee if it\'s public.' },
     { id: 6, title: 'Submit for Review', description: 'Click submit to add your IP! Public IPs need approval (24-48 hours), private ones are ready immediately.' },
   ];
 
@@ -206,50 +260,167 @@ function UploadIPInner() {
     }, 2000);
   };
 
+  // ── File preview renderer ──────────────────────────────────────────────────
+  const renderPreview = () => {
+    if (!preview) {
+      return (
+        <div className="flex flex-col items-center justify-center pt-5 pb-6">
+          <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
+          <p className="mb-1 text-sm text-muted-foreground">
+            <span className="font-semibold">Click to upload</span> or drag and drop
+          </p>
+          <p className="text-xs text-muted-foreground">{FILE_HINT[mode]}</p>
+        </div>
+      );
+    }
+    if (mediaType === 'audio') {
+      return (
+        <div className="flex flex-col items-center justify-center gap-3 py-4 w-full px-4">
+          <Music className="w-10 h-10 text-primary" />
+          <p className="text-sm font-medium text-foreground truncate max-w-full">{file?.name}</p>
+          <audio controls src={preview} className="w-full max-w-xs" />
+        </div>
+      );
+    }
+    if (mediaType === 'video') {
+      return (
+        <video
+          controls
+          src={preview}
+          className="h-full w-full object-contain rounded"
+        />
+      );
+    }
+    if (mediaType === 'pdf') {
+      return (
+        <div className="flex flex-col items-center justify-center gap-3 py-4">
+          <FileText className="w-10 h-10 text-primary" />
+          <p className="text-sm font-medium text-foreground truncate max-w-full px-4">{file?.name}</p>
+          <p className="text-xs text-muted-foreground">PDF ready to pin</p>
+        </div>
+      );
+    }
+    return <img src={preview} alt="Preview" className="h-full object-contain" />;
+  };
+
+  // ── Category section: accordion (token) or flat grid (auth) ───────────────
+  const renderCategories = () => {
+    if (isAuth) {
+      return (
+        <div className="grid grid-cols-2 gap-1.5">
+          {AUTH_DOC_TYPES.map(opt => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setFormData({ ...formData, category: [opt] })}
+              className={`rounded border px-2 py-1.5 text-xs font-medium text-left transition-colors
+                ${formData.category.includes(opt)
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-background border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="rounded-md border border-border overflow-hidden">
+        {IP_CATEGORY_GROUPS.map((group) => (
+          <div key={group.id} className="border-b border-border last:border-b-0">
+            <button
+              type="button"
+              onClick={() => setExpandedGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }))}
+              className="w-full flex items-center justify-between px-3 py-2.5 bg-muted/30 hover:bg-muted/60 transition-colors"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <span>{group.icon}</span>
+                <span>{group.label}</span>
+                {formData.category.filter(c => group.options.includes(c)).length > 0 && (
+                  <Badge variant="default" className="text-[10px] h-4 px-1.5 py-0">
+                    {formData.category.filter(c => group.options.includes(c)).length}
+                  </Badge>
+                )}
+              </span>
+              <span className={`text-muted-foreground text-xs transition-transform inline-block ${expandedGroups[group.id] ? 'rotate-180' : ''}`}>▾</span>
+            </button>
+            {expandedGroups[group.id] && (
+              <div className="px-3 py-2.5 grid grid-cols-2 gap-1.5">
+                {group.options.map(opt => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => toggleCategory(opt)}
+                    className={`rounded border px-2 py-1.5 text-xs font-medium text-left truncate transition-colors
+                      ${formData.category.includes(opt)
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
+                    title={opt}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col h-full">
-      <Header title="Upload IP" />
       <div className="flex-1 p-4 md:p-8 flex items-center justify-center">
         <Card className="w-full max-w-2xl border-border bg-card">
           <CardHeader>
-            <CardTitle className="text-2xl font-semibold text-foreground">Submit Your Intellectual Property</CardTitle>
+            <CardTitle className="text-2xl font-semibold text-foreground">
+              {isAuth ? 'Authenticate a Document' : 'Tokenize Your IP'}
+            </CardTitle>
+            {isAuth && (
+              <p className="text-sm text-muted-foreground mt-1">
+                Create an immutable on-chain proof of your document. No revenue pool or licensing — purely authentication.
+              </p>
+            )}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
 
-              {/* Privacy Toggle */}
-              <div className="relative space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
-                {tutorialStep === 2 && (
-                  <TutorialTooltip step={2} totalSteps={6} title={tutorialSteps[1].title} description={tutorialSteps[1].description}
-                    position="bottom" onNext={() => setTutorialStep(3)} onPrev={() => setTutorialStep(1)}
-                    onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                )}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="isPublic" className="text-base font-semibold">
-                      {formData.isPublic ? 'Public IP' : 'Private IP'}
-                    </Label>
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild><Info className="h-4 w-4 text-muted-foreground cursor-help" /></TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                          <p><strong>Public:</strong> Available in IP library for others to license. You earn royalties.</p>
-                          <p className="mt-1"><strong>Private:</strong> Only you can see and use it. No cost when using in your products.</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+              {/* Privacy Toggle — hidden for auth mode */}
+              {!isAuth && (
+                <div className="relative space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
+                  {tutorialStep === 2 && (
+                    <TutorialTooltip step={2} totalSteps={6} title={tutorialSteps[1].title} description={tutorialSteps[1].description}
+                      position="bottom" onNext={() => setTutorialStep(3)} onPrev={() => setTutorialStep(1)}
+                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
+                  )}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="isPublic" className="text-base font-semibold">
+                        {formData.isPublic ? 'Public IP' : 'Private IP'}
+                      </Label>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild><Info className="h-4 w-4 text-muted-foreground cursor-help" /></TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                            <p><strong>Public:</strong> Available in IP library for others to license. You earn royalties.</p>
+                            <p className="mt-1"><strong>Private:</strong> Only you can see and use it. No cost when using in your products.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {formData.isPublic ? <Globe className="h-4 w-4 text-blue-500" /> : <Lock className="h-4 w-4 text-gray-500" />}
+                      <Switch id="isPublic" checked={formData.isPublic} onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {formData.isPublic ? <Globe className="h-4 w-4 text-blue-500" /> : <Lock className="h-4 w-4 text-gray-500" />}
-                    <Switch id="isPublic" checked={formData.isPublic} onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })} />
-                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {formData.isPublic
+                      ? <>📢 Your IP will be available in the global library. Others can license it and you&apos;ll earn royalties per use.</>
+                      : <>🔒 Your IP will be private. Only you can use it, and it won&apos;t add to your product costs.</>}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {formData.isPublic
-                    ? <>📢 Your IP will be available in the global library. Others can license it and you'll earn royalties per use.</>
-                    : <>🔒 Your IP will be private. Only you can use it, and it won't add to your product costs.</>}
-                </p>
-              </div>
+              )}
 
               {/* IP Name */}
               <div className="relative space-y-2">
@@ -258,17 +429,29 @@ function UploadIPInner() {
                     position="bottom" onNext={() => setTutorialStep(4)} onPrev={() => setTutorialStep(2)}
                     onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
                 )}
-                <Label htmlFor="name" className="text-foreground">IP Name *</Label>
-                <Input id="name" placeholder="e.g., Tiger Mascot Logo" value={formData.name}
+                <Label htmlFor="name" className="text-foreground">
+                  {isAuth ? 'Document Title *' : 'IP Name *'}
+                </Label>
+                <Input
+                  id="name"
+                  placeholder={isAuth ? 'e.g., Service Agreement 2024' : 'e.g., Tiger Mascot Logo'}
+                  value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="bg-background border-border" required />
+                  className="bg-background border-border"
+                  required
+                />
               </div>
 
               {/* Description */}
               <div className="space-y-2">
                 <Label htmlFor="description" className="text-foreground">Description</Label>
-                <Textarea id="description" placeholder="Describe your IP and intended use..." value={formData.description}
-                  onChange={handleDescriptionChange} className="bg-background border-border min-h-[100px]" />
+                <Textarea
+                  id="description"
+                  placeholder={isAuth ? 'Brief notes about this document...' : 'Describe your IP and intended use...'}
+                  value={formData.description}
+                  onChange={handleDescriptionChange}
+                  className="bg-background border-border min-h-[100px]"
+                />
                 <p className="text-xs text-muted-foreground text-right">{charCount}/500</p>
               </div>
 
@@ -281,24 +464,26 @@ function UploadIPInner() {
                 )}
                 <Label className="text-foreground">File Upload *</Label>
                 <div className="relative">
-                  <input type="file" id="file-upload" className="hidden" accept=".png,.jpg,.jpeg,.svg" onChange={handleFileChange} />
-                  <label htmlFor="file-upload"
-                    className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-border rounded-lg cursor-pointer bg-background hover:bg-accent/50 transition-colors">
-                    {preview ? (
-                      <img src={preview} alt="Preview" className="h-full object-contain" />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
-                        <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                        <p className="text-xs text-muted-foreground">PNG, JPG, SVG (max 10MB)</p>
-                      </div>
-                    )}
+                  <input
+                    type="file"
+                    id="file-upload"
+                    className="hidden"
+                    accept={FILE_ACCEPT[mode]}
+                    onChange={handleFileChange}
+                  />
+                  <label
+                    htmlFor="file-upload"
+                    className="flex flex-col items-center justify-center w-full min-h-40 border-2 border-dashed border-border rounded-lg cursor-pointer bg-background hover:bg-accent/50 transition-colors overflow-hidden"
+                  >
+                    {renderPreview()}
                   </label>
                 </div>
-                {file && <p className="text-sm text-muted-foreground">Selected: {file.name}</p>}
+                {file && mediaType !== 'audio' && mediaType !== 'video' && (
+                  <p className="text-sm text-muted-foreground">Selected: {file.name}</p>
+                )}
               </div>
 
-              {/* ── Categories ── */}
+              {/* Categories */}
               <div className="relative space-y-2" id="ip-category-field">
                 {tutorialStep === 5 && (
                   <TutorialTooltip step={5} totalSteps={6} title={tutorialSteps[4].title} description={tutorialSteps[4].description}
@@ -306,14 +491,21 @@ function UploadIPInner() {
                     onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
                 )}
                 <div className="flex items-center justify-between">
-                  <Label className="text-foreground">Categories * <span className="text-xs text-muted-foreground">(select all that apply)</span></Label>
+                  <Label className="text-foreground">
+                    {isAuth ? 'Document Type *' : 'Categories *'}
+                    {!isAuth && <span className="text-xs text-muted-foreground ml-1">(select all that apply)</span>}
+                  </Label>
                   {formData.category.length > 0 && (
-                    <button type="button" onClick={() => setFormData({...formData, category: []})}
-                      className="text-xs text-muted-foreground hover:text-destructive transition-colors">Clear all</button>
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, category: [] })}
+                      className="text-xs text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      Clear all
+                    </button>
                   )}
                 </div>
 
-                {/* Selected badges */}
                 {formData.category.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {formData.category.map(c => (
@@ -324,45 +516,11 @@ function UploadIPInner() {
                   </div>
                 )}
 
-                {/* Grouped accordion */}
-                <div className="rounded-md border border-border overflow-hidden">
-                  {IP_CATEGORY_GROUPS.map((group) => (
-                    <div key={group.id} className="border-b border-border last:border-b-0">
-                      <button type="button"
-                        onClick={() => setExpandedGroups(prev => ({...prev, [group.id]: !prev[group.id]}))}
-                        className="w-full flex items-center justify-between px-3 py-2.5 bg-muted/30 hover:bg-muted/60 transition-colors">
-                        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                          <span>{group.icon}</span>
-                          <span>{group.label}</span>
-                          {formData.category.filter(c => group.options.includes(c)).length > 0 && (
-                            <Badge variant="default" className="text-[10px] h-4 px-1.5 py-0">
-                              {formData.category.filter(c => group.options.includes(c)).length}
-                            </Badge>
-                          )}
-                        </span>
-                        <span className={`text-muted-foreground text-xs transition-transform inline-block ${expandedGroups[group.id] ? 'rotate-180' : ''}`}>▾</span>
-                      </button>
-                      {expandedGroups[group.id] && (
-                        <div className="px-3 py-2.5 grid grid-cols-2 gap-1.5">
-                          {group.options.map(opt => (
-                            <button key={opt} type="button" onClick={() => toggleCategory(opt)}
-                              className={`rounded border px-2 py-1.5 text-xs font-medium text-left truncate transition-colors
-                                ${formData.category.includes(opt)
-                                  ? 'bg-primary text-primary-foreground border-primary'
-                                  : 'bg-background border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
-                              title={opt}>
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                {renderCategories()}
               </div>
 
-              {/* Licensing Fee (public only) */}
-              {formData.isPublic && (
+              {/* Licensing Fee — token + public only */}
+              {!isAuth && formData.isPublic && (
                 <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
                   <div className="flex items-center gap-2">
                     <Label className="text-foreground">Licensing Fee (Per Use)</Label>
@@ -375,26 +533,36 @@ function UploadIPInner() {
                   </div>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                    <Input type="number" step="0.25" min="0.50" value={formData.licensingFee}
+                    <Input
+                      type="number"
+                      step="0.25"
+                      min="0.50"
+                      value={formData.licensingFee}
                       onChange={(e) => setFormData({ ...formData, licensingFee: parseFloat(e.target.value) || 0.50 })}
-                      className="pl-7 bg-background border-border" />
+                      className="pl-7 bg-background border-border"
+                    />
                   </div>
                   <p className="text-xs text-muted-foreground">Recommended: $1.50 - $5.00</p>
                 </div>
               )}
 
-              {/* Pricing Model */}
-              <div className="space-y-3">
-                <Label className="text-foreground">Pricing Model</Label>
-                <RadioGroup value={formData.pricingModel} onValueChange={(value) => setFormData({ ...formData, pricingModel: value })}>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="per-use" id="per-use" />
-                    <Label htmlFor="per-use" className="text-foreground cursor-pointer">
-                      {formData.isPublic ? 'Per-Use Royalty' : 'Free for Own Use'}
-                    </Label>
-                  </div>
-                </RadioGroup>
-              </div>
+              {/* Pricing Model — token only */}
+              {!isAuth && (
+                <div className="space-y-3">
+                  <Label className="text-foreground">Pricing Model</Label>
+                  <RadioGroup
+                    value={formData.pricingModel}
+                    onValueChange={(value) => setFormData({ ...formData, pricingModel: value })}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="per-use" id="per-use" />
+                      <Label htmlFor="per-use" className="text-foreground cursor-pointer">
+                        {formData.isPublic ? 'Per-Use Royalty' : 'Free for Own Use'}
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+              )}
 
               {/* Submit */}
               <div className="relative">
@@ -404,7 +572,11 @@ function UploadIPInner() {
                     onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
                 )}
                 <Button type="submit" className="w-full bg-primary text-primary-foreground" disabled={isLoading}>
-                  {isLoading ? 'Processing...' : 'Submit for Review'}
+                  {isLoading
+                    ? 'Processing...'
+                    : isAuth
+                      ? 'Mint Authentication Record'
+                      : 'Submit for Review'}
                 </Button>
               </div>
 

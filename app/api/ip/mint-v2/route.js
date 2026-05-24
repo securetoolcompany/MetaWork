@@ -47,7 +47,8 @@ export async function POST(request) {
     const body = await request.json();
 
     const { 
-      name, 
+      name,
+      assetType,
       description, 
       category, 
       image: imageCid, 
@@ -163,7 +164,8 @@ export async function POST(request) {
 
     const ipAsset = {
       id: ipAssetId, 
-      name, 
+      name,
+      assetType: assetType || 'token',
       description, 
       category,
       imageUrl: imageUrl.replace("ipfs://", `${process.env.PINATA_GATEWAY}/ipfs/`),
@@ -223,8 +225,10 @@ export async function PUT(request) {
       }    
     
     if (step === "confirm_nft") {
-      // 1. Submit the signed NFT Mint transaction
-      const { txid } = await algodClient.sendRawTransaction(new Uint8Array(Buffer.from(signedTxn, "base64"))).do();
+      const txnBytes = signedTxns?.[0] ?? signedTxn; // accept both for safety
+      const { txid } = await algodClient.sendRawTransaction(
+        new Uint8Array(Buffer.from(txnBytes, "base64"))
+      ).do();
       const confirmed = await waitForConfirmation(txid, 10);
       const nftAssetId = confirmed["asset-index"]    // v2 style
       ?? confirmed["created-asset-index"]           // v2 alt
