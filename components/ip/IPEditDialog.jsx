@@ -588,7 +588,7 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, onSaved, tut
             )}
 
 
-            {/* ── On-Chain Asset IDs ───────────────────────── */}
+            {/* ── On-Chain Assets ───────────────────────── */}
             {hasOnChain && (
               <Card className="border-border bg-card">
                 <CardHeader className="pb-3">
@@ -624,6 +624,19 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, onSaved, tut
                       <span className="font-mono text-xs text-muted-foreground" title={ipAsset.ownerWallet}>
                         {ipAsset.ownerWallet.slice(0, 6)}…{ipAsset.ownerWallet.slice(-4)}
                       </span>
+                    </div>
+                  )}
+                  {ipAsset.imageUrl && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Source File</span>
+                      <a
+                        href={ipAsset.imageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-500 hover:underline text-xs"
+                      >
+                        Open File <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
                   )}
                 </CardContent>
