@@ -13,7 +13,6 @@ import { Upload, Info, Globe, Lock, Plus, Trash2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
 import { useWallet } from '@/lib/WalletContext';
 import { useAuth } from '@/lib/AuthContext';
 import InsufficientCreditsModal from '@/components/credits/InsufficientCreditsModal';
@@ -37,12 +36,9 @@ export default function UploadIPPage() {
 
 function UploadIPInner() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const isTutorial = searchParams.get('tutorial') === 'true';
   const { accountAddress, signTransactionGroup } = useWallet();
   const { getAuthHeader } = useAuth();
 
-  // 1 = Details, 2 = Stakeholders
   const [step, setStep] = useState(1);
 
   const [formData, setFormData] = useState({
@@ -56,7 +52,6 @@ function UploadIPInner() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [charCount, setCharCount] = useState(0);
-  const [tutorialStep, setTutorialStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState({ type: true, style: false, usage: false, theme: false });
@@ -65,11 +60,6 @@ function UploadIPInner() {
     { address: '', percentage: 80, name: 'Creator' }
   ]);
 
-  useEffect(() => {
-    if (isTutorial) setTutorialStep(1);
-  }, [isTutorial]);
-
-  // Pre-fill first stakeholder address once wallet connects
   useEffect(() => {
     if (accountAddress) {
       setStakeholders(prev =>
@@ -104,7 +94,6 @@ function UploadIPInner() {
     const reader = new FileReader();
     reader.onloadend = () => setPreview(reader.result);
     reader.readAsDataURL(selectedFile);
-    if (tutorialStep === 4) setTimeout(() => setTutorialStep(5), 500);
   };
 
   const handleDescriptionChange = (e) => {
@@ -115,7 +104,6 @@ function UploadIPInner() {
     }
   };
 
-  // Step 1 → Step 2 validation
   const handleNextStep = (e) => {
     e.preventDefault();
     if (!formData.name || formData.category.length === 0 || !file) {
@@ -126,7 +114,6 @@ function UploadIPInner() {
       toast.error('Wallet not connected', { description: 'Please connect your Pera wallet first.' });
       return;
     }
-    // Ensure first stakeholder has creator wallet
     setStakeholders(prev =>
       prev.map((s, i) => i === 0 ? { ...s, address: s.address || accountAddress } : s)
     );
@@ -171,7 +158,7 @@ function UploadIPInner() {
         licensable: formData.isPublic,
         licenseFeeUsd: formData.licensingFee,
         isPublic: formData.isPublic,
-        image: imageCid,                   // ← fixed: was pinataJson.ipfsHash
+        image: imageCid,
         stakeholders: validStakeholders,
       };
 
@@ -196,14 +183,14 @@ function UploadIPInner() {
         body: JSON.stringify({
           step: 'confirm_nft',
           ipAssetId: data1.ipAssetId,
-          signedTxn: Buffer.from(signedNft[0]).toString('base64'),  // ← fixed: singular string
+          signedTxn: Buffer.from(signedNft[0]).toString('base64'),
         }, bigintReplacer),
       });
       if (!res2.ok) throw new Error((await res2.json()).error);
       const data2 = await res2.json();
 
       const poolTxns = data2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
-      const signedPool = await signTransactionGroup(poolTxns);  // ← fixed: no extra wrapping
+      const signedPool = await signTransactionGroup(poolTxns);
       if (!signedPool?.length) throw new Error('Pool signing cancelled');
 
       const res3 = await fetch('/api/ip/mint-v2', {
@@ -218,13 +205,6 @@ function UploadIPInner() {
       if (!res3.ok) throw new Error((await res3.json()).error);
 
       toast.success('IP Successfully Minted! 🎉', { id: toastId });
-
-      if (isTutorial && typeof window !== 'undefined') {
-        const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
-        completed['upload-ip'] = true;
-        localStorage.setItem('onboarding_completed', JSON.stringify(completed));
-        localStorage.removeItem('active_tutorial');
-      }
       setTimeout(() => router.push('/my-ip'), 1000);
     } catch (error) {
       console.error(error);
@@ -241,30 +221,6 @@ function UploadIPInner() {
     }
   };
 
-  const tutorialSteps = [
-    { id: 1, title: 'Welcome to IP Upload!', description: 'Let\'s upload your first IP asset. You can upload artwork, logos, patterns, and more!' },
-    { id: 2, title: 'Choose Privacy Option', description: 'Decide if you want to share your IP globally for licensing (earn royalties) or keep it private for your own use.' },
-    { id: 3, title: 'Enter IP Details', description: 'Give your IP a name and description. This helps others find and license your work if it\'s public.' },
-    { id: 4, title: 'Upload Your File', description: 'Click here to upload your IP file. Supported formats: PNG, JPG, SVG (max 10MB).' },
-    { id: 5, title: 'Set Categories & Fee', description: 'Choose categories and set your licensing fee if it\'s public.' },
-    { id: 6, title: 'Submit for Review', description: 'Click submit to add your IP! Public IPs need approval (24-48 hours), private ones are ready immediately.' },
-  ];
-
-  const handleTutorialComplete = () => {
-    setTutorialStep(0);
-    setTimeout(() => {
-      if (typeof window !== 'undefined') {
-        const completed = JSON.parse(localStorage.getItem('onboarding_completed') || '{}');
-        if (!completed['create-product']) {
-          toast('Want to learn more?', {
-            description: 'Try the Product Creation tutorial',
-            action: { label: 'Start Tutorial', onClick: () => router.push('/product-designer?tutorial=true') },
-          });
-        }
-      }
-    }, 2000);
-  };
-
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 p-4 md:p-8 flex items-center justify-center">
@@ -279,17 +235,11 @@ function UploadIPInner() {
           </CardHeader>
           <CardContent>
 
-            {/* ── STEP 1: Details ───────────────────────────────────── */}
+            {/* ── STEP 1: Details ── */}
             {step === 1 && (
               <form onSubmit={handleNextStep} className="space-y-6">
 
-                {/* Privacy Toggle */}
-                <div className="relative space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
-                  {tutorialStep === 2 && (
-                    <TutorialTooltip step={2} totalSteps={6} title={tutorialSteps[1].title} description={tutorialSteps[1].description}
-                      position="bottom" onNext={() => setTutorialStep(3)} onPrev={() => setTutorialStep(1)}
-                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                  )}
+                <div className="space-y-3 p-4 rounded-lg border-2 border-border bg-muted/30">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Label htmlFor="isPublic" className="text-base font-semibold">
@@ -317,20 +267,13 @@ function UploadIPInner() {
                   </p>
                 </div>
 
-                {/* IP Name */}
-                <div className="relative space-y-2">
-                  {tutorialStep === 3 && (
-                    <TutorialTooltip step={3} totalSteps={6} title={tutorialSteps[2].title} description={tutorialSteps[2].description}
-                      position="bottom" onNext={() => setTutorialStep(4)} onPrev={() => setTutorialStep(2)}
-                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                  )}
+                <div className="space-y-2">
                   <Label htmlFor="name" className="text-foreground">IP Name *</Label>
                   <Input id="name" placeholder="e.g., Tiger Mascot Logo" value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="bg-background border-border" required />
                 </div>
 
-                {/* Description */}
                 <div className="space-y-2">
                   <Label htmlFor="description" className="text-foreground">Description</Label>
                   <Textarea id="description" placeholder="Describe your IP and intended use..." value={formData.description}
@@ -338,39 +281,25 @@ function UploadIPInner() {
                   <p className="text-xs text-muted-foreground text-right">{charCount}/500</p>
                 </div>
 
-                {/* File Upload */}
-                <div className="relative space-y-2">
-                  {tutorialStep === 4 && (
-                    <TutorialTooltip step={4} totalSteps={6} title={tutorialSteps[3].title} description={tutorialSteps[3].description}
-                      position="top" onNext={() => setTutorialStep(5)} onPrev={() => setTutorialStep(3)}
-                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                  )}
+                <div className="space-y-2">
                   <Label className="text-foreground">File Upload *</Label>
-                  <div className="relative">
-                    <input type="file" id="file-upload" className="hidden" accept=".png,.jpg,.jpeg,.svg" onChange={handleFileChange} />
-                    <label htmlFor="file-upload"
-                      className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-border rounded-lg cursor-pointer bg-background hover:bg-accent/50 transition-colors">
-                      {preview ? (
-                        <img src={preview} alt="Preview" className="h-full object-contain" />
-                      ) : (
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                          <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
-                          <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                          <p className="text-xs text-muted-foreground">PNG, JPG, SVG (max 10MB)</p>
-                        </div>
-                      )}
-                    </label>
-                  </div>
+                  <input type="file" id="file-upload" className="hidden" accept=".png,.jpg,.jpeg,.svg" onChange={handleFileChange} />
+                  <label htmlFor="file-upload"
+                    className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-border rounded-lg cursor-pointer bg-background hover:bg-accent/50 transition-colors">
+                    {preview ? (
+                      <img src={preview} alt="Preview" className="h-full object-contain" />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
+                        <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                        <p className="text-xs text-muted-foreground">PNG, JPG, SVG (max 10MB)</p>
+                      </div>
+                    )}
+                  </label>
                   {file && <p className="text-sm text-muted-foreground">Selected: {file.name}</p>}
                 </div>
 
-                {/* Categories */}
-                <div className="relative space-y-2" id="ip-category-field">
-                  {tutorialStep === 5 && (
-                    <TutorialTooltip step={5} totalSteps={6} title={tutorialSteps[4].title} description={tutorialSteps[4].description}
-                      position="bottom" onNext={() => setTutorialStep(6)} onPrev={() => setTutorialStep(4)}
-                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                  )}
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-foreground">Categories * <span className="text-xs text-muted-foreground">(select all that apply)</span></Label>
                     {formData.category.length > 0 && (
@@ -423,7 +352,6 @@ function UploadIPInner() {
                   </div>
                 </div>
 
-                {/* Licensing Fee */}
                 {formData.isPublic && (
                   <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
                     <div className="flex items-center gap-2">
@@ -445,7 +373,6 @@ function UploadIPInner() {
                   </div>
                 )}
 
-                {/* Pricing Model */}
                 <div className="space-y-3">
                   <Label className="text-foreground">Pricing Model</Label>
                   <RadioGroup value={formData.pricingModel} onValueChange={(value) => setFormData({ ...formData, pricingModel: value })}>
@@ -464,11 +391,10 @@ function UploadIPInner() {
               </form>
             )}
 
-            {/* ── STEP 2: Stakeholders ──────────────────────────────── */}
+            {/* ── STEP 2: Stakeholders ── */}
             {step === 2 && (
               <form onSubmit={handleSubmit} className="space-y-6">
 
-                {/* Platform fee notice */}
                 <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg flex items-center justify-between text-sm">
                   <div>
                     <p className="font-semibold text-foreground">MetaWork Platform Fee</p>
@@ -477,7 +403,6 @@ function UploadIPInner() {
                   <Badge variant="secondary" className="text-base font-bold px-3">20%</Badge>
                 </div>
 
-                {/* Allocation meter */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Your allocations</span>
@@ -496,7 +421,6 @@ function UploadIPInner() {
                   )}
                 </div>
 
-                {/* Stakeholder rows */}
                 <div className="space-y-3">
                   {stakeholders.map((s, i) => (
                     <div key={i} className="flex gap-2 items-end border border-border p-3 rounded-lg bg-card">
@@ -514,9 +438,7 @@ function UploadIPInner() {
                       <div className="w-24 space-y-1">
                         <Label className="text-xs text-muted-foreground">Share %</Label>
                         <Input
-                          type="number"
-                          min="0"
-                          max="80"
+                          type="number" min="0" max="80"
                           value={s.percentage}
                           onChange={(e) => updateStakeholder(i, 'percentage', Number(e.target.value))}
                           className="bg-background border-border"
@@ -538,16 +460,12 @@ function UploadIPInner() {
                   <Plus className="w-4 h-4 mr-2" /> Add Stakeholder
                 </Button>
 
-                <div className="relative flex gap-3">
-                  {tutorialStep === 6 && (
-                    <TutorialTooltip step={6} totalSteps={6} title={tutorialSteps[5].title} description={tutorialSteps[5].description}
-                      position="top" onNext={() => setTutorialStep(0)} onPrev={() => setTutorialStep(5)}
-                      onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-                  )}
+                <div className="flex gap-3">
                   <Button type="button" variant="ghost" onClick={() => setStep(1)} className="flex-1">
                     ← Back
                   </Button>
-                  <Button type="submit" className="flex-1 bg-primary text-primary-foreground" disabled={isLoading || totalAllocated > 80}>
+                  <Button type="submit" className="flex-1 bg-primary text-primary-foreground"
+                    disabled={isLoading || totalAllocated > 80}>
                     {isLoading ? 'Processing...' : 'Confirm & Mint'}
                   </Button>
                 </div>
@@ -557,15 +475,6 @@ function UploadIPInner() {
           </CardContent>
         </Card>
       </div>
-
-      {tutorialStep === 1 && (
-        <div className="fixed inset-0 bg-black/50 z-40 flex items-center justify-center">
-          <div className="relative">
-            <TutorialTooltip step={1} totalSteps={6} title={tutorialSteps[0].title} description={tutorialSteps[0].description}
-              position="bottom" onNext={() => setTutorialStep(2)} onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
-          </div>
-        </div>
-      )}
       <InsufficientCreditsModal open={showCreditsModal} onClose={() => setShowCreditsModal(false)} />
     </div>
   );
