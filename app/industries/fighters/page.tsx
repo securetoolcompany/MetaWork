@@ -153,49 +153,106 @@ export default function FightersPage() {
               </Link>
             </div>
 
-            {/* Right: Live Fighter Card terminal mock-up */}
-            <div className="border border-amber-500/30 bg-zinc-950 overflow-hidden shadow-[0_0_40px_rgba(217,119,6,0.08)]">
-              <div className="bg-zinc-900 px-4 py-3 border-b border-zinc-800 flex justify-between items-center">
-                <div className="flex gap-2">
-                  <div className="h-3 w-3 rounded-full bg-red-500/40" />
-                  <div className="h-3 w-3 rounded-full bg-yellow-500/40" />
-                  <div className="h-3 w-3 rounded-full bg-green-500/40" />
+            {/* Right: Animated Trading Card Mock */}
+            <div className="relative mx-auto w-[300px] select-none">
+            {/* Ambient glow */}
+            <div className="absolute -inset-6 bg-amber-500/15 blur-3xl rounded-full pointer-events-none animate-pulse" />
+
+            {/* The Card */}
+            <div className="relative border-2 border-amber-500/60 bg-gradient-to-b from-zinc-800 to-zinc-950 shadow-[0_0_60px_rgba(217,119,6,0.25)] overflow-hidden">
+
+                {/* Card Header Bar */}
+                <div className="bg-gradient-to-r from-red-900/80 to-zinc-900 px-4 py-2 flex justify-between items-center border-b border-amber-500/30">
+                <span className="text-[10px] font-mono text-amber-400 tracking-widest">METAWORK /// FIGHTER</span>
+                <span className="text-[10px] font-mono text-zinc-500">#001 / 500</span>
                 </div>
-                <span className="text-[10px] font-mono text-amber-400">/fighter-card/APEX_RIVERA_001</span>
-              </div>
-              <div className="p-6 font-mono text-sm space-y-3">
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">CARD_HOLDER:</span>
-                  <span className="text-amber-400 font-bold">"Alex 'The Apex' Rivera" (PRO | -155)</span>
+
+                {/* Animated Fighter Stage */}
+                <div className="relative bg-gradient-to-b from-zinc-900 via-red-950/20 to-zinc-950 overflow-hidden" style={{ height: '260px' }}>
+
+                {/* Spotlight */}
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[180px] h-full pointer-events-none"
+                    style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(251,191,36,0.07) 0%, transparent 70%)' }} />
+
+                {/* Fighter GIF */}
+                <img
+                    src="https://media4.giphy.com/media/aUXaMAOw65wd0qHPJL/giphy.gif"
+                    alt="Fighter shadowboxing"
+                    width={260}
+                    height={260}
+                    loading="lazy"
+                    className="absolute inset-0 w-full h-full object-cover object-center"
+                    style={{ mixBlendMode: 'lighten' }}
+                />
+
+                {/* Bottom fade into card body */}
+                <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-zinc-950 to-transparent pointer-events-none" />
+
+                {/* Name Overlay */}
+                <div className="absolute bottom-0 left-0 right-0 px-4 pb-3">
+                    <p className="text-lg font-black tracking-tight text-white leading-none">ALEX "THE APEX"</p>
+                    <p className="text-sm font-bold text-red-400 tracking-widest">RIVERA · LIGHTWEIGHT</p>
                 </div>
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">RECORD:</span>
-                  <span className="text-emerald-400">14W - 2L - 1D</span>
+
                 </div>
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">NEXT_FIGHT:</span>
-                  <span className="text-zinc-300">July 19 • Main Card • Title Eliminator</span>
+
+                {/* W / L / D Record Bar */}
+                <div className="grid grid-cols-3 border-t border-amber-500/30">
+                {[
+                    { label: 'WIN',  value: '14', color: 'text-emerald-400' },
+                    { label: 'LOSS', value: '2',  color: 'text-red-400' },
+                    { label: 'DRAW', value: '1',  color: 'text-zinc-400' },
+                ].map(({ label, value, color }) => (
+                    <div key={label} className="flex flex-col items-center py-3 border-r border-zinc-800 last:border-0">
+                    <span className={`text-2xl font-black ${color}`}>{value}</span>
+                    <span className="text-[9px] font-mono text-zinc-500 tracking-widest">{label}</span>
+                    </div>
+                ))}
                 </div>
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">CARD_RARITY:</span>
-                  <span className="text-amber-400">[GOLD] 1 of 500 minted</span>
+
+                {/* Fight Stats — game card style */}
+                <div className="px-4 py-3 space-y-2.5 border-t border-zinc-800">
+
+                {/* Stat bars */}
+                {[
+                    { label: 'STRIKING ACC.',   value: 78, display: '78%',  color: '#f59e0b' },
+                    { label: 'TAKEDOWN DEF.',   value: 91, display: '91%',  color: '#10b981' },
+                    { label: 'KO / TKO',        value: 57, display: '8',    color: '#ef4444' },
+                    { label: 'SUBMISSIONS',     value: 28, display: '4',    color: '#a78bfa' },
+                    { label: 'AVG. FIGHT TIME', value: 62, display: '2:47', color: '#60a5fa' },
+                ].map(({ label, value, display, color }) => (
+                    <div key={label}>
+                    <div className="flex justify-between items-center mb-1">
+                        <span className="text-[9px] font-mono text-zinc-500 tracking-widest">{label}</span>
+                        <span className="text-[11px] font-black" style={{ color }}>{display}</span>
+                    </div>
+                    <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
+                        <div
+                        className="h-full rounded-full"
+                        style={{
+                            width: `${value}%`,
+                            background: color,
+                            boxShadow: `0 0 6px ${color}`,
+                        }}
+                        />
+                    </div>
+                    </div>
+                ))}
+
                 </div>
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">TOTAL_HOLDERS:</span>
-                  <span className="text-zinc-300">487 fans</span>
+
+                {/* Card Footer */}
+                <div className="bg-gradient-to-r from-red-900/40 to-zinc-900/60 px-4 py-2 flex justify-between items-center border-t border-amber-500/20">
+                <span className="text-[9px] font-mono text-amber-500/70 tracking-widest">GOLD TIER</span>
+                <div className="flex gap-1">
+                    {[...Array(5)].map((_, i) => (
+                    <div key={i} className={`h-1.5 w-1.5 rounded-full ${i < 4 ? 'bg-amber-400' : 'bg-zinc-700'}`} />
+                    ))}
                 </div>
-                <div className="flex justify-between border-b border-zinc-800 pb-2">
-                  <span className="text-zinc-500">REVENUE_THIS_MONTH:</span>
-                  <span className="text-emerald-400">$3,240.00 USDC</span>
+                <span className="text-[9px] font-mono text-zinc-500">METAWORK.IO</span>
                 </div>
-                <div className="pt-2 text-xs text-zinc-400">
-                  <p className="text-amber-400 mb-2">EXCLUSIVE_CONTENT_FEED &gt;</p>
-                  <p>&gt; [VIDEO] Week 6 Camp: Sparring breakdown — 3 days ago</p>
-                  <p>&gt; [TIP] Cutting weight without losing power: my full protocol</p>
-                  <p>&gt; [AUDIO] Original walkout track — holder preview, 48hrs only</p>
-                  <p className="text-emerald-400">&gt; [DROP] Fight Week merch unlock — holders only, live now</p>
-                </div>
-              </div>
+
+            </div>
             </div>
           </div>
         </div>
