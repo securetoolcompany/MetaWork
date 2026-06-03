@@ -29,9 +29,9 @@ export default function FightersPage() {
             </div>
 
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-              Built for fighters.<br />
+              Business tools for<br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-orange-500">
-                Not for promoters.
+                Combat athletes.
               </span>
             </h1>
 
@@ -44,7 +44,7 @@ export default function FightersPage() {
               MetaWork changes that. Sell your merch. Own your highlights.
               Pay your whole team on fight night — automatically.
               Build a fanbase that pays you between fights.
-              <span className="text-red-400"> No promoter required.</span>
+              <span className="text-red-400"> Your career. Your terms.</span>
             </p>
 
             <div className="flex gap-4">
