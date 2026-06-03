@@ -16,37 +16,63 @@ export default function FightersPage() {
           ============================================================ */}
       <section className="relative px-8 pt-24 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] bg-red-500/6 blur-[120px] rounded-full pointer-events-none" />
-        <div className="relative z-10 max-w-4xl">
-          <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 mb-8">
-            <Link href="/industries" className="hover:text-red-400 transition-colors">INDUSTRIES</Link>
-            <ChevronRight className="h-3 w-3" />
-            <span className="text-red-400">FIGHTER_DEPLOYMENT_MODULE</span>
-          </div>
-          <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-            Built for fighters.<br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-orange-500">
-              Not for promoters.
-            </span>
-          </h1>
+        
+        {/* TWO COLUMN GRID */}
+        <div className="relative z-10 grid lg:grid-cols-2 gap-12 items-center">
 
-          <p className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-2xl">
-            You train twice a day. You cut weight. You take the fights nobody else will take. 
-            And at the end of the night, someone else walks away with most of the money.
-          </p>
+          {/* Left: Copy */}
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 mb-8">
+              <Link href="/industries" className="hover:text-red-400 transition-colors">INDUSTRIES</Link>
+              <ChevronRight className="h-3 w-3" />
+              <span className="text-red-400">FIGHTER_DEPLOYMENT_MODULE</span>
+            </div>
 
-          <p className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-2xl">
-            MetaWork changes that. Sell your merch. Own your highlights. 
-            Pay your whole team on fight night — automatically. 
-            Build a fanbase that pays you between fights.
-            <span className="text-red-400"> No promoter required.</span>
-          </p>
-          <div className="flex gap-4">
-            <Link href="/register">
-              <Button size="lg" className="h-12 px-8 bg-red-600 hover:bg-red-700 text-white rounded-none font-mono shadow-[0_0_20px_rgba(220,38,38,0.2)]">
-                <Terminal className="mr-2 h-4 w-4" /> Initialize Fighter Aisle
-              </Button>
-            </Link>
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
+              Built for fighters.<br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-orange-500">
+                Not for promoters.
+              </span>
+            </h1>
+
+            <p className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-2xl">
+              You train twice a day. You cut weight. You take the fights nobody else will take.
+              And at the end of the night, someone else walks away with most of the money.
+            </p>
+
+            <p className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-2xl">
+              MetaWork changes that. Sell your merch. Own your highlights.
+              Pay your whole team on fight night — automatically.
+              Build a fanbase that pays you between fights.
+              <span className="text-red-400"> No promoter required.</span>
+            </p>
+
+            <div className="flex gap-4">
+              <Link href="/register">
+                <Button size="lg" className="h-12 px-8 bg-red-600 hover:bg-red-700 text-white rounded-none font-mono shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                  <Terminal className="mr-2 h-4 w-4" /> Initialize Fighter Aisle
+                </Button>
+              </Link>
+            </div>
           </div>
+
+          {/* Right: Hero Image */}
+          <div className="relative hidden lg:flex items-center justify-center">
+            <div className="absolute -inset-4 bg-red-500/10 blur-3xl rounded-full pointer-events-none" />
+            <img
+              src="/images/fighter-hero.png"
+              alt="Fighter in the octagon"
+              width={560}
+              height={660}
+              loading="eager"
+              className="relative z-10 w-full h-full object-cover object-top"
+              style={{
+                maskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+              }}
+            />
+          </div>
+
         </div>
       </section>
 
