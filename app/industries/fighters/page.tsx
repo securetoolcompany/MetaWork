@@ -14,7 +14,7 @@ export default function FightersPage() {
       {/* ============================================================
           HERO SECTION
           ============================================================ */}
-      <section className="relative px-8 pt-24 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
+      <section className="relative px-8 pt-4 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] bg-red-500/6 blur-[120px] rounded-full pointer-events-none" />
         
         {/* TWO COLUMN GRID */}
