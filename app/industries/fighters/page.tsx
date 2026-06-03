@@ -23,15 +23,22 @@ export default function FightersPage() {
             <span className="text-red-400">FIGHTER_DEPLOYMENT_MODULE</span>
           </div>
           <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-            Your brand. Your purse. <br />
+            Built for fighters.<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-orange-500">
-              Your legacy. On-chain.
+              Not for promoters.
             </span>
           </h1>
-          <p className="text-xl text-zinc-400 leading-relaxed font-light mb-8 max-w-2xl">
-            Whether you&apos;re a regional amateur or a world-ranked pro, MetaWork is the first 
-            platform built specifically for fighters. Tokenize your IP, pay your whole team 
-            transparently, sell merch to your fans, and build a brand that outlasts every fight card.
+
+          <p className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-2xl">
+            You train twice a day. You cut weight. You take the fights nobody else will take. 
+            And at the end of the night, someone else walks away with most of the money.
+          </p>
+
+          <p className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-2xl">
+            MetaWork changes that. Sell your merch. Own your highlights. 
+            Pay your whole team on fight night — automatically. 
+            Build a fanbase that pays you between fights.
+            <span className="text-red-400"> No promoter required.</span>
           </p>
           <div className="flex gap-4">
             <Link href="/register">
