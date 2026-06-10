@@ -29,9 +29,9 @@ export default function FightersPage() {
             </div>
 
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-              Business tools for<br />
+              Your talent.<br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-orange-500">
-                Combat athletes.
+                Our tools.
               </span>
             </h1>
 
