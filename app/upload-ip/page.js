@@ -17,68 +17,10 @@ import TutorialTooltip from '@/components/onboarding/TutorialTooltip';
 import { useWallet } from '@/lib/WalletContext';
 import { useAuth } from '@/lib/AuthContext';
 import InsufficientCreditsModal from '@/components/credits/InsufficientCreditsModal';
+import { SUPER_CATEGORY_GROUPS } from '@/lib/ipCategories';
+import CategoryPicker from '@/components/layout/CategoryPicker';
 
 const bigintReplacer = (_key, value) => typeof value === 'bigint' ? value.toString() : value;
-
-// ── Tokenization category taxonomy ───────────────────────────────────────────
-export const IP_CATEGORY_GROUPS = [
-  { id: 'type',  icon: '📦', label: 'Asset Type',   options: ['Illustration', 'Logo & Icon', 'Pattern & Texture', 'Typography', '3D Model', 'Photography'] },
-  { id: 'style', icon: '✨', label: 'Visual Style',  options: ['Anime & Manga', 'Cyberpunk', 'Minimalist', 'Vintage & Retro', 'Street Art', 'Realistic', 'Cartoon'] },
-  { id: 'usage', icon: '🎯', label: 'Best For',      options: ['Merch Designs', 'Social Media', 'Game Assets', 'Apparel Print', 'Brand Identity'] },
-  { id: 'theme', icon: '🌌', label: 'Theme',         options: ['Esports & Gaming', 'Nature & Wildlife', 'Sci-Fi & Fantasy', 'Spiritual', 'Corporate'] },
-];
-
-// ── Authentication document category taxonomy ─────────────────────────────────
-export const AUTH_CATEGORY_GROUPS = [
-  {
-    id: 'contracts',
-    icon: '📝',
-    label: 'Contracts & Agreements',
-    options: ['Service Level Agreement (SLA)', 'NDA / Confidentiality Agreement', 'Employment Contract', 'Partnership Agreement', 'Freelance / Work-for-Hire', 'Lease / Rental Agreement', 'Purchase Agreement'],
-  },
-  {
-    id: 'credentials',
-    icon: '🎓',
-    label: 'Certificates & Diplomas',
-    options: ['High School Diploma', 'College / University Degree', 'Professional Certification', 'Trade / Vocational Certificate', 'Online Course Completion', 'Continuing Education Credit'],
-  },
-  {
-    id: 'martial',
-    icon: '🥋',
-    label: 'Rank & Belt Progression',
-    options: ['Brazilian Jiu-Jitsu Belt', 'Judo Rank', 'Karate / Taekwondo Belt', 'Boxing / Muay Thai Level', 'Kendo / Iaido Rank', 'Other Martial Arts Rank'],
-  },
-  {
-    id: 'property',
-    icon: '🏠',
-    label: 'Property & Ownership',
-    options: ['Real Estate Deed', 'Vehicle Title', 'Patent / IP Registration', 'Trademark Registration', 'Copyright Registration'],
-  },
-  {
-    id: 'licenses',
-    icon: '🪪',
-    label: 'Professional Licenses',
-    options: ['Medical / Healthcare License', 'Legal / Bar License', 'Real Estate License', 'Contractor / Trade License', 'Financial / Securities License', 'Driver / Operator License'],
-  },
-  {
-    id: 'awards',
-    icon: '🏆',
-    label: 'Awards & Recognition',
-    options: ['Competition Award', 'Academic Honor / Dean\'s List', 'Employee Recognition', 'Industry Award', 'Community / Civic Award'],
-  },
-  {
-    id: 'medical',
-    icon: '🏥',
-    label: 'Medical & Health',
-    options: ['Vaccination Record', 'Medical History Summary', 'Lab / Test Results', 'Prescription Record', 'Insurance Document'],
-  },
-  {
-    id: 'other',
-    icon: '📄',
-    label: 'Other Documents',
-    options: ['Government ID / Passport', 'Birth / Death Certificate', 'Court Order / Judgment', 'Military / Service Record', 'Other Official Document'],
-  },
-];
 
 export default function UploadIPPage() {
   return (
@@ -100,7 +42,7 @@ function UploadIPInner() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    category: [],   // always an array; joined to string on submit
+    category: '',
     pricingModel: 'per-use',
     isPublic: isAuth ? false : true,
     licensingFee: 2.50,
@@ -111,11 +53,6 @@ function UploadIPInner() {
   const [tutorialStep, setTutorialStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
-
-  // Expand first group by default for both modes
-  const defaultTokenExpanded = { type: true, style: false, usage: false, theme: false };
-  const defaultAuthExpanded = Object.fromEntries(AUTH_CATEGORY_GROUPS.map((g, i) => [g.id, i === 0]));
-  const [expandedGroups, setExpandedGroups] = useState(isAuth ? defaultAuthExpanded : defaultTokenExpanded);
 
   const [stakeholders, setStakeholders] = useState([
     { address: '', percentage: 80, name: 'Creator' },
@@ -136,15 +73,6 @@ function UploadIPInner() {
   };
 
   const totalAllocated = stakeholders.reduce((sum, s) => sum + (Number(s.percentage) || 0), 0);
-
-  const toggleCategory = (val) => {
-    setFormData(prev => ({
-      ...prev,
-      category: prev.category.includes(val)
-        ? prev.category.filter(c => c !== val)
-        : [...prev.category, val],
-    }));
-  };
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -172,7 +100,7 @@ function UploadIPInner() {
   // Token mode: advance to step 2
   const handleNextStep = (e) => {
     e.preventDefault();
-    if (!formData.name || formData.category.length === 0 || !file) {
+    if (!formData.name || !formData.category || !file) {
       toast.error('Missing fields', { description: 'Please fill in name, at least one category, and upload a file.' });
       return;
     }
@@ -225,7 +153,7 @@ function UploadIPInner() {
         walletAddress: accountAddress,
         name: formData.name,
         description: formData.description,
-        category: formData.category.join(','),
+        category: formData.category,
         assetType: isAuth ? 'auth' : 'token',          // ← FIX #1: routes to correct tab
         licensable: isAuth ? false : formData.isPublic,
         licenseFeeUsd: isAuth ? 0 : formData.licensingFee,
@@ -307,85 +235,6 @@ function UploadIPInner() {
       setIsLoading(false);
     }
   };
-
-  // ── Shared category accordion (used by both modes) ────────────────────────
-  const categoryGroups = isAuth ? AUTH_CATEGORY_GROUPS : IP_CATEGORY_GROUPS;
-
-  const CategoryAccordion = () => (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label className="text-foreground">
-          {isAuth ? 'Document Type *' : 'Categories *'}
-          <span className="text-xs text-muted-foreground ml-1">(select all that apply)</span>
-        </Label>
-        {formData.category.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setFormData({ ...formData, category: [] })}
-            className="text-xs text-muted-foreground hover:text-destructive transition-colors"
-          >
-            Clear all
-          </button>
-        )}
-      </div>
-
-      {formData.category.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {formData.category.map(c => (
-            <Badge
-              key={c}
-              variant="secondary"
-              className="cursor-pointer hover:bg-destructive/20 text-xs"
-              onClick={() => toggleCategory(c)}
-            >
-              {c} ×
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      <div className="rounded-md border border-border overflow-hidden">
-        {categoryGroups.map((group) => (
-          <div key={group.id} className="border-b border-border last:border-b-0">
-            <button
-              type="button"
-              onClick={() => setExpandedGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }))}
-              className="w-full flex items-center justify-between px-3 py-2.5 bg-muted/30 hover:bg-muted/60 transition-colors"
-            >
-              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <span>{group.icon}</span>
-                <span>{group.label}</span>
-                {formData.category.filter(c => group.options.includes(c)).length > 0 && (
-                  <Badge variant="default" className="text-[10px] h-4 px-1.5 py-0">
-                    {formData.category.filter(c => group.options.includes(c)).length}
-                  </Badge>
-                )}
-              </span>
-              <span className={`text-muted-foreground text-xs transition-transform inline-block ${expandedGroups[group.id] ? 'rotate-180' : ''}`}>▾</span>
-            </button>
-            {expandedGroups[group.id] && (
-              <div className="px-3 py-2.5 grid grid-cols-2 gap-1.5">
-                {group.options.map(opt => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => toggleCategory(opt)}
-                    className={`rounded border px-2 py-1.5 text-xs font-medium text-left truncate transition-colors
-                      ${formData.category.includes(opt)
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
-                    title={opt}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 
   const tutorialSteps = [
     { id: 1, title: 'Welcome to IP Upload!', description: 'Let\'s upload your first IP asset. You can upload artwork, logos, patterns, and more!' },
@@ -545,7 +394,11 @@ function UploadIPInner() {
             position="bottom" onNext={() => setTutorialStep(6)} onPrev={() => setTutorialStep(4)}
             onSkip={() => setTutorialStep(0)} onComplete={handleTutorialComplete} />
         )}
-        <CategoryAccordion />
+        <CategoryPicker
+          value={formData.category.join ? formData.category.join(',') : formData.category}
+          onChange={v => setFormData({ ...formData, category: v })}
+          superGroups={SUPER_CATEGORY_GROUPS}
+        />
       </div>
 
       {/* Licensing Fee (token + public only) */}

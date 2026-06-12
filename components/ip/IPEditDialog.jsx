@@ -139,8 +139,10 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, onSaved, tut
     }
 
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`/api/ip/${ipAsset._id || ipAsset.id}`, {
+      const token = document.cookie
+        .split('; ')
+        .find(row => row.startsWith('auth_token='))
+        ?.split('=')[1];      const res = await fetch(`/api/ip/${ipAsset._id || ipAsset.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -588,7 +590,7 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, onSaved, tut
             )}
 
 
-            {/* ── On-Chain Assets ───────────────────────── */}
+            {/* ── On-Chain Asset IDs ───────────────────────── */}
             {hasOnChain && (
               <Card className="border-border bg-card">
                 <CardHeader className="pb-3">
@@ -624,19 +626,6 @@ export default function IPEditDialog({ ipAsset, open, onOpenChange, onSaved, tut
                       <span className="font-mono text-xs text-muted-foreground" title={ipAsset.ownerWallet}>
                         {ipAsset.ownerWallet.slice(0, 6)}…{ipAsset.ownerWallet.slice(-4)}
                       </span>
-                    </div>
-                  )}
-                  {ipAsset.imageUrl && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Source File</span>
-                      <a
-                        href={ipAsset.imageUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-500 hover:underline text-xs"
-                      >
-                        Open File <ExternalLink className="h-3 w-3" />
-                      </a>
                     </div>
                   )}
                 </CardContent>
