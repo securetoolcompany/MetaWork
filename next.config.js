@@ -4,53 +4,49 @@ const nextConfig = {
   images: {
     unoptimized: true,
     remotePatterns: [
-      // ... existing patterns
-      {
-        protocol: 'https',
-        hostname: 'files.cdn.printful.com',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.printful.com',
-        pathname: '/**',
-      },
-    ],
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'securemetawork.com',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.cloudinary.com',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'placehold.co',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.unsplash.com',
-        pathname: '/**',
-      },
+      { protocol: 'https', hostname: 'securemetawork.com', pathname: '/**' },
+      { protocol: 'https', hostname: 'metawork.tools', pathname: '/**' },
+      { protocol: 'https', hostname: 'files.cdn.printful.com', pathname: '/**' },
+      { protocol: 'https', hostname: '*.printful.com', pathname: '/**' },
+      { protocol: 'https', hostname: '*.cloudinary.com', pathname: '/**' },
+      { protocol: 'https', hostname: 'placehold.co', pathname: '/**' },
+      { protocol: 'https', hostname: '*.unsplash.com', pathname: '/**' },
     ],
   },
-  serverExternalPackages: ['mongodb'],  // Moved from experimental
-  turbopack: {},  // Enables Turbopack cleanly
+  serverExternalPackages: ['mongodb'],
+  turbopack: {},
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'securemetawork.com' }],
+        destination: 'https://metawork.tools/:path*',
+        permanent: true,
+      },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.securemetawork.com' }],
+        destination: 'https://metawork.tools/:path*',
+        permanent: true,
+      },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.metawork.tools' }],
+        destination: 'https://metawork.tools/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
-        source: "/(.*)",
+        source: '/(.*)',
         headers: [
-          { key: "X-Frame-Options", value: "ALLOWALL" },
-          { key: "Content-Security-Policy", value: "frame-ancestors *;" },
-          { key: "Access-Control-Allow-Origin", value: process.env.CORS_ORIGINS || "*" },
-          { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, DELETE, OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "*" },
+          { key: 'X-Frame-Options', value: 'ALLOWALL' },
+          { key: 'Content-Security-Policy', value: 'frame-ancestors *;' },
+          { key: 'Access-Control-Allow-Origin', value: process.env.CORS_ORIGINS || '*' },
+          { key: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, DELETE, OPTIONS' },
+          { key: 'Access-Control-Allow-Headers', value: '*' },
         ],
       },
     ];
