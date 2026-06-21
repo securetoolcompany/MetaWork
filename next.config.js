@@ -1,4 +1,4 @@
-/** @type {import('next').NextConfig} */
+/** @type {import('next').NextConfig} commit */
 const nextConfig = {
   output: 'standalone',
   images: {
