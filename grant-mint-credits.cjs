@@ -7,7 +7,7 @@
 const { MongoClient } = require('mongodb');
 require('dotenv').config({ path: '.env.local' });
 
-const TARGET_EMAIL  = 'ekehcherechi3@gmail.com';
+const TARGET_EMAIL  = 'udoh.mfon07@gmail.com';
 const CREDITS_TO_ADD = 100;
 
 async function grantCredits() {
