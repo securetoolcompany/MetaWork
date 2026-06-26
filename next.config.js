@@ -18,6 +18,11 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/user_aisle/boxing-fit-university-aisle/:path*',
+        destination: 'https://metawork.tools/aisle/boxing-fit-university',
+        permanent: true,
+      },      
+      {
         source: '/:path*',
         has: [{ type: 'host', value: 'securemetawork.com' }],
         destination: 'https://metawork.tools/:path*',
