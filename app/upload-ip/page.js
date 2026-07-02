@@ -151,7 +151,7 @@ function UploadIPInner() {
       if (!res1.ok) throw new Error(step1.error || 'Deployment failed');
 
       toast.loading('Sign NFT Mint Transaction...', { id: toastId });
-      const signedNft = await signTransactionGroup([[new Uint8Array(Buffer.from(step1.transaction, 'base64'))]]);
+      const signedNft = await signTransactionGroup([new Uint8Array(Buffer.from(step1.transaction, 'base64'))]);
       if (!signedNft || signedNft.length === 0) throw new Error('NFT signing cancelled');
 
       toast.loading('Confirming NFT on chain...', { id: toastId });
@@ -165,7 +165,7 @@ function UploadIPInner() {
 
       toast.loading(`Sign ${step2.transactions.length} transactions to launch pool...`, { id: toastId });
       const poolTxns = step2.transactions.map(t => new Uint8Array(Buffer.from(t, 'base64')));
-      const signedPool = await signTransactionGroup([poolTxns]);
+      const signedPool = await signTransactionGroup(poolTxns);
       if (!signedPool || signedPool.length === 0) throw new Error('Pool setup signing cancelled');
 
       toast.loading('Finalizing Revenue Pool...', { id: toastId });
