@@ -241,7 +241,13 @@ function LoginInner() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
+                  {/* ↓ Only change: label row becomes flex justify-between */}
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="login-password">Password</Label>
+                    <a href="/forgot-password" className="text-sm text-primary hover:underline">
+                      Forgot password?
+                    </a>
+                  </div>
                   <div className="relative">
                     <Input
                       id="login-password"
