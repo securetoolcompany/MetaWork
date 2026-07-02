@@ -65,20 +65,18 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
     const id = safeId(featuredItem);
     if (!id) return;
 
-    // Fire-and-forget POST to increment
-    fetch(`/api/products/${id}`, { method: 'POST' })
+    const isIP = featuredType === 'ip';
+    const endpoint = isIP ? `/api/ip-assets/${id}` : `/api/products/${id}`;
+
+    fetch(endpoint, { method: 'POST' })
       .then(r => r.json())
-      .then(() => {
-        // Re-fetch the updated count
-        return fetch(`/api/products/${id}`);
-      })
+      .then(() => fetch(endpoint))
       .then(r => r.json())
       .then(data => {
-        if (data?.product?.viewCount !== undefined) {
-          setLiveViewCount(data.product.viewCount);
-        }
+        if (data?.product?.viewCount !== undefined) setLiveViewCount(data.product.viewCount);
+        if (data?.ipAsset?.viewCount !== undefined) setLiveViewCount(data.ipAsset.viewCount);
       })
-      .catch(() => {}); // fire-and-forget, never block render
+      .catch(() => {});
   }, [safeId(featuredItem)]);
 
   return (
@@ -151,7 +149,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                           <Eye className="w-3 h-3 md:w-4 md:h-4 text-sky-400" />
                         </div>
                         <span className="text-[9px] md:text-[11px] font-black text-white uppercase tracking-wider md:tracking-widest">
-                          {formatStat(liveviewCount)} Views
+                          {formatStat(liveViewCount)} Views
                         </span>
                     </div>
                   </div>

@@ -98,10 +98,6 @@ const avgPrice =
     : 0;
 ipAsset.avgProductPrice = avgPrice;
 
-// Get view count (placeholder)
-ipAsset.viewCount =
-  ipAsset.viewCount || Math.floor(products.length * 12.5);
-
     return NextResponse.json({
       success: true,
       ipAsset,
@@ -112,6 +108,37 @@ ipAsset.viewCount =
 
   } catch (error) {
     console.error("GET IP Error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(request, { params }) {
+  try {
+    const { id } = await params;
+    const { db } = await connectToDatabase();
+
+    const matchQuery = {
+      $or: [{ id: id }, { revenueTokenAssetId: parseInt(id) || -1 }]
+    };
+    if (ObjectId.isValid(id)) {
+      matchQuery.$or.push({ _id: new ObjectId(id) });
+    }
+
+    const result = await db.collection('ip_assets').updateOne(
+      matchQuery,
+      {
+        $inc: { viewCount: 1 },
+        $set: { updatedAt: new Date() },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json({ success: false, error: 'IP asset not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('❌ POST viewCount Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
