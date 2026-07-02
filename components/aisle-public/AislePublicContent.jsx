@@ -114,14 +114,14 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                   </div>
                 </div>
 
-                {/*<div className="flex flex-col space-y-6 md:space-y-8 px-2 md:px-4">
+                <div className="flex flex-col space-y-6 md:space-y-8 px-2 md:px-4">
                   <div className="flex flex-wrap justify-center md:justify-start gap-2 md:gap-4">
-                    <div className="px-3 py-2 md:px-6 md:py-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-2 md:gap-3">
+                    {/*<div className="px-3 py-2 md:px-6 md:py-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-2 md:gap-3">
                         {isProduct ? <ShoppingBag className="w-3 h-3 md:w-4 md:h-4 text-emerald-400" /> : <Zap className="w-3 h-3 md:w-4 md:h-4 text-amber-400" />}
                         <span className="text-[9px] md:text-[11px] font-black text-white uppercase tracking-wider md:tracking-widest">
                           {formatStat(featuredItem.salesCount)} {isProduct ? 'Units' : 'Mints'}
                         </span>
-                    </div>
+                    </div>*/}
                     <div className="px-3 py-2 md:px-6 md:py-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-2 md:gap-3">
                         <div className="relative">
                           <div className="absolute -top-0.5 -right-0.5 w-1 h-1 bg-red-500 rounded-full animate-ping" />
@@ -132,7 +132,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                         </span>
                     </div>
                   </div>
-                </div>*/}
+                </div>
               </div>
             </div>
 
