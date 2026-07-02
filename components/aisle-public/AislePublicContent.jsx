@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Package, Sparkles, Quote, Eye, ShoppingBag, Zap } from 'lucide-react';
 import { useProductDialog } from '@/app/providers/ProductDialogProvider'; 
 
@@ -57,6 +57,29 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
     }
     return '/placeholder.png';
   };
+
+  const [liveViewCount, setLiveViewCount] = useState(featuredItem?.viewCount ?? 0);
+
+  useEffect(() => {
+    if (!featuredItem) return;
+    const id = safeId(featuredItem);
+    if (!id) return;
+
+    // Fire-and-forget POST to increment
+    fetch(`/api/products/${id}`, { method: 'POST' })
+      .then(r => r.json())
+      .then(() => {
+        // Re-fetch the updated count
+        return fetch(`/api/products/${id}`);
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data?.product?.viewCount !== undefined) {
+          setLiveViewCount(data.product.viewCount);
+        }
+      })
+      .catch(() => {}); // fire-and-forget, never block render
+  }, [safeId(featuredItem)]);
 
   return (
     <div className="mt-4 md:mt-8 space-y-16 md:space-y-32">
@@ -128,7 +151,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                           <Eye className="w-3 h-3 md:w-4 md:h-4 text-sky-400" />
                         </div>
                         <span className="text-[9px] md:text-[11px] font-black text-white uppercase tracking-wider md:tracking-widest">
-                          {formatStat(featuredItem.viewCount)} Views
+                          {formatStat(liveviewCount)} Views
                         </span>
                     </div>
                   </div>
