@@ -119,7 +119,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                     <div className="px-3 py-2 md:px-6 md:py-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-2 md:gap-3">
                         {isProduct ? <ShoppingBag className="w-3 h-3 md:w-4 md:h-4 text-emerald-400" /> : <Zap className="w-3 h-3 md:w-4 md:h-4 text-amber-400" />}
                         <span className="text-[9px] md:text-[11px] font-black text-white uppercase tracking-wider md:tracking-widest">
-                          {formatStat(featuredItem.salesCount || 14)} {isProduct ? 'Units' : 'Mints'}
+                          {formatStat(featuredItem.salesCount)} {isProduct ? 'Units' : 'Mints'}
                         </span>
                     </div>
                     <div className="px-3 py-2 md:px-6 md:py-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-2 md:gap-3">
@@ -128,7 +128,7 @@ export default function AislePublicContent({ products = [], ipAssets = [], setti
                           <Eye className="w-3 h-3 md:w-4 md:h-4 text-sky-400" />
                         </div>
                         <span className="text-[9px] md:text-[11px] font-black text-white uppercase tracking-wider md:tracking-widest">
-                          {formatStat(featuredItem.viewCount || 1240)} Views
+                          {formatStat(featuredItem.viewCount)} Views
                         </span>
                     </div>
                   </div>
