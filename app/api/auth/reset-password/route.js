@@ -15,8 +15,10 @@ export async function POST(req) {
     const { userId } = jwt.verify(token, process.env.NEXTAUTH_SECRET);
     const { db } = await connectToDatabase();
 
+    const objectId = new ObjectId(String(userId));
+
     const user = await db.collection('users').findOne({
-      _id: new ObjectId(String(userId)),
+      _id: ObjectId,
       passwordResetToken: token,
       passwordResetExpires: { $gt: new Date() }
     });
