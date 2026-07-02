@@ -18,7 +18,7 @@ export async function POST(req) {
     const objectId = new ObjectId(String(userId));
 
     const user = await db.collection('users').findOne({
-      _id: ObjectId,
+      _id: objectId,
       passwordResetToken: token,
       passwordResetExpires: { $gt: new Date() }
     });
@@ -30,7 +30,7 @@ export async function POST(req) {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     await db.collection('users').updateOne(
-      { _id: userId },
+      { _id: objectId },
       {
         $set: { password: hashedPassword, updatedAt: new Date() },
         $unset: { passwordResetToken: '', passwordResetExpires: '' }
