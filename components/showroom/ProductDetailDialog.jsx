@@ -63,6 +63,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
       fetchProductDetails();
       fetchReviews();
       setShowShippingForm(false);
+      fetch(`/api/products/${productId}`, { method: 'POST' }).catch(() => {});
     } else {
       setProduct(null);
       setCreator(null);
