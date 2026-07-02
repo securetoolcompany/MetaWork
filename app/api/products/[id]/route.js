@@ -177,3 +177,24 @@ export async function PATCH(request, { params }) {
     );
   }
 }
+
+// Increment viewCount — called client-side on page load (fire-and-forget)
+export async function POST(request, { params }) {
+  try {
+    const { id } = await params;
+    if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
+
+    const { db } = await connectToDatabase();
+
+    const filter = isValidObjectId(id)
+      ? { $or: [{ _id: new ObjectId(id) }, { id: id }] }
+      : { id: id };
+
+    await db.collection('products').updateOne(filter, { $inc: { viewCount: 1 } });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('❌ View tracking error:', error);
+    return NextResponse.json({ success: false, error: 'Server Error' }, { status: 500 });
+  }
+}

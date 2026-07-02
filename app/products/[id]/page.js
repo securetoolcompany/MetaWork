@@ -58,6 +58,7 @@ export default function ProductDetailPage() {
         const data = await response.json();
         
         if (data.success) {
+          fetch(`/api/products/${productId}`, { method: 'POST' }).catch(() => {});  // Fire-and-forget: increment viewCount in DB
           setProduct(data.product);
           setCreator(data.creator);
           setRelatedProducts(data.relatedProducts || []);
