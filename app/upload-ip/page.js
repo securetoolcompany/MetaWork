@@ -104,17 +104,28 @@ function UploadIPInner() {
     setIsLoading(true);
     const toastId = toast.loading('Starting IP creation...');
     try {
+      toast.loading('Preparing upload...', { id: toastId });
+      const keyRes = await fetch('/api/ipfs/key', {
+        method: 'POST',
+        headers: authHeaders,
+      });
+      let keyJson;
+      try { keyJson = await keyRes.json(); } catch { throw new Error('Failed to get upload key'); }
+      if (!keyRes.ok) throw new Error(keyJson.error || 'Key generation failed');
+
       toast.loading('Uploading to IPFS...', { id: toastId });
       const pinataData = new FormData();
       pinataData.append('file', file);
-      const pinataRes = await fetch('/api/ipfs/upload', { method: 'POST', body: pinataData });
+      const pinataRes = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${keyJson.JWT}` },
+        body: pinataData,
+      });
       let pinataJson;
-      try {
-        pinataJson = await pinataRes.json();
-      } catch {
-        throw new Error(`Upload failed (${pinataRes.status} ${pinataRes.statusText})`);
-      }
-      if (!pinataRes.ok || !pinataJson.ipfsHash) throw new Error(pinataJson.error || 'IPFS upload failed');
+      try { pinataJson = await pinataRes.json(); } catch { throw new Error(`Upload failed (${pinataRes.status})`); }
+      if (!pinataRes.ok || !pinataJson.IpfsHash) throw new Error(pinataJson.error || 'IPFS upload failed');
+
+      const ipfsHash = pinataJson.IpfsHash;
 
       const mintPayload = {
         walletAddress: accountAddress,
