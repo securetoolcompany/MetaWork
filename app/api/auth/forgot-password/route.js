@@ -30,7 +30,7 @@ export async function POST(req) {
   const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${token}`;
 
   await resend.emails.send({
-    from: 'MetaWork <noreply@metawork.io>',
+    from: 'MetaWork <accountRecovery@metawork.tools>',
     to: email,
     subject: 'Reset your MetaWork password',
     html: `
