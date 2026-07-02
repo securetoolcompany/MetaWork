@@ -1,24 +1,41 @@
 import { NextResponse } from 'next/server';
-import dbConnect from '@/lib/dbConnect';
-import User from '@/lib/models/User';
+import { connectToDatabase } from '@/lib/mongodb';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 
 export async function POST(req) {
   const { token, password } = await req.json();
-  try {
-    const { userId } = jwt.verify(token, process.env.JWT_SECRET);
-    await dbConnect();
-    const user = await User.findOne({ _id: userId, passwordResetToken: token, passwordResetExpires: { $gt: Date.now() } });
-    if (!user) return NextResponse.json({ error: 'Invalid or expired token' }, { status: 400 });
 
-    user.password = await bcrypt.hash(password, 12);
-    user.passwordResetToken = undefined;
-    user.passwordResetExpires = undefined;
-    await user.save();
+  if (!token || !password) {
+    return NextResponse.json({ error: 'Token and password are required.' }, { status: 400 });
+  }
+
+  try {
+    const { userId } = jwt.verify(token, process.env.NEXTAUTH_SECRET);
+    const { db } = await connectToDatabase();
+
+    const user = await db.collection('users').findOne({
+      _id: userId,
+      passwordResetToken: token,
+      passwordResetExpires: { $gt: new Date() }
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid or expired reset link.' }, { status: 400 });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    await db.collection('users').updateOne(
+      { _id: userId },
+      {
+        $set: { password: hashedPassword, updatedAt: new Date() },
+        $unset: { passwordResetToken: '', passwordResetExpires: '' }
+      }
+    );
 
     return NextResponse.json({ message: 'Password reset successfully.' });
   } catch {
-    return NextResponse.json({ error: 'Invalid or expired token' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid or expired reset link.' }, { status: 400 });
   }
 }
