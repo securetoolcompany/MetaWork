@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { ObjectId } from 'mongodb';
 
 export async function POST(req) {
   const { token, password } = await req.json();
@@ -15,7 +16,7 @@ export async function POST(req) {
     const { db } = await connectToDatabase();
 
     const user = await db.collection('users').findOne({
-      _id: userId,
+      _id: new ObjectId(String(userId)),
       passwordResetToken: token,
       passwordResetExpires: { $gt: new Date() }
     });
