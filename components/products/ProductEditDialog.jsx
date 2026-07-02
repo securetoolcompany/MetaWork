@@ -137,12 +137,16 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
       
       setFormData({
         name: product.name || product.title || '',
-        description: product.description || 'A custom designed product featuring unique artwork',
+        description: product.description || (
+          product.ownerUsername || product.creatorUsername || product.userId
+            ? `Designed by ${product.ownerUsername || product.creatorUsername} with MetaWork.tools!`
+            : 'Created with love using MetaWork.tools'
+        ),
         price: product.price || 0,
         tags: Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags || ''),
         categories: Array.isArray(product.categories) ? product.categories : [],
         isPublic: isProductLive,
-        mockups: product.mockups || [] 
+        mockups: product.mockups || []
       });
     }
   }, [product]);
