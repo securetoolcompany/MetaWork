@@ -101,6 +101,8 @@ function UploadIPInner() {
       return;
     }
 
+    const authHeaders = getAuthHeader();
+    
     setIsLoading(true);
     const toastId = toast.loading('Starting IP creation...');
     try {
@@ -131,11 +133,11 @@ function UploadIPInner() {
         walletAddress: accountAddress,
         name: formData.name,
         description: formData.description,
-        category: formData.category.join(','),   // store as comma-string for API compat
+        category: formData.category.join(','),
         licensable: formData.isPublic,
         licenseFeeUsd: formData.licensingFee,
         isPublic: formData.isPublic,
-        image: pinataJson.ipfsHash,
+        image: ipfsHash,
         stakeholders: [{ address: accountAddress, percentage: 80, name: 'Creator' }],
       };
 
