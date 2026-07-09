@@ -84,21 +84,39 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
     try {
       const response = await fetch(`/api/products/${productId}`);
       const data = await response.json();
-      
+
       if (data.success && data.product) {
-          console.log('🖼️ mockupImages:', data.product.mockupImages);
-          console.log('🖼️ images:', data.product.images);
-          console.log('🖼️ thumbnailUrl:', data.product.thumbnailUrl);
-        setProduct(data.product);
+        const p = data.product;
+
+        // NEW: make sure variations are always populated
+        const normalizedVariations =
+          Array.isArray(p.variations) && p.variations.length > 0
+            ? p.variations
+            : (p.baseProduct?.variants || []).map((v) => ({
+                id: String(v.id),
+                printfulVariantId: v.id,
+                price: v.price,
+                image: v.image,
+                name: v.name,
+                attributes: {
+                  pa_color: v.color,
+                  pa_size: v.size,
+                },
+                in_stock: v.in_stock ?? true,
+              }));
+
+        p.variations = normalizedVariations;
+
+        setProduct(p);
         setCreator(data.creator);
         setRelatedProducts(data.relatedProducts || []);
-        
-        if (data.product.variations?.length > 0) {
-          const firstVariation = data.product.variations[0];
+
+        if (p.variations?.length > 0) {
+          const firstVariation = p.variations[0];
           setSelectedVariation(firstVariation);
           setSelectedSize(firstVariation.attributes?.pa_size || null);
         }
-        
+
         setCurrentMockupIndex(0);
       } else {
         toast.error('Product not found');

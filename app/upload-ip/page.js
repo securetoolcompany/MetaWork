@@ -72,7 +72,7 @@ function UploadIPInner() {
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
     if (selectedFile.size > 50 * 1024 * 1024) {
-      toast.error('File too large', { description: 'Maximum file size is 10MB' });
+      toast.error('File too large', { description: 'Maximum file size is 50MB' });
       return;
     }
     setFile(selectedFile);
