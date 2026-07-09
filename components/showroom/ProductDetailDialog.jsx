@@ -344,7 +344,7 @@ function ProductDetailContent({
 
 export default function ProductDetailDialog({
   open = true,
-  onOpenChange = () => {},
+  onOpenChange = (_open) => {},
   productId,
   asPage = false,
 }) {
