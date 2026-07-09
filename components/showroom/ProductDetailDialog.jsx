@@ -243,7 +243,7 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
     (product?.thumbnailUrl ? [product.thumbnailUrl] : null) ||
     (product?.image ? [product.image] : null) ||
     [];  const productName = product?.name || product?.title || 'Product';
-  const productPrice = selectedVariation?.price || product?.price || 0;
+  const productPrice = product?.price || selectedVariation?.price || 0;
   const productDescription = product?.description || '';
   const regularPrice = selectedVariation?.regular_price || product?.regularPrice;
   const hasDiscount = regularPrice && parseFloat(regularPrice) > parseFloat(productPrice);
