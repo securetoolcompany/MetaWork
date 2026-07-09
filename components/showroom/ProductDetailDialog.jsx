@@ -1,83 +1,366 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  ShoppingCart,
-  Star,
-  MapPin,
-  ExternalLink,
-  ChevronLeft,
-  ChevronRight,
-  Package,
-  Ruler,
-  Tag,
-  User,
-  MessageSquare,
-  Send,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+import { X, ShoppingCart, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { useCart } from '@/contexts/CartContext';
-import { ShareButton } from '@/components/ui/share-button';
-import ShippingAddressForm from '@/components/cart/ShippingAddressForm';
+import { toast } from 'sonner';
 
-export default function ProductDetailDialog({ open, onOpenChange, productId }) {
-  const router = useRouter();
-  const { addToCart, loading: cartLoading } = useCart();
-  const addingToCart = useRef(false);
+function normalizeProduct(rawProduct) {
+  if (!rawProduct) return null;
+
+  const existingVariations = Array.isArray(rawProduct.variations) ? rawProduct.variations : [];
+  const baseVariants = Array.isArray(rawProduct.baseProduct?.variants) ? rawProduct.baseProduct.variants : [];
+
+  const normalizedVariations =
+    existingVariations.length > 0
+      ? existingVariations
+      : baseVariants.map((v) => ({
+          id: String(v.id),
+          printfulVariantId: v.id,
+          price: v.price,
+          image: v.image,
+          name: v.name,
+          attributes: {
+            pa_color: v.color,
+            pa_size: v.size,
+          },
+          in_stock: v.in_stock ?? true,
+        }));
+
+  return {
+    ...rawProduct,
+    variations: normalizedVariations,
+  };
+}
+
+function ProductDetailContent({
+  product,
+  creator,
+  relatedProducts,
+  loading,
+  selectedColor,
+  setSelectedColor,
+  selectedSize,
+  setSelectedSize,
+  selectedVariation,
+  setSelectedVariation,
+  quantity,
+  setQuantity,
+  currentMockupIndex,
+  setCurrentMockupIndex,
+  handleAddToCart,
+  addingToCart,
+}) {
+  const mockups = Array.isArray(product?.mockups) && product.mockups.length > 0
+    ? product.mockups
+    : product?.imageUrl
+      ? [product.imageUrl]
+      : [];
+
+  const variations = Array.isArray(product?.variations) ? product.variations : [];
+
+  const availableColors = Array.from(
+    new Set(variations.map((v) => v?.attributes?.pa_color).filter(Boolean))
+  );
+
+  const availableSizes = Array.from(
+    new Set(
+      variations
+        .filter((v) => !selectedColor || v?.attributes?.pa_color === selectedColor)
+        .map((v) => v?.attributes?.pa_size)
+        .filter(Boolean)
+    )
+  );
+
+  const displayedPrice = selectedVariation?.price || product?.price || 0;
+
+  const nextMockup = () => {
+    if (mockups.length < 2) return;
+    setCurrentMockupIndex((prev) => (prev + 1) % mockups.length);
+  };
+
+  const prevMockup = () => {
+    if (mockups.length < 2) return;
+    setCurrentMockupIndex((prev) => (prev - 1 + mockups.length) % mockups.length);
+  };
+
+  useEffect(() => {
+    if (!variations.length) return;
+
+    const nextVariation =
+      variations.find(
+        (v) =>
+          (!selectedColor || v?.attributes?.pa_color === selectedColor) &&
+          (!selectedSize || v?.attributes?.pa_size === selectedSize)
+      ) || null;
+
+    if (nextVariation) {
+      setSelectedVariation(nextVariation);
+    }
+  }, [selectedColor, selectedSize, variations, setSelectedVariation]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[420px] items-center justify-center text-sm text-zinc-400">
+        Loading product...
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="flex min-h-[420px] items-center justify-center text-sm text-zinc-400">
+        Product not found.
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-8 md:grid-cols-2">
+      <div className="space-y-4">
+        <div className="relative overflow-hidden rounded-2xl bg-zinc-100">
+          {mockups.length > 0 ? (
+            <img
+              src={mockups[currentMockupIndex]}
+              alt={product?.title || product?.name || 'Product image'}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex aspect-square items-center justify-center text-sm text-zinc-500">
+              No image available
+            </div>
+          )}
+
+          {mockups.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={prevMockup}
+                className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-zinc-900 shadow"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={nextMockup}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-zinc-900 shadow"
+                aria-label="Next image"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {mockups.length > 1 && (
+          <div className="grid grid-cols-4 gap-2">
+            {mockups.map((mockup, index) => (
+              <button
+                key={`${mockup}-${index}`}
+                type="button"
+                onClick={() => setCurrentMockupIndex(index)}
+                className={`overflow-hidden rounded-lg border ${
+                  currentMockupIndex === index ? 'border-zinc-900' : 'border-zinc-200'
+                }`}
+              >
+                <img
+                  src={mockup}
+                  alt={`Product preview ${index + 1}`}
+                  className="aspect-square w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+            {product?.title || product?.name || 'Untitled product'}
+          </h1>
+
+          {creator?.username ? (
+            <p className="text-sm text-zinc-500">
+              By{' '}
+              <Link href={`/aisle/${creator.username}`} className="underline underline-offset-4">
+                {creator.name || creator.username}
+              </Link>
+            </p>
+          ) : null}
+
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-bold text-zinc-900">
+              ${Number(displayedPrice).toFixed(2)}
+            </span>
+            {product?.price && Number(product?.price) !== Number(displayedPrice) ? (
+              <span className="text-sm text-zinc-500">Base price ${Number(product.price).toFixed(2)}</span>
+            ) : null}
+          </div>
+        </div>
+
+        {product?.description ? (
+          <p className="text-sm leading-6 text-zinc-600">{product.description}</p>
+        ) : null}
+
+        {availableColors.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-medium text-zinc-900">Color</h2>
+            <div className="flex flex-wrap gap-2">
+              {availableColors.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => {
+                    setSelectedColor(color);
+                    const nextSize =
+                      variations.find((v) => v?.attributes?.pa_color === color)?.attributes?.pa_size || null;
+                    if (nextSize) setSelectedSize(nextSize);
+                  }}
+                  className={`rounded-full border px-4 py-2 text-sm ${
+                    selectedColor === color
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-zinc-300 bg-white text-zinc-900'
+                  }`}
+                >
+                  {color}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {availableSizes.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-medium text-zinc-900">Size</h2>
+            <div className="flex flex-wrap gap-2">
+              {availableSizes.map((size) => {
+                const sizeVariation = variations.find(
+                  (v) =>
+                    (!selectedColor || v?.attributes?.pa_color === selectedColor) &&
+                    v?.attributes?.pa_size === size
+                );
+
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSize(size);
+                      if (sizeVariation) setSelectedVariation(sizeVariation);
+                    }}
+                    className={`rounded-lg border px-4 py-2 text-sm ${
+                      selectedSize === size
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-300 bg-white text-zinc-900'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {!variations.length && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            This product has no selectable variations configured.
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <h2 className="text-sm font-medium text-zinc-900">Quantity</h2>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+            >
+              -
+            </button>
+            <span className="min-w-8 text-center text-sm font-medium">{quantity}</span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => q + 1)}
+              className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <Button
+          onClick={handleAddToCart}
+          disabled={addingToCart || !product?._id || (variations.length > 0 && !selectedVariation)}
+          className="w-full gap-2"
+        >
+          <ShoppingCart className="h-4 w-4" />
+          {addingToCart ? 'Adding...' : 'Add to Cart'}
+        </Button>
+
+        {relatedProducts?.length > 0 && (
+          <div className="space-y-4 pt-4">
+            <h2 className="text-sm font-medium text-zinc-900">Related products</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {relatedProducts.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/products/${item.id}`}
+                  className="rounded-xl border border-zinc-200 p-3 transition hover:border-zinc-400"
+                >
+                  <div className="mb-3 overflow-hidden rounded-lg bg-zinc-100">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title || item.name || 'Related product'}
+                        className="aspect-square w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex aspect-square items-center justify-center text-xs text-zinc-500">
+                        No image
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="line-clamp-2 text-sm font-medium text-zinc-900">
+                      {item.title || item.name || 'Untitled'}
+                    </p>
+                    <p className="text-sm text-zinc-600">${Number(item.price || 0).toFixed(2)}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function ProductDetailDialog({
+  open = true,
+  onOpenChange = () => {},
+  productId,
+  asPage = false,
+}) {
+  const { addToCart } = useCart();
+
   const [product, setProduct] = useState(null);
   const [creator, setCreator] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedVariation, setSelectedVariation] = useState(null);
-  const [selectedSize, setSelectedSize] = useState(null);
-  const [currentMockupIndex, setCurrentMockupIndex] = useState(0);
-  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [addingToCart, setAddingToCart] = useState(false);
+
   const [selectedColor, setSelectedColor] = useState(null);
-
-  // Fulfillment state
-  const [showShippingForm, setShowShippingForm] = useState(false);
-  const [isFulfilling, setIsFulfilling] = useState(false);
-
-  // Reviews/Comments state
-  const [reviews, setReviews] = useState([]);
-  const [userRating, setUserRating] = useState(0);
-  const [userComment, setUserComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
-
-  useEffect(() => {
-    if (open && productId) {
-      fetchProductDetails();
-      fetchReviews();
-      setShowShippingForm(false);
-      fetch(`/api/products/${productId}`, { method: 'POST' }).catch(() => {});
-    } else {
-      setProduct(null);
-      setCreator(null);
-      setRelatedProducts([]);
-      setReviews([]);
-      setCurrentMockupIndex(0);
-      setQuantity(1);
-      setUserRating(0);
-      setUserComment('');
-      setSelectedVariation(null);
-      setSelectedSize(null);
-      setSelectedColor(null);
-    }
-  }, [open, productId]);
+  const [selectedSize, setSelectedSize] = useState(null);
+  const [selectedVariation, setSelectedVariation] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+  const [currentMockupIndex, setCurrentMockupIndex] = useState(0);
 
   const fetchProductDetails = async () => {
     setLoading(true);
@@ -85,408 +368,103 @@ export default function ProductDetailDialog({ open, onOpenChange, productId }) {
       const response = await fetch(`/api/products/${productId}`);
       const data = await response.json();
 
-      if (data.success && data.product) {
-        const p = data.product;
+      if (data?.success && data?.product) {
+        const normalizedProduct = normalizeProduct(data.product);
 
-        // NEW: make sure variations are always populated
-        const normalizedVariations =
-          Array.isArray(p.variations) && p.variations.length > 0
-            ? p.variations
-            : (p.baseProduct?.variants || []).map((v) => ({
-                id: String(v.id),
-                printfulVariantId: v.id,
-                price: v.price,
-                image: v.image,
-                name: v.name,
-                attributes: {
-                  pa_color: v.color,
-                  pa_size: v.size,
-                },
-                in_stock: v.in_stock ?? true,
-              }));
-
-        p.variations = normalizedVariations;
-
-        setProduct(p);
-        setCreator(data.creator);
-        setRelatedProducts(data.relatedProducts || []);
-
-        if (p.variations?.length > 0) {
-          const firstVariation = p.variations[0];
-          setSelectedVariation(firstVariation);
-          setSelectedSize(firstVariation.attributes?.pa_size || null);
-        }
-
+        setProduct(normalizedProduct);
+        setCreator(data.creator || null);
+        setRelatedProducts(Array.isArray(data.relatedProducts) ? data.relatedProducts : []);
         setCurrentMockupIndex(0);
+
+        if (normalizedProduct?.variations?.length > 0) {
+          const firstVariation = normalizedProduct.variations[0];
+          setSelectedVariation(firstVariation);
+          setSelectedColor(firstVariation?.attributes?.pa_color || null);
+          setSelectedSize(firstVariation?.attributes?.pa_size || null);
+        } else {
+          setSelectedVariation(null);
+          setSelectedColor(null);
+          setSelectedSize(null);
+        }
       } else {
+        setProduct(null);
         toast.error('Product not found');
       }
     } catch (error) {
+      setProduct(null);
       toast.error('Failed to load product details');
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchReviews = async () => {
-    try {
-      const response = await fetch(`/api/products/${productId}/reviews`);
-      if (!response.ok) {
-        setReviews([]);
-        return;
-      }
-      const data = await response.json();
-      if (data.success) {
-        setReviews(data.reviews || []);
-      }
-    } catch (error) {
-      setReviews([]);
-    }
-  };
-
-  const handleFulfillment = async (shippingData) => {
-    setIsFulfilling(true);
-    try {
-      const response = await fetch('/api/checkout/process', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: product._id,
-          variationId: selectedVariation?.printfulVariantId || selectedVariation?.id, 
-          quantity: quantity,
-          shippingInfo: shippingData 
-        })
-      });
-      const data = await response.json();
-      if (data.success) {
-        toast.success(`Order #${data.orderId} processed!`);
-        onOpenChange(false);
-      } else {
-        toast.error(data.error || 'Fulfillment failed');
-      }
-    } catch (error) {
-      toast.error('Fulfillment bridge error');
-    } finally {
-      setIsFulfilling(false);
-    }
-  };
-
-  const handleSubmitReview = async () => {
-    if (userRating === 0 || !userComment.trim()) return;
-
-    setSubmittingReview(true);
-    try {
-      const response = await fetch(`/api/products/${productId}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rating: userRating,
-          comment: userComment,
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        toast.success('Review submitted!');
-        setUserRating(0);
-        setUserComment('');
-        fetchReviews();
-      }
-    } catch (error) {
-      toast.error('Failed to submit review');
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
-
-  const handleSizeChange = (size) => {
-      setSelectedSize(size);
-      const variation = product.variations?.find(v => {
-        const varSize = v.attributes?.pa_size || v.name;
-        return varSize?.toLowerCase().includes(size.toLowerCase());
-      });
-      
-      if (variation) {
-        setSelectedVariation(variation);
-      }
-    };
+  useEffect(() => {
+    if (!productId) return;
+    if (!asPage && !open) return;
+    fetchProductDetails();
+  }, [productId, open, asPage]);
 
   const handleAddToCart = async () => {
-    if (addingToCart.current || !product?._id) return;
-    addingToCart.current = true;
+    if (!product?._id) {
+      toast.error('Product not found');
+      return;
+    }
+
+    if (product?.variations?.length > 0 && !selectedVariation?.id) {
+      toast.error('Please select a variation');
+      return;
+    }
+
+    setAddingToCart(true);
     try {
       const variationId = selectedVariation?.id?.toString() || null;
       const result = await addToCart(product._id, variationId, quantity);
-      if (result && result.success) toast.success('Added to cart! 🛒');
+
+      if (result?.success) {
+        toast.success('Added to cart');
+      } else {
+        toast.error(result?.error || 'Failed to add to cart');
+      }
     } catch (error) {
       toast.error('Failed to add to cart');
     } finally {
-      addingToCart.current = false;
+      setAddingToCart(false);
     }
   };
 
-  const handleCategoryClick = (category) => {
-    onOpenChange(false);
-    if (creator && (category === creator.name || category === creator.username)) {
-      router.push(`/aisle/${creator.username}`);
-    } else {
-      router.push(`/showroom?category=${encodeURIComponent(category)}`);
-    }
-  };
+  const content = (
+    <ProductDetailContent
+      product={product}
+      creator={creator}
+      relatedProducts={relatedProducts}
+      loading={loading}
+      selectedColor={selectedColor}
+      setSelectedColor={setSelectedColor}
+      selectedSize={selectedSize}
+      setSelectedSize={setSelectedSize}
+      selectedVariation={selectedVariation}
+      setSelectedVariation={setSelectedVariation}
+      quantity={quantity}
+      setQuantity={setQuantity}
+      currentMockupIndex={currentMockupIndex}
+      setCurrentMockupIndex={setCurrentMockupIndex}
+      handleAddToCart={handleAddToCart}
+      addingToCart={addingToCart}
+    />
+  );
 
-  if (!open) return null;
-
-  const displayImages = 
-  (product?.mockups?.length > 0 ? product.mockups : null) ||  
-  (product?.mockupImages?.length > 0 ? product.mockupImages : null) ||
-    (product?.images?.length > 0 ? product.images : null) ||
-    (product?.thumbnailUrl ? [product.thumbnailUrl] : null) ||
-    (product?.image ? [product.image] : null) ||
-    [];  const productName = product?.name || product?.title || 'Product';
-  const productPrice = product?.price || selectedVariation?.price || 0;
-  const productDescription = product?.description || '';
-  const regularPrice = selectedVariation?.regular_price || product?.regularPrice;
-  const hasDiscount = regularPrice && parseFloat(regularPrice) > parseFloat(productPrice);
-
-  const averageRating = reviews.length > 0
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : 0;
+  if (asPage) {
+    return (
+      <div className="min-h-screen bg-white px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">{content}</div>
+      </div>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] max-w-6xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto bg-[#020617] border-white/10 text-white p-4 md:p-8">
-        <DialogHeader><DialogTitle className="sr-only">{productName}</DialogTitle></DialogHeader>
-        
-        {loading ? (
-          <div className="flex items-center justify-center p-12 min-h-[50vh]">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500" />
-          </div>
-        ) : product ? (
-          <div className="flex flex-col gap-12">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 w-full">              
-              {/* Left Column - Gallery */}
-              <div className="space-y-4 lg:sticky lg:top-0 h-fit">
-                <div className="relative aspect-square bg-white rounded-xl overflow-hidden border border-white/10">
-                  {displayImages.length > 0 ? (
-                    <>
-                      <Image src={displayImages[currentMockupIndex]} alt={productName} fill className="object-cover" />
-                      {displayImages.length > 1 && (
-                        <>
-                          <button onClick={() => setCurrentMockupIndex(prev => prev === 0 ? displayImages.length - 1 : prev - 1)} className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/60 p-2 rounded-full"><ChevronLeft className="w-5 h-5" /></button>
-                          <button onClick={() => setCurrentMockupIndex(prev => prev === displayImages.length - 1 ? 0 : prev + 1)} className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/60 p-2 rounded-full"><ChevronRight className="w-5 h-5" /></button>
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-gray-500"><Package className="w-16 h-16 mb-2" /></div>
-                  )}
-                </div>
-                {displayImages.length > 1 && (
-                  <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
-                    {displayImages.map((image, idx) => (
-                      <button key={idx} onClick={() => setCurrentMockupIndex(idx)} className={`relative w-20 h-20 flex-shrink-0 rounded-lg border-2 ${currentMockupIndex === idx ? 'border-emerald-500' : 'border-white/20'}`}>
-                        <Image src={image} alt="View" fill className="object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Right Column - Purchase Info */}
-              <div className="space-y-8">
-                <div>
-                  <h2 className="text-3xl font-bold mb-4">{productName}</h2>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-baseline gap-3">
-                      <span className="text-4xl font-black text-emerald-400">${parseFloat(productPrice).toFixed(2)}</span>
-                      {hasDiscount && <span className="text-xl text-gray-500 line-through">${parseFloat(regularPrice).toFixed(2)}</span>}
-                    </div>
-                  </div>
-                  {product.categories?.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {product.categories.map((cat, idx) => (
-                        <button key={idx} onClick={() => handleCategoryClick(cat)} className="inline-flex items-center gap-1 px-3 py-1 bg-[#1e293b] border border-emerald-500/30 text-emerald-400 rounded-full text-sm hover:bg-emerald-500/20 transition-all">
-                          <Tag className="w-3 h-3" /> {cat}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {creator && (
-                  <div className="flex items-center gap-4 p-4 bg-gradient-to-r from-[#1e293b] to-[#0f172a] rounded-xl border border-white/10">
-                    <Avatar className="h-12 w-12 border-2 border-emerald-500/50"><AvatarImage src={creator.avatar} /><AvatarFallback>{creator.username?.[0]}</AvatarFallback></Avatar>
-                    <div className="flex-1">
-                      <div className="font-semibold">{creator.name || creator.username}</div>
-                      <div className="text-sm text-gray-400">@{creator.username}</div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Link href={`/aisle/${creator.username}`} onClick={() => onOpenChange(false)}><Button variant="outline" size="sm" className="text-emerald-400 border-emerald-500/30"><MapPin className="w-4 h-4 mr-1" /> Aisle</Button></Link>
-                    </div>
-                  </div>
-                )}
-
-                <ShareButton url={`${window.location.origin}/products/${product.id}`} title={`Buy ${product.name}`} variant="secondary" />
-
-                {(() => {
-                  const availableColors = Array.from(new Set(
-                    (product?.variations || []).map(v => v.attributes?.pa_color).filter(Boolean)
-                  ));
-                  
-                  const availableSizes = Array.from(new Set(
-                    (product?.variations || [])
-                      .filter(v => !selectedColor || v.attributes?.pa_color === selectedColor)
-                      .map(v => {
-                        const raw = v.attributes?.pa_size || v.name;
-                        if (!raw) return null;
-                        return raw.includes(' / ') ? raw.split(' / ')[1] : raw;
-                      })
-                      .filter(Boolean)
-                  )).sort((a, b) => {
-                    const order = ['xs','s','m','l','xl','2xl','3xl','4xl','5xl','6xl'];
-                    const ai = order.indexOf(a.toLowerCase()), bi = order.indexOf(b.toLowerCase());
-                    if (ai !== -1 && bi !== -1) return ai - bi;
-                    return a.localeCompare(b);
-                  });
-
-                  return (
-                    <>
-                      {availableColors.length > 0 && (
-                        <div>
-                          <h3 className="font-bold mb-3 flex items-center gap-2">
-                            <span className="w-4 h-4 rounded-full border border-white/30 inline-block" style={{ background: selectedColor || '#fff' }} />
-                            Color: <span className="text-emerald-400">{selectedColor || 'Select'}</span>
-                          </h3>
-                          <div className="flex flex-wrap gap-2">
-                            {availableColors.map(color => (
-                              <button
-                                key={color}
-                                onClick={() => {
-                                  setSelectedColor(color);
-                                  setSelectedSize(null);
-                                  setSelectedVariation(null);
-                                }}
-                                className={`px-4 py-2 rounded-lg border-2 text-sm transition-all ${
-                                  selectedColor === color
-                                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
-                                    : 'border-white/20 hover:border-white/40'
-                                }`}
-                              >
-                                {color}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {availableSizes.length > 0 && (
-                        <div>
-                          <h3 className="font-bold mb-3 flex items-center gap-2">
-                            <Ruler className="w-5 h-5 text-emerald-500" />
-                            Size: <span className="text-emerald-400">{selectedSize?.toUpperCase() || 'Select'}</span>
-                          </h3>
-                          <div className="flex flex-wrap gap-2">
-                            {availableSizes.map(size => (
-                              <button
-                                key={size}
-                                onClick={() => {
-                                  setSelectedSize(size);
-                                  const match = product.variations?.find(v => {
-                                    const vColor = v.attributes?.pa_color;
-                                    const vSize = v.attributes?.pa_size || v.name;
-                                    const sizeMatch = vSize?.toLowerCase().includes(size.toLowerCase());
-                                    return selectedColor ? (vColor === selectedColor && sizeMatch) : sizeMatch;
-                                  });
-                                  if (match) setSelectedVariation(match);
-                                }}
-                                className={`px-4 py-2 rounded-lg border-2 uppercase text-sm transition-all ${
-                                  selectedSize === size
-                                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
-                                    : 'border-white/20 hover:border-white/40'
-                                }`}
-                              >
-                                {size}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-
-                {/* Fulfillment Logic Toggle */}
-                <div className="space-y-4 pt-6 border-t border-white/10">
-                  {!showShippingForm ? (
-                    <div className="flex flex-col gap-3">
-                      <Button onClick={handleAddToCart} disabled={cartLoading} className="w-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/50 py-6 font-bold transition-all">
-                        <ShoppingCart className="w-5 h-5 mr-2" /> Add to Cart
-                      </Button>
-
-                      <Button 
-                        onClick={() => setShowShippingForm(true)}
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-black py-8 text-xl shadow-[0_0_30px_rgba(16,185,129,0.3)] transition-all"
-                      >
-                        <Package className="w-6 h-6 mr-2" /> Buy Now (Direct Ship)
-                      </Button>
-                    </div>
-                  ) : (
-                    <ShippingAddressForm 
-                      isLoading={isFulfilling}
-                      onCancel={() => setShowShippingForm(false)}
-                      onSubmit={handleFulfillment}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <Separator className="bg-white/10" />
-
-            {/* Reviews Section */}
-            <div className="max-w-4xl mx-auto w-full pb-8">
-              <h3 className="font-bold text-2xl mb-6 flex items-center gap-3"><MessageSquare className="w-6 h-6 text-emerald-500" /> Customer Reviews ({reviews.length})</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div className="bg-[#1e293b] p-6 rounded-xl border border-white/10 h-fit">
-                   <h4 className="font-semibold mb-4 text-lg">Leave a Review</h4>
-                   <div className="flex gap-1 mb-4">
-                     {[1, 2, 3, 4, 5].map(s => <Star key={s} onClick={() => setUserRating(s)} className={`w-6 h-6 cursor-pointer ${s <= userRating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-600'}`} />)}
-                   </div>
-                   <Textarea value={userComment} onChange={(e) => setUserComment(e.target.value)} className="bg-[#0f172a] border-white/10 text-white mb-4 min-h-[120px]" />
-                   <Button onClick={handleSubmitReview} disabled={submittingReview} className="w-full bg-emerald-500 text-black hover:bg-emerald-600 font-semibold"><Send className="w-4 h-4 mr-2" /> Submit</Button>
-                </div>
-                <div className="md:col-span-2 space-y-4">
-                  {reviews.length > 0 ? reviews.map((r, i) => (
-                    <div key={i} className="bg-[#1e293b] p-5 rounded-xl border border-white/10">
-                      <div className="font-medium mb-1">{r.userName || 'Anonymous'}</div>
-                      <p className="text-gray-300 leading-relaxed">{r.comment}</p>
-                    </div>
-                  )) : <div className="text-center py-12 text-gray-500 border border-dashed border-white/10 rounded-xl">No reviews yet.</div>}
-                </div>
-              </div>
-            </div>
-            
-            {/* Related Products Grid */}
-            {relatedProducts.length > 0 && (
-              <div className="pt-8">
-                <h3 className="font-bold text-2xl mb-6">More from this creator</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                  {relatedProducts.map((p) => (
-                    <button key={p.id} className="text-left group" onClick={() => { setProduct(null); router.push(`/products/${p.id}`); }}>
-                      <div className="relative aspect-square rounded-xl overflow-hidden bg-gray-900 border border-white/10 mb-3 group-hover:border-emerald-500/50 transition-all">
-                        {p.imageUrl && <Image src={p.imageUrl} alt={p.name} fill className="object-cover group-hover:scale-105 transition-transform" />}
-                      </div>
-                      <div className="text-sm font-medium truncate">{p.name}</div>
-                      <div className="text-emerald-400 font-bold">${parseFloat(p.price).toFixed(2)}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="p-12 text-center text-gray-400 min-h-[50vh] flex items-center justify-center">Product not found.</div>
-        )}
+      <DialogContent className="max-h-[90vh] max-w-6xl overflow-y-auto p-6 sm:p-8">
+        {content}
       </DialogContent>
     </Dialog>
   );
