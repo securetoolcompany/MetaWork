@@ -19,11 +19,7 @@ export default function GlobalSearch() {
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -103,7 +99,7 @@ export default function GlobalSearch() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder=" "
-          className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-[16px] md:text-sm text-black bg-white"
+          className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm text-black bg-white"
           aria-label="Global search"
           aria-expanded={isOpen}
           aria-controls="search-results"
@@ -123,7 +119,7 @@ export default function GlobalSearch() {
       {isOpen && (
         <div
           id="search-results"
-          className="absolute top-full mt-2 w-full bg-slate-900 border border-slate-800 rounded-lg shadow-lg max-h-[min(500px,60dvh)] overflow-y-auto z-50 text-slate-50"
+          className="absolute top-full mt-2 w-full bg-slate-900 border border-slate-800 rounded-lg shadow-lg max-h-[500px] overflow-y-auto z-50 text-slate-50"
         >
           {isSearching && (
             <div className="p-4 text-center text-slate-300">Searching...</div>
@@ -137,29 +133,6 @@ export default function GlobalSearch() {
 
           {!isSearching && hasResults && (
             <div className="py-2">
-
-              {results.products.length > 0 && (
-                <SearchSection
-                  title="Products"
-                  icon={Package}
-                  items={results.products}
-                  renderItem={(product) => (
-                    <Link
-                      key={product._id}
-                      href={`/products/${product.id || product._id}`}
-                      onClick={handleResultClick}
-                      className="group flex items-center gap-3 px-4 py-2 hover:bg-slate-800 transition-colors"
-                    >
-                      <Package className="h-4 w-4 text-slate-300 flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate text-slate-100 group-hover:text-white">
-                          {product.name}
-                        </p>
-                      </div>
-                    </Link>
-                  )}
-                />
-              )}
 
               {results.aisles.length > 0 && (
                 <SearchSection
@@ -187,6 +160,29 @@ export default function GlobalSearch() {
                       </Link>
                     );
                   }}
+                />
+              )}
+              
+              {results.products.length > 0 && (
+                <SearchSection
+                  title="Products"
+                  icon={Package}
+                  items={results.products}
+                  renderItem={(product) => (
+                    <Link
+                      key={product._id}
+                      href={`/products/${product.id || product._id}`}
+                      onClick={handleResultClick}
+                      className="group flex items-center gap-3 px-4 py-2 hover:bg-slate-800 transition-colors"
+                    >
+                      <Package className="h-4 w-4 text-slate-300 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate text-slate-100 group-hover:text-white">
+                          {product.name}
+                        </p>
+                      </div>
+                    </Link>
+                  )}
                 />
               )}
 
