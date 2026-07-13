@@ -39,20 +39,34 @@ function normalizeProduct(rawProduct) {
   if (!rawProduct) return null;
 
   const existingVariations = Array.isArray(rawProduct.variations) ? rawProduct.variations : [];
+  const creatorVariants = Array.isArray(rawProduct.variants) ? rawProduct.variants : [];
   const baseVariants = Array.isArray(rawProduct.baseProduct?.variants) ? rawProduct.baseProduct.variants : [];
 
   const normalizedVariations =
     existingVariations.length > 0
       ? existingVariations
-      : baseVariants.map((v) => ({
-          id: String(v.id),
-          printfulVariantId: v.id,
-          price: v.price,
-          image: v.image,
-          name: v.name,
+      : creatorVariants.length > 0
+      ? creatorVariants.map((v, index) => ({
+          id: String(v.id || v.variantId || `creator-${index}`),
+          printfulVariantId: v.variantId || v.printfulVariantId || null,
+          price: Number(v.retail_price ?? v.price ?? 0),
+          image: v.image || null,
+          name: v.name || '',
           attributes: {
-            pa_color: v.color,
-            pa_size: v.size,
+            pa_color: v.color || null,
+            pa_size: v.size || null,
+          },
+          in_stock: v.inStock ?? v.in_stock ?? true,
+        }))
+      : baseVariants.map((v, index) => ({
+          id: String(v.id || `base-${index}`),
+          printfulVariantId: v.id || null,
+          price: Number(v.price ?? 0),
+          image: v.image || null,
+          name: v.name || '',
+          attributes: {
+            pa_color: v.color || null,
+            pa_size: v.size || null,
           },
           in_stock: v.in_stock ?? true,
         }));
@@ -266,7 +280,7 @@ export default function ProductDetailDialog({
     [];
 
   const productName = product?.name || product?.title || 'Product';
-  const productPrice = product?.price || selectedVariation?.price || 0;
+  const productPrice = selectedVariation?.price || product?.price || 0;
   const productDescription = product?.description || '';
   const regularPrice = selectedVariation?.regular_price || product?.regularPrice;
   const hasDiscount = regularPrice && parseFloat(regularPrice) > parseFloat(productPrice);
