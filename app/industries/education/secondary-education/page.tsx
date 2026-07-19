@@ -51,7 +51,7 @@ export default function SecondaryEducationPage() {
                 <Terminal className="mr-2 h-4 w-4" /> Initialize Secondary Program
               </Button>
             </Link>
-            <Link href="/how-it-works/schools">
+            <Link href="/how-it-works/secondary-education">
               <Button
                 size="lg"
                 variant="outline"
