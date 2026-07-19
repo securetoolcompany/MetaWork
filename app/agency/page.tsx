@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Lock, Fingerprint, ShieldCheck, Stamp, ChevronRight,
-  Handshake, Sparkles, Trophy, Star, BarChart2, Camera,
+  Handshake, Sparkles, Trophy, Star, BarChart3, Camera,
   Target, CheckCircle2, Zap, UserCog, Palette, Cpu
 } from 'lucide-react';
 import Link from 'next/link';
@@ -24,17 +24,17 @@ export default function AgencyPage() {
     <div className="flex flex-col min-h-screen bg-black text-zinc-50 selection:bg-amber-500/30 overflow-x-hidden">
 
       {/* ============================================================
-        HERO — right column now a case-file card, not empty circle
-        ============================================================ */}
-    <section className="relative px-8 pt-4 pb-24 max-w-7xl mx-auto w-full border-b border-zinc-900 overflow-hidden">
-    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-amber-500/6 blur-[140px] rounded-full pointer-events-none" />
-    <div
-        className="absolute inset-0 opacity-[0.025] pointer-events-none"
-        style={{
-        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(245,158,11,0.5) 1px, transparent 0)',
-        backgroundSize: '28px 28px',
-        }}
-    />
+          HERO — CASE FILE FOCUS
+          ============================================================ */}
+      <section className="relative px-8 pt-4 pb-24 max-w-7xl mx-auto w-full border-b border-zinc-900 overflow-hidden">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-amber-500/6 blur-[140px] rounded-full pointer-events-none" />
+        <div
+          className="absolute inset-0 opacity-[0.025] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(245,158,11,0.5) 1px, transparent 0)',
+            backgroundSize: '28px 28px',
+          }}
+        />
 
         <div className="relative z-10 grid lg:grid-cols-2 gap-12 items-center pt-8">
           <div>
@@ -76,9 +76,9 @@ export default function AgencyPage() {
               transition={{ duration: 0.7, delay: 0.35 }}
               className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-2xl"
             >
-              There is no application for this. No form. No waiting room. We don&apos;t
-              have a form and we don&apos;t have a waiting list. If we&apos;ve reached
-              out to you, it&apos;s because we see something worth building.
+              There is no application for this. No form. No waiting room. If
+              we&apos;ve reached out to you, it&apos;s because we see something
+              worth building.
             </motion.p>
 
             <motion.p
@@ -88,7 +88,7 @@ export default function AgencyPage() {
               className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-2xl"
             >
               The next era of talent commercialization pairs elite creative work with
-             automatic payouts — merch, design, and revenue routing, built
+             automated payouts — merch, design, and revenue routing, built
               around the moments that matter most.
               <span className="text-amber-400"> Your talent. Your terms. Our tools.</span>
             </motion.p>
@@ -108,110 +108,107 @@ export default function AgencyPage() {
           </div>
 
           {/* Right: Case File Card */}
-            <motion.div
+          <motion.div
             initial={{ opacity: 0, x: 30, rotate: 3 }}
             animate={{ opacity: 1, x: 0, rotate: 0 }}
             transition={{ duration: 0.8, delay: 0.3, type: 'spring', stiffness: 90 }}
             className="relative hidden lg:flex items-center justify-center"
-            >
+          >
             <div className="absolute -inset-6 bg-amber-500/10 blur-3xl rounded-full pointer-events-none" />
 
             <div className="relative z-10 w-full max-w-sm border border-amber-500/30 bg-zinc-950 shadow-[0_0_60px_rgba(245,158,11,0.15)]">
-                {/* Card header strip */}
-                <div className="flex items-center justify-between px-5 py-3 border-b border-amber-500/20 bg-zinc-900/60">
-                <span className="font-mono text-[10px] text-amber-500 tracking-[0.25em]">CASE_FILE</span>
+              <div className="flex items-center justify-between px-5 py-3 border-b border-amber-500/20 bg-zinc-900/60">
+                <span className="font-mono text-[10px] text-amber-500 tracking-[0.25em]">CASE_FILE // PRIVATE</span>
                 <span className="font-mono text-[10px] text-zinc-500">CLASS: VIP</span>
-                </div>
+              </div>
 
-                <div className="p-6 space-y-5">
+              <div className="p-6 space-y-5">
                 <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 rounded-full border border-amber-500/40 flex items-center justify-center bg-black">
+                  <div className="h-12 w-12 rounded-full border border-amber-500/40 flex items-center justify-center bg-black">
                     <Fingerprint className="h-5 w-5 text-amber-500" />
-                    </div>
-                    <div>
-                    <p className="text-sm font-semibold text-zinc-200">Subject: [REDACTED]</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-zinc-200">Subject: Verified Profile</p>
                     <p className="text-[11px] font-mono text-zinc-500">STATUS: UNDER REVIEW</p>
-                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-3 font-mono text-[11px]">
-                    {[
+                  {[
                     ['BRAND POTENTIAL', 'HIGH'],
                     ['EVENT WINDOW', 'ACTIVE'],
                     ['MERCH READINESS', 'PENDING SETUP'],
                     ['PAYOUT ROUTE', 'DIRECT-TO-WALLET'],
-                    ].map(([k, v]) => (
+                  ].map(([k, v]) => (
                     <div key={k} className="flex justify-between border-b border-zinc-900 pb-2">
-                        <span className="text-zinc-500 tracking-widest">{k}</span>
-                        <span className="text-amber-400">{v}</span>
+                      <span className="text-zinc-500 tracking-widest">{k}</span>
+                      <span className="text-amber-400">{v}</span>
                     </div>
-                    ))}
+                  ))}
                 </div>
 
                 <div className="pt-2 border-t border-zinc-900">
-                    <p className="text-[11px] font-mono text-zinc-600 tracking-widest">
+                  <p className="text-[11px] font-mono text-zinc-600 tracking-widest">
                     &gt; Recommendation: <span className="text-emerald-400">APPROACH DIRECTLY</span>
-                    </p>
+                  </p>
                 </div>
-                </div>
+              </div>
             </div>
-            </motion.div>
+          </motion.div>
         </div>
-        </section>
+      </section>
 
       {/* ============================================================
-        BRIEF 01 — WHY YOU — two-column, stat rail fills left gutter
-        ============================================================ */}
-    <section className="relative px-8 py-24 max-w-6xl mx-auto">
-    <div className="grid lg:grid-cols-[280px_1fr] gap-16">
+          BRIEF 01 — WHY YOU (tone pass: plain language, no jargon)
+          ============================================================ */}
+      <section className="relative px-8 py-24 max-w-6xl mx-auto">
+        <div className="grid lg:grid-cols-[280px_1fr] gap-16">
+          <div className="space-y-8 lg:border-r lg:border-zinc-900 lg:pr-10">
+            <p className="font-mono text-xs text-amber-500 tracking-[0.3em] uppercase">
+              Brief 01 // Why You
+            </p>
 
-        {/* Left: stat rail — fills the dead space */}
-        <div className="space-y-8 lg:border-r lg:border-zinc-900 lg:pr-10">
-        <p className="font-mono text-xs text-amber-500 tracking-[0.3em] uppercase">
-            Brief 01 // Why You
-        </p>
+            <div className="space-y-6">
+              {[
+                { icon: Target, label: 'No open casting calls', sub: 'We scout, not screen' },
+                { icon: Zap, label: 'No manual accounting', sub: 'Revenue routes automatically' },
+                { icon: ShieldCheck, label: 'No upfront cost', sub: 'We earn only when you do' },
+              ].map(({ icon: Icon, label, sub }) => (
+                <motion.div key={label} {...fadeUp(0)} className="flex items-start gap-3">
+                  <Icon className="h-4 w-4 text-amber-500 mt-1 shrink-0" />
+                  <div>
+                    <p className="text-sm text-zinc-200 font-medium">{label}</p>
+                    <p className="text-xs text-zinc-500">{sub}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
 
-        <div className="space-y-6">
-            {[
-            { icon: Target, label: 'No open casting calls', sub: 'We scout, not screen' },
-            { icon: Zap, label: 'No manual accounting', sub: 'Revenue routes automatically' },
-            { icon: ShieldCheck, label: 'No upfront cost', sub: 'We earn only when you do' },
-            ].map(({ icon: Icon, label, sub }) => (
-            <motion.div key={label} {...fadeUp(0)} className="flex items-start gap-3">
-                <Icon className="h-4 w-4 text-amber-500 mt-1 shrink-0" />
-                <div>
-                <p className="text-sm text-zinc-200 font-medium">{label}</p>
-                <p className="text-xs text-zinc-500">{sub}</p>
-                </div>
-            </motion.div>
-            ))}
+          <div className="space-y-8">
+            <motion.p {...fadeUp(0)} className="text-zinc-400 leading-relaxed font-light text-lg">
+              MetaWork runs a selective VIP agency arm that works directly with
+              fighters, athletes, musicians, and creators to coordinate merchandise,
+              brand development, and product strategy around their careers and key
+              moments.
+            </motion.p>
+            <motion.p {...fadeUp(0.15)} className="text-zinc-400 leading-relaxed font-light text-lg">
+              Traditional merchandising and licensing deals are slow, opaque, and
+              expensive to set up — and most talent never see clean, timely
+              accounting from any of it. <span className="text-amber-400">We built
+              around that problem.</span> We identify talent whose brand has real
+              commercial potential, and we come to you.
+            </motion.p>
+            <motion.p {...fadeUp(0.3)} className="text-zinc-400 leading-relaxed font-light text-lg">
+              This page exists for exactly one purpose: to explain, plainly, what
+              happens if you say yes.
+            </motion.p>
+          </div>
         </div>
-        </div>
-
-        {/* Right: existing copy */}
-        <div className="space-y-8">
-        <motion.p {...fadeUp(0)} className="text-zinc-400 leading-relaxed font-light text-lg">
-            MetaWork runs a selective VIP agency arm that works directly with fighters,
-            athletes, musicians, and creators to coordinate merchandise, brand
-            development, and product strategy around their careers and key moments.
-        </motion.p>
-        <motion.p {...fadeUp(0.15)} className="text-zinc-400 leading-relaxed font-light text-lg">
-            Traditional merchandising and licensing deals are slow, opaque, and expensive
-            to set up — and most talent never see clean, timely accounting from any of
-            it. <span className="text-amber-400">We built around that problem.</span> We
-            identify talent whose brand has real commercial potential, and we come to you.
-        </motion.p>
-        <motion.p {...fadeUp(0.3)} className="text-zinc-400 leading-relaxed font-light text-lg">
-            This page exists for exactly one purpose: to explain, plainly, what happens
-            if you say yes.
-        </motion.p>
-        </div>
-
-    </div>
-    </section>
+      </section>
 
       {/* ============================================================
-          THE MANDATE — merch / design / protection, tech kept implicit
+          THE MANDATE (tone pass: intro simplified)
           ============================================================ */}
       <section id="mandate" className="relative px-8 py-24 border-t border-zinc-900">
         <div className="max-w-6xl mx-auto">
@@ -222,8 +219,8 @@ export default function AgencyPage() {
             Three things we do. Nothing else.
           </h2>
           <p className="text-zinc-400 text-lg leading-relaxed max-w-3xl mb-16">
-            We don&apos;t just connect you to a platform. We work with you actively —
-            here&apos;s what that looks like in practice.
+            We don&apos;t just connect you to a platform. We work with you actively
+            — here&apos;s what that looks like in practice.
           </p>
 
           <div className="space-y-px bg-zinc-900">
@@ -269,9 +266,10 @@ export default function AgencyPage() {
                 <p className="text-sm text-zinc-400 leading-relaxed mb-6 max-w-2xl">
                   Not every product fits every talent. We work to match you with the
                   right merchandise — apparel, accessories, kits, collectibles — that
-                  actually represents who you are. We coordinate with designers, whether
-                  in-house or third-party, to make sure every piece looks like it came
-                  from you. You have final say on everything that goes out under your name.
+                  actually represents who you are. We coordinate with designers,
+                  whether in-house or third-party, to make sure every piece looks like
+                  it came from you. You have final say on everything that goes out
+                  under your name.
                 </p>
                 <div className="grid sm:grid-cols-2 gap-6">
                   <ul className="space-y-2 text-xs text-zinc-400">
@@ -286,7 +284,7 @@ export default function AgencyPage() {
               </div>
             </motion.div>
 
-            {/* MANDATE 03 — tech kept to outcomes, not mechanics */}
+            {/* MANDATE 03 */}
             <motion.div {...fadeUp(0.2)} className="bg-black p-10 md:p-12 grid lg:grid-cols-[auto_1fr] gap-8 group hover:bg-zinc-950 transition-colors">
               <div className="flex items-start gap-6">
                 <span className="font-mono text-6xl text-zinc-800 group-hover:text-amber-500/20 transition-colors leading-none">03</span>
@@ -295,12 +293,13 @@ export default function AgencyPage() {
               <div>
                 <h3 className="text-2xl font-bold mb-3">We Protect It — And Pay It Out Automatically</h3>
                 <p className="text-sm text-zinc-400 leading-relaxed mb-6 max-w-2xl">
-                  Your brand — your name, your face, your footage, your logos — is the
-                  asset. We establish verifiable ownership records for your creative
-                  work, so every licensing use and downstream sale routes revenue back
-                  to you automatically. No manual accounting, no waiting on checks, no
-                  chasing down a split between you, your team, and your designer — it
-                  just arrives. Nothing gets used without your sign-off.
+                  Your brand — your name, your face, your footage, your logos — is
+                  the asset. We establish verifiable ownership records for your
+                  creative work, so every licensing use and downstream sale routes
+                  revenue back to you automatically. No manual accounting, no
+                  waiting on checks, no chasing down a split between you, your team,
+                  and your designer — it just arrives. Nothing gets used without
+                  your sign-off.
                 </p>
                 <div className="grid sm:grid-cols-2 gap-6">
                   <ul className="space-y-2 text-xs text-zinc-400">
@@ -318,7 +317,7 @@ export default function AgencyPage() {
       </section>
 
       {/* ============================================================
-          BRIEF 03 — THE EXTENDED TEAM (three-tier structure)
+          BRIEF 03 — THE EXTENDED TEAM
           ============================================================ */}
       <section className="px-8 py-24 border-t border-zinc-900 bg-zinc-950/40">
         <div className="max-w-6xl mx-auto">
@@ -329,8 +328,8 @@ export default function AgencyPage() {
             You get a commercial division. Not a vendor.
           </h2>
           <p className="text-zinc-400 text-lg leading-relaxed max-w-3xl mb-16">
-            Three parties work behind every deal — you never have to manage the seams
-            between them.
+            Three parties work behind every deal — you never have to manage the
+            seams between them.
           </p>
 
           <div className="grid md:grid-cols-3 gap-6">
@@ -368,7 +367,7 @@ export default function AgencyPage() {
       </section>
 
       {/* ============================================================
-          BRIEF 04 — THE PATH (4-phase workflow, compressed from SOP)
+          BRIEF 04 — THE PATH (4-phase workflow)
           ============================================================ */}
       <section className="relative px-8 py-24 border-t border-zinc-900">
         <div className="max-w-4xl mx-auto">
@@ -398,7 +397,7 @@ export default function AgencyPage() {
       </section>
 
       {/* ============================================================
-          BRIEF 05 — THE TERMS (ledger, no locked-in %)
+          BRIEF 05 — THE TERMS (jargon cut, SERVICE SPLITS row removed)
           ============================================================ */}
       <section className="relative px-8 py-24 border-t border-zinc-900 bg-zinc-950/40">
         <div className="max-w-3xl mx-auto">
@@ -411,16 +410,17 @@ export default function AgencyPage() {
           <p className="text-zinc-400 leading-relaxed font-light text-lg mb-10 max-w-2xl">
             The agency operates on a profit-share model — we earn a percentage of
             gross profit from the initiatives we develop and manage for you. There
-            are no large upfront fees, no retainers. We have skin in the game because
-            our income depends on your success. The agency acts as a non-exclusive
-            commercial representative — you keep ownership of your IP, you keep your
-            existing relationships. We extend your team; we don&apos;t replace it.
+            are no large upfront fees, no retainers. We have skin in the game
+            because our income depends on your success. The agency acts as a
+            non-exclusive commercial representative — you keep ownership of your
+            IP, you keep your existing relationships. We extend your team; we
+            don&apos;t replace it.
           </p>
 
           <motion.div {...fadeUp(0)} className="border border-zinc-800 divide-y divide-zinc-800 font-mono text-sm">
             {[
-              ['RELATIONSHIP', 'Non-exclusive commercial representation'],
-              ['REVENUE MODEL', 'Percentage of gross profit we generate together — set per relationship, confirmed in writing'],
+              ['RELATIONSHIP', 'Non-exclusive commercial representation. You keep your existing sponsors, promoters, and partners.'],
+              ['REVENUE MODEL', 'Percentage of gross revenue we generate together — set per relationship, confirmed in writing'],
               ['UPFRONT COST', 'None. No retainers, no signing fees'],
               ['IP OWNERSHIP', 'Remains yours. Always'],
               ['APPROVAL RIGHTS', 'Nothing launches without your written sign-off'],
@@ -441,7 +441,7 @@ export default function AgencyPage() {
       {/* ============================================================
           BRIEF 06 — THE ROSTER
           ============================================================ */}
-      <section className="px-8 py-24 border-t border-zinc-900">
+      <section className="relative px-8 py-24 border-t border-zinc-900">
         <div className="max-w-7xl mx-auto">
           <p className="font-mono text-xs text-amber-500 tracking-[0.3em] uppercase mb-4">
             Brief 06 // The Roster
@@ -458,7 +458,7 @@ export default function AgencyPage() {
             {[
               { icon: Trophy, label: 'Fighters', moments: 'Fight weeks, title shots, career milestones', products: 'Fight kits, apparel, collectibles' },
               { icon: Star, label: 'Musicians', moments: 'Album drops, tours, sync placements', products: 'Tour merch, apparel, limited drops' },
-              { icon: BarChart2, label: 'Extreme Athletes', moments: 'Competition season, sponsor campaigns', products: 'Gear, apparel, sponsor collabs' },
+              { icon: BarChart3, label: 'Extreme Athletes', moments: 'Competition season, sponsor campaigns', products: 'Gear, apparel, sponsor collabs' },
               { icon: Camera, label: 'Creators & IP', moments: 'Content launches, IP licensing, brand events', products: 'Licensed merch, apparel, collectibles' },
             ].map(({ icon: Icon, label, moments, products }, i) => (
               <motion.div key={label} {...fadeUp(i * 0.08)}>
@@ -479,7 +479,7 @@ export default function AgencyPage() {
       </section>
 
       {/* ============================================================
-          CLOSING — acknowledges outreach already received
+          CLOSING (restored to direct, plain copy)
           ============================================================ */}
       <section className="relative px-8 py-32 border-t border-zinc-900 text-center overflow-hidden">
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none">
