@@ -471,7 +471,7 @@ export default function SecondaryEducationPage() {
                 Set Up Secondary Program
               </Button>
             </Link>
-            <Link href="/how-it-works/schools">
+            <Link href="/how-it-works/secondary-education">
               <Button
                 size="lg"
                 variant="outline"
