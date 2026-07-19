@@ -48,6 +48,7 @@ export async function GET(request) {
             { displayName: searchRegex },
             { email: searchRegex },
           ],
+          profileSetup: true,  // only show users who've saved a name
         })
         .limit(10)
         .project({ _id: 1, username: 1, displayName: 1, slug: 1, email: 1 })
