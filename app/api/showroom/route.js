@@ -51,7 +51,15 @@ export async function GET() {
 
     // 1. Fetch Source Data
     const [products, usersWithAisles, ipAssets] = await Promise.all([
-      db.collection('products').find({ isDraft: { $ne: true } }).toArray(),
+      db.collection('products').find({
+        isDraft: { $ne: true },
+        status: { $ne: 'draft' },
+        $or: [
+          { showroomListed: true },
+          { status: { $in: ['live', 'active'] } },
+          { isPublic: true }
+        ]
+      }).toArray(),
       db.collection('users').find({ aisleSettings: { $exists: true } }).toArray(),
       db.collection('ip_assets').find({}).toArray()
     ]);
