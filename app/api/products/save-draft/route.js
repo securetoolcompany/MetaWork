@@ -2,141 +2,242 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { verifyToken } from '@/lib/auth';
 
+function normalizePrintFileUrl(input) {
+  if (!input) return input;
+  const value = String(input).trim();
+
+  if (/^https?:\/\//i.test(value)) {
+    return value.replace('/ipfs/ipfs/', '/ipfs/');
+  }
+
+  const cleaned = value
+    .replace(/^ipfs:\/\//i, '')
+    .replace(/^ipfs\//i, '');
+
+  return `https://gateway.pinata.cloud/ipfs/${cleaned}`;
+}
+
+// Refactored to fire-and-forget or execute rapidly without polling bottlenecks
 async function generatePrintfulMockup(productId, templateId) {
   const token = process.env.PRINTFUL_API_KEY;
-  const storeId = process.env.PRINTFUL_STORE_ID || 15804358;
+  const storeId = process.env.PRINTFUL_STORE_ID || 18472468;
   const headers = {
     'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
-    'X-PF-Store-ID': storeId,
+    'X-PF-Store-Id': String(storeId),
   };
 
   const { db } = await connectToDatabase();
 
-  // 1. Get template FIRST
+  // 1. Get template FIRST (Fast GET request)
   const templateRes = await fetch(`https://api.printful.com/product-templates/${templateId}`, { headers });
   const templateData = await templateRes.json();
   if (!templateRes.ok) throw new Error(`Template fetch failed: ${JSON.stringify(templateData)}`);
   const template = templateData.result;
 
-  const realProductId = template.productid;
+  console.log(
+  'PRINTFUL TEMPLATE DEBUG',
+  JSON.stringify(
+    {
+      templateId,
+      product_id: template.product_id,
+      available_variant_ids: template.available_variant_ids,
+      placements: template.placements,
+      templates: template.templates,
+      product_options: template.product_options,
+      option_data: template.option_data,
+    },
+    null,
+    2
+  )
+);
+
+  const realProductId = template.product_id || template.productid || null;
   const availableVariants = template.available_variant_ids || [];
-  const variantId = availableVariants[0] || 7984;
-  const catalogId = realProductId || 221;
+  if (!realProductId) throw new Error('Template missing productid');
+  if (!availableVariants.length) throw new Error('Template has no available_variant_ids');
+  const catalogId = realProductId;
+  const variantId = availableVariants[0];
 
-  // 2. Get product from DB - PRIORITIZE selectedIPs image data
+  // 2. Get product from DB
   const product = await db.collection('products').findOne({ externalProductId: productId });
-  
-  // CRITICAL FIX: Handle selectedIPs structure properly
-  let imageUrl = null;
-  
-  // Try Printful template layers first (auto-uploaded images)
-  const templateLayers = template.templates?.flatMap(t => 
-    t.placements?.flatMap(p => p.layers || [])
-  ) || [];
-  const printfulImageUrl = templateLayers.find(layer => layer.type === 'image')?.url;
-  
-  // Fallback to selectedIPs - check multiple possible URL fields
-  if (!printfulImageUrl && product?.selectedIPs?.[0]) {
-    const ip = product.selectedIPs[0];
-    imageUrl = ip.publicUrl || 
-               ip.thumbnailUrl || 
-               ip.url ||          // Add this common field
-               ip.imageUrl ||     // Add this common field
-               null;
-  } else {
-    imageUrl = printfulImageUrl;
+
+  const templatePlacements = Array.isArray(template.placements)
+    ? template.placements
+    : (template.templates || []).flatMap(t => t.placements || []);
+
+  const placementConfigs = templatePlacements
+    .map((p) => {
+      let rawLayers = p.layers || [];
+
+      if (!rawLayers.length && p.options) {
+        const fileOption = p.options.find(
+          (o) => o.value && (String(o.value).includes('http') || o.id === 'item_url')
+        );
+        if (fileOption) {
+          rawLayers = [{ image_url: fileOption.value }];
+        }
+      }
+
+      const validLayers = rawLayers
+        .filter((l) => l && (l.image_url || l.url || l.item_url))
+        .map((l) => ({
+          type: 'file',
+          url: normalizePrintFileUrl(l.image_url || l.url || l.item_url),
+        }))
+        .filter((l) => l.url);
+
+      let determinedTechnique = p.technique_key || p.technique;
+
+      if (!determinedTechnique) {
+        const displayName = String(p.display_name || '').toLowerCase();
+        const techniqueDisplay = String(p.technique_display_name || '').toLowerCase();
+
+        if (displayName.includes('embroidery') || techniqueDisplay.includes('embroider')) {
+          determinedTechnique = 'EMBROIDERY';
+        } else if (
+          techniqueDisplay.includes('all-over') ||
+          techniqueDisplay.includes('sublimation')
+        ) {
+          determinedTechnique = 'CUT-SEW';
+        }
+      }
+
+      const placementConfig = {
+        placement: p.placement,
+        layers: validLayers,
+      };
+
+      if (determinedTechnique) {
+        placementConfig.technique = determinedTechnique;
+      }
+
+      return placementConfig;
+    })
+    .filter((p) => p.layers.length > 0);
+
+  // Decide if we should ignore template placements and fall back to selectedIPs
+  const uniquePlacementUrls = new Set(
+    placementConfigs.flatMap((p) => (p.layers || []).map((l) => l.url)).filter(Boolean)
+  );
+
+  const shouldUseSelectedIPsFallback =
+    placementConfigs.length === 0 || uniquePlacementUrls.size <= 1;
+
+  // Fallback when EDM template has zero useful image layers OR all placements share the same image
+  if (shouldUseSelectedIPsFallback && product?.selectedIPs?.[0]) {
+    // clear any same-image template configs before rebuilding from selectedIPs
+    placementConfigs.length = 0;
+
+    let baseTemplateTechnique =
+      templatePlacements[0]?.technique_key || templatePlacements[0]?.technique;
+    if (!baseTemplateTechnique && templatePlacements[0]) {
+      const techniqueDisplay = String(
+        templatePlacements[0].technique_display_name || ''
+      ).toLowerCase();
+      if (techniqueDisplay.includes('all-over') || techniqueDisplay.includes('sublimation')) {
+        baseTemplateTechnique = 'CUT-SEW';
+      } else if (techniqueDisplay.includes('embroider')) {
+        baseTemplateTechnique = 'EMBROIDERY';
+      }
+    }
+
+    const placementTargets = templatePlacements.length > 0
+      ? templatePlacements.map(tp => tp.placement)
+      : ['front', 'back'];
+
+    placementTargets.forEach((placementName, index) => {
+      const ip = product.selectedIPs[index] || product.selectedIPs[0];
+      const fallbackUrl = normalizePrintFileUrl(
+        ip?.publicUrl || ip?.thumbnailUrl || ip?.url || ip?.imageUrl || null
+      );
+
+      if (!fallbackUrl) return;
+
+      const placementConfig = {
+        placement: placementName,
+        layers: [
+          {
+            type: 'file',
+            url: fallbackUrl,
+          },
+        ],
+      };
+
+      if (baseTemplateTechnique) {
+        placementConfig.technique = baseTemplateTechnique;
+      }
+
+      placementConfigs.push(placementConfig);
+    });
   }
 
-  console.log('IMAGE DEBUG:', { printfulImageUrl, selectedIPs: product?.selectedIPs?.[0], imageUrl });
-
-  if (!imageUrl) {
-    console.warn('❌ No valid image URL found in template layers OR selectedIPs');
-    return null;
+  if (placementConfigs.length === 0) {
+    console.warn('❌ No placements with images found in template OR selectedIPs');
+    return { mockupUrl: null, placementConfigs: [] };
   }
 
-  // 3. Build product options from template
-  const allOptions = [
+  // Build options blueprint
+  const allowedProductOptions = Array.isArray(template.product?.options)
+    ? template.product.options.map(o => String(o.id || o.name).toLowerCase())
+    : [];
+
+  const rawOptions = [
     ...(template.product_options || []).map(opt => ({ id: opt.id || opt.name, value: opt.value })),
-    ...(Array.isArray(template.option_data?.[0]) ? template.option_data[0] : template.option_data || [])
+    ...(Array.isArray(template.option_data?.[0]) ? template.option_data[0] : template.option_data || []),
   ];
-  const stitchColor = allOptions.find(opt => opt.id === "stitch_color")?.value || "white";
 
-  // 4. Get catalog placement info
-  const catalogRes = await fetch(`https://api.printful.com/v2/catalog-products/${catalogId}`, { headers });
-  const catalogData = await catalogRes.json();
-  if (!catalogRes.ok) throw new Error(`Catalog fetch failed: ${catalogId}`);
-  
-  const firstPlacement = catalogData.data?.placements?.[0];
-  const placementKey = firstPlacement?.placement || "front";
-  const techniqueKey = firstPlacement?.technique || "dtg";
+  const productOptions = rawOptions
+    .map((opt) => ({ name: opt?.id || opt?.name, value: opt?.value }))
+    .filter((opt) => {
+      if (!opt.name || opt.value === undefined || opt.value === null || opt.value === "") return false;
+      if (allowedProductOptions.length === 0) {
+        const isEmbroideryTech = placementConfigs.some(p => p.technique === 'EMBROIDERY');
+        if (!isEmbroideryTech && (opt.name.includes('thread') || opt.name.includes('stitch'))) return false;
+        return true;
+      }
+      return allowedProductOptions.includes(String(opt.name).toLowerCase());
+    });
 
-  // 5. CRITICAL FIX: Only create task if we have image + valid placement
   const body = {
     format: "png",
     products: [{
       source: "catalog",
       catalog_product_id: catalogId,
       catalog_variant_ids: [variantId],
-      product_options: [{ name: "stitch_color", value: stitchColor }],
-      placements: [{     // NEVER empty - only proceed if image exists
-        placement: placementKey,
-        technique: techniqueKey,
-        layers: [{ type: "file", url: imageUrl }]
-      }]
+      product_options: productOptions,
+      placements: placementConfigs,
     }]
   };
 
-  // 6. Create + poll task
-  const taskRes = await fetch('https://api.printful.com/v2/mockup-tasks', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body)
-  });
-  const taskData = await taskRes.json();
-  if (!taskRes.ok) throw new Error(`Task creation failed: ${JSON.stringify(taskData)}`);
-
-  // Poll for completion
-  for (let i = 0; i < 12; i++) {
-    await new Promise(r => setTimeout(r, 15000));
-    const statusRes = await fetch(`https://api.printful.com/v2/mockup-tasks?id=${taskData.result.id}`, { headers });
-    const statusData = await statusRes.json();
-    
-    if (statusData.result.status === 'completed') {
-      return statusData.result.catalog_variant_mockups[0].mockup_url;
-    }
+  // Dispatch the generation task asynchronously, but DO NOT poll it synchronously
+  try {
+    fetch('https://api.printful.com/v2/mockup-tasks', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body)
+    }).catch(err => console.error('Background mockup task error:', err));
+  } catch (err) {
+    console.error('Failed to dispatch async mockup task:', err);
   }
-  throw new Error('Mockup generation timeout (3min)');
+
+  // Return parsed configurations immediately so the database can update instantly
+  return { mockupUrl: template.mockup_file_url || null, placementConfigs };
 }
 
 const ENSURE_SYNC_PATH = '/api/products/ensure-sync';
-
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
   try {
-    // 1) Auth like your other routes
     const authHeader = request.headers.get('authorization');
-    const token =
-      authHeader?.substring(7) ||
-      request.cookies.get('auth_token')?.value;
+    const token = authHeader?.substring(7) || request.cookies.get('auth_token')?.value;
 
-    if (!token) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const decoded = verifyToken(token);
-    if (!decoded || !decoded.userId) {
-      return NextResponse.json(
-        { error: 'Invalid token' },
-        { status: 401 }
-      );
-    }
+    if (!decoded || !decoded.userId) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
 
-    // 2) Body from client
     const body = await request.json();
     const {
       externalProductId,
@@ -145,90 +246,133 @@ export async function POST(request) {
       baseProduct,
       name,
       costAnalysis,
+      originalPlacementAssets, // raw EDM placement data from client
     } = body;
 
     if (!externalProductId || !baseProduct) {
-      return NextResponse.json(
-        { error: 'externalProductId and baseProduct are required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'externalProductId and baseProduct are required' }, { status: 400 });
     }
 
-    // 3) DB connection
     const { db } = await connectToDatabase();
     const products = db.collection('products');
-
     const now = new Date();
 
-    // 4) Upsert draft for this user
+    const existingProduct = await products.findOne({
+      userId: decoded.userId,
+      externalProductId,
+    });
+
+    const normalizedSelectedIPs = (selectedIPs || []).map((ip) => ({
+      ...ip,
+      ipId: ip.ipId || ip.id || null,
+      licensingFee: Number(ip.licensingFee || 0),
+      ownerId: ip.ownerId || null,
+      ownerName: ip.ownerName || null,
+      imageUrl: normalizePrintFileUrl(ip.imageUrl),
+      thumbnailUrl: normalizePrintFileUrl(ip.thumbnailUrl),
+      publicUrl: normalizePrintFileUrl(ip.publicUrl),
+      url: normalizePrintFileUrl(ip.url),
+    }));
+
+    // licensed IPs are only those with a real library ipId (not synthetic uploads)
+    const licensedIPs = normalizedSelectedIPs.filter((ip) => ip.ipId);
+
+    // normalize and persist raw per-placement EDM assets independently of selectedIPs
+    const normalizedPlacementAssets = (originalPlacementAssets || [])
+      .map((asset) => {
+        const normalizedUrl = normalizePrintFileUrl(asset.originalUrl);
+        if (!normalizedUrl) return null;
+
+        // try to match this placement back to a licensed IP by URL
+        const matchedIP = licensedIPs.find(
+          (ip) => ip.imageUrl && normalizedUrl.includes(ip.imageUrl)
+        );
+
+        return {
+          edmPlacementId: asset.edmPlacementId || null,
+          placementName: asset.placementName || null,
+          originalUrl: asset.originalUrl,
+          normalizedUrl,
+          technique: asset.technique || null,
+          ipId: matchedIP?.ipId || asset.ipId || null,
+          licensingFee: matchedIP?.licensingFee ?? asset.licensingFee ?? 0,
+          ownerId: matchedIP?.ownerId || asset.ownerId || null,
+          ownerName: matchedIP?.ownerName || asset.ownerName || null,
+        };
+      })
+      .filter(Boolean);
+
     const result = await products.findOneAndUpdate(
-      {
-        userId: decoded.userId,
-        externalProductId,
-      },
+      { userId: decoded.userId, externalProductId },
       {
         $set: {
           userId: decoded.userId,
           externalProductId,
+          catalogProductId:
+            typeof baseProduct?.product_id === 'number'
+              ? baseProduct.product_id
+              : typeof baseProduct?.printfulProductId === 'number'
+                ? baseProduct.printfulProductId
+                : null,
           printfulTemplateId: printfulTemplateId || null,
-          selectedIPs: selectedIPs || [],
+          selectedIPs: normalizedSelectedIPs,
+          licensedIPs, // explicit licensing summary for this product
+          originalPlacementAssets: normalizedPlacementAssets, // NEW: first-party fulfillment source
+          designStateVersion: 'edm-v1', // mark this as a raw EDM snapshot
           baseProduct,
           name: name || baseProduct?.name || 'Untitled Design',
           costAnalysis: costAnalysis || null,
           status: 'draft',
-          printfulSyncProductId: null,
+          printfulSyncProductId: existingProduct?.printfulSyncProductId || null,
           updatedAt: now,
         },
-        $setOnInsert: {
-          createdAt: now,
-        },
+        $setOnInsert: { createdAt: now },
       },
-      {
-        upsert: true,
-        returnDocument: 'after',
-      }
+      { upsert: true, returnDocument: 'after' }
     );
 
-    // Generate mockup if template provided
+    // Process layouts instantly without executing 3-minute polling delays
     if (printfulTemplateId) {
       try {
-        console.log('🔍 Generating mockup...', {
-          externalProductId,
-          templateId: printfulTemplateId,
-          userId: decoded.userId
-        });
-        const mockupUrl = await generatePrintfulMockup(externalProductId, printfulTemplateId);
-        await products.updateOne(
-          { externalProductId },
-          { $set: { mockupUrl } }
-        );
-        console.log('✅ Mockup generated:', mockupUrl);
+        console.log('🔍 Processing configurations instantly...', { externalProductId, templateId: printfulTemplateId });
+        const mockupResult = await generatePrintfulMockup(externalProductId, printfulTemplateId);
+
+        if (mockupResult) {
+          await products.updateOne(
+            { externalProductId },
+            {
+              $set: {
+                mockupUrl: mockupResult.mockupUrl || null,
+                printfulPlacementConfigs: mockupResult.placementConfigs || [],
+              },
+            }
+          );
+        }
       } catch (e) {
-        console.warn('Mockup failed:', e.message);
+        console.warn('Configuration extraction warning:', e.message);
       }
-    } else {
-      console.log('⚠️ Skipping mockup – no printfulTemplateId');
     }
 
-    // Fire-and-forget: trigger sync product + mockup generation
+    // Background push to sync endpoints
     try {
       const vercelUrl = process.env.VERCEL_URL;
       const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+      const baseUrl = publicBaseUrl || (vercelUrl ? `https://${vercelUrl}` : 'http://localhost:3000');
 
-      const baseUrl =
-        publicBaseUrl ||
-        (vercelUrl ? `https://${vercelUrl}` : 'http://localhost:3000');
-
-      fetch(`${baseUrl}${ENSURE_SYNC_PATH}`, {
+      const ensureSyncRes = await fetch(`${baseUrl}${ENSURE_SYNC_PATH}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          // Reuse the same auth token so the route can identify the user
           'Authorization': authHeader || `Bearer ${token}`,
         },
         body: JSON.stringify({ externalProductId }),
-      }).catch((err) => {
-        console.error('Failed to trigger ensure-sync:', err);
+      });
+
+      const ensureSyncData = await ensureSyncRes.json();
+      console.log('ensure-sync response', {
+        status: ensureSyncRes.status,
+        ok: ensureSyncRes.ok,
+        data: ensureSyncData,
       });
     } catch (err) {
       console.error('Error scheduling ensure-sync:', err);
@@ -244,9 +388,6 @@ export async function POST(request) {
     );
   } catch (err) {
     console.error('❌ save-draft error:', err);
-    return NextResponse.json(
-      { error: err.message || 'Failed to save draft' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: err.message || 'Failed to save draft' }, { status: 500 });
   }
 }
