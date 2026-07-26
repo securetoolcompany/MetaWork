@@ -29,6 +29,21 @@ const HIDDEN_SHOWROOM_AISLES = new Set([
   'invictus gym',
 ]);
 
+function hasUsableImage(item) {
+  const rawImage = item?.imageUrl || item?.thumbnailUrl || item?.image || '';
+  if (!rawImage || typeof rawImage !== 'string') return false;
+
+  const lower = rawImage.trim().toLowerCase();
+
+  if (!lower) return false;
+  if (lower.includes('placeholder')) return false;
+  if (lower.includes('null')) return false;
+  if (lower.includes('undefined')) return false;
+  if (lower === 'https://files.cdn.printful.com/') return false;
+
+  return true;
+}
+
 function normalizeProductImageFields(product) {
   const allImages = [
     product.thumbnailUrl,
@@ -70,8 +85,10 @@ export async function GET() {
       }).toArray(),
       db.collection('users').find({ aisleSettings: { $exists: true } }).toArray(),
       db.collection('ip_assets').find({
-        isPublic: true,
-        status: { $in: ['active', 'live'] }
+        $or: [
+          { isPublic: true },
+          { status: { $in: ['active', 'live'] } }
+        ]
       }).toArray()
     ]);
 
@@ -119,13 +136,25 @@ export async function GET() {
         return !isHidden && (aisle.totalProducts > 0 || aisle.totalIPAssets > 0);
       });
 
-    const normalizedData = [
-      ...normalizeIds(products).map(p => ({
+    const normalizedProducts = normalizeIds(products)
+      .map(p => ({
         ...normalizeProductImageFields(p),
         type: 'product'
-      })),
+      }))
+      .filter(hasUsableImage);
+
+    const normalizedIPAssets = normalizeIds(ipAssets)
+      .map(i => ({
+        ...i,
+        imageUrl: cleanUrl(i.imageUrl || i.thumbnailUrl || i.image),
+        type: 'ip'
+      }))
+      .filter(hasUsableImage);
+
+    const normalizedData = [
+      ...normalizedProducts,
       ...formattedUserAisles,
-      ...normalizeIds(ipAssets).map(i => ({ ...i, type: 'ip' }))
+      ...normalizedIPAssets
     ];
 
     return NextResponse.json(normalizedData);
