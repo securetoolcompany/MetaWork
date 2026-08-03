@@ -59,16 +59,23 @@ export async function GET(request, { params }) {
     if (ipAsset.revenueTokenAssetId) ipAsset.revenueTokenAssetId = String(ipAsset.revenueTokenAssetId);
     if (ipAsset.revenuePool?.appId) ipAsset.revenuePool.appId = String(ipAsset.revenuePool.appId);
 
+    // Normalize tags
+    if (typeof ipAsset.tags === 'string') {
+      ipAsset.tags = ipAsset.tags.split(',').map(t => t.trim()).filter(Boolean);
+    } else if (!Array.isArray(ipAsset.tags)) {
+      ipAsset.tags = [];
+    }
+
     // 4. Usage Stats: Fetch history, products, and owner info
-const [ownershipHistory, products, owner] = await Promise.all([
-  db.collection('ip_ownership_history')
-    .find({ ipAssetId: String(ipAsset.id) })
-    .toArray(),
-  db.collection('products')
-    .find({ ipAssetId: String(ipAsset.id) })
-    .toArray(),
-  db.collection('users').findOne({ id: ipAsset.ownerId })
-]);
+    const [ownershipHistory, products, owner] = await Promise.all([
+      db.collection('ip_ownership_history')
+        .find({ ipAssetId: String(ipAsset.id) })
+        .toArray(),
+      db.collection('products')
+        .find({ ipAssetId: String(ipAsset.id) })
+        .toArray(),
+      db.collection('users').findOne({ id: ipAsset.ownerId })
+    ]);
 
 // Add owner info to ipAsset (for creator button)
 if (owner) {
