@@ -310,9 +310,9 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Thumbnail Gallery */}
-                {safeGalleryImages.length > 1 && (
+                {galleryImages.length > 1 && (
                   <div className="grid grid-cols-4 gap-2">
-                    {safeGalleryImages.map((img, i) => (
+                    {galleryImages.map((img, i) => (
                       <div
                         key={img + '-' + i}
                         className="relative aspect-square rounded-md overflow-hidden border-2 border-primary cursor-pointer bg-muted"
