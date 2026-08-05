@@ -14,9 +14,10 @@ export default function PublicAislePage() {
 
   useEffect(() => {
     async function fetchAisle() {
-      // ✅ Intercept the "undefined" string right away
       if (!username || username === 'undefined') {
-        setError('Invalid Aisle URL. The creator has not set up their custom link yet.');
+        setError(
+          'Invalid Aisle URL. The creator has not set up their custom link yet.'
+        );
         setLoading(false);
         return;
       }
@@ -24,11 +25,11 @@ export default function PublicAislePage() {
       try {
         setLoading(true);
         const res = await fetch(`/api/aisle/${username}`);
-        
+
         if (!res.ok) {
-           const errText = await res.text();
-           console.error("Server returned error HTML:", errText);
-           throw new Error(`Server error: ${res.status}`);
+          const errText = await res.text();
+          console.error('Server returned error HTML:', errText);
+          throw new Error(`Server error: ${res.status}`);
         }
 
         const result = await res.json();
@@ -48,23 +49,43 @@ export default function PublicAislePage() {
     if (username) fetchAisle();
   }, [username]);
 
-  if (loading) return <div className="p-20"><Skeleton className="h-80 w-full mb-8" /><Skeleton className="h-64 w-full" /></div>;
-  if (error) return <div className="text-center py-20 text-red-500">{error}</div>;
+  if (loading) {
+    return (
+      <div className="p-20">
+        <Skeleton className="h-80 w-full mb-8" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-20 text-red-500">
+        {error}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0f172a] pb-20">
       <AisleHeader creator={data.creator} settings={data.creator.aisleSettings} />
 
       <div className="max-w-7xl mx-auto px-6 mt-8">
-        {/* Add a quick debug console log to prove the data is here! */}
-        {console.log("Public Page Data Pass:", { products: data.products?.length, collections: data.collections?.length })}
-        <AislePublicContent 
+        {console.log('Public Page Data Pass:', {
+          products: data.products?.length,
+          ipAssets: data.ipAssets?.length,
+          communityProducts: data.communityProducts?.length,
+          collections: data.collections?.length,
+          sections: data.creator.aisleSettings?.aisleSections,
+        })}
+        <AislePublicContent
           products={data.products || []}
           ipAssets={data.ipAssets || []}
+          communityProducts={data.communityProducts || []}
           settings={{
             ...data.creator.aisleSettings,
             collections: data.collections || [],
-            featuredSpotlight: data.creator.aisleSettings?.featuredSpotlight
+            featuredSpotlight: data.creator.aisleSettings?.featuredSpotlight,
           }}
           creator={data.creator}
         />

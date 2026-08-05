@@ -1,0 +1,136 @@
+{
+  "variations": [
+    {
+      "id": "16845",
+      "printfulVariantId": 16845,
+      "price": "23.37",
+      "image": "https://files.cdn.printful.com/products/676/16845_1681977762.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 2XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "2XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16839",
+      "printfulVariantId": 16839,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16839_1681977762.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 2XS)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "2XS"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16846",
+      "printfulVariantId": 16846,
+      "price": "25.37",
+      "image": "https://files.cdn.printful.com/products/676/16846_1681977762.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 3XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "3XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16847",
+      "printfulVariantId": 16847,
+      "price": "27.37",
+      "image": "https://files.cdn.printful.com/products/676/16847_1681977772.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 4XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "4XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16848",
+      "printfulVariantId": 16848,
+      "price": "29.37",
+      "image": "https://files.cdn.printful.com/products/676/16848_1681977773.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 5XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "5XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16849",
+      "printfulVariantId": 16849,
+      "price": "31.37",
+      "image": "https://files.cdn.printful.com/products/676/16849_1681977773.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / 6XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "6XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16843",
+      "printfulVariantId": 16843,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16843_1681977773.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / L)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "L"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16842",
+      "printfulVariantId": 16842,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16842_1681977773.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / M)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "M"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16841",
+      "printfulVariantId": 16841,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16841_1681977783.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / S)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "S"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16844",
+      "printfulVariantId": 16844,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16844_1681977783.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / XL)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "XL"
+      },
+      "in_stock": true
+    },
+    {
+      "id": "16840",
+      "printfulVariantId": 16840,
+      "price": "21.37",
+      "image": "https://files.cdn.printful.com/products/676/16840_1681977783.jpg",
+      "name": "All-Over Print Recycled Unisex Basketball Jersey (White / XS)",
+      "attributes": {
+        "pa_color": "White",
+        "pa_size": "XS"
+      },
+      "in_stock": true
+    }
+  ]
+}

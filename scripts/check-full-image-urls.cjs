@@ -1,12 +1,7 @@
-const path = require('path');
-const dns = require('dns');
-const dotenv = require('dotenv');
-dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
-dotenv.config({ path: path.join(__dirname, '..', '.env') });
-const { MongoClient, ObjectId } = require('mongodb');
+require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: '.env' });
 
-// Force DNS (Atlas SRV compatibility)
-dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+const { MongoClient } = require('mongodb');
 
 async function checkImageUrls() {
   if (!process.env.MONGODB_URI) {
@@ -17,11 +12,9 @@ async function checkImageUrls() {
   const client = await MongoClient.connect(process.env.MONGODB_URI);
   const db = client.db('metawork_db');
   
- const productId = process.argv[2];
-
-const product = await db.collection('products').findOne({
-  _id: new ObjectId(productId)
-});
+  const product = await db.collection('products').findOne({
+    title: "Slim Fit Polo"
+  });
   
   if (!product) {
     console.log('❌ Product not found');
@@ -53,13 +46,6 @@ const product = await db.collection('products').findOne({
     console.log(product.imageUrl);
     console.log('');
   }
-
-  console.log('thumbnailUrl:', product.thumbnailUrl || '(none)');
-console.log('imageUrl:', product.imageUrl || '(none)');
-console.log('mockupUrl:', product.mockupUrl || '(none)');
-console.log('images:', product.images || []);
-console.log('mockupImages:', product.mockupImages || []);
-console.log('raw product keys:', Object.keys(product));
   
   await client.close();
 }
