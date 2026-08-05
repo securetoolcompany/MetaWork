@@ -62,7 +62,8 @@ const mockReviews = [
   },
 ];
 
-function normalizeImageUrl(url) {
+// ---- image logic (prefer mockups) ----
+const normalizeImageUrl = (url) => {
   if (!url) return null;
   if (typeof url === 'object') {
     url = url.secure_url || url.url;
@@ -75,8 +76,36 @@ function normalizeImageUrl(url) {
   if (trimmed.includes('/undefined')) return null;
   if (trimmed.includes('null')) return null;
 
-  return trimmed.startsWith('//') ? 'https:' + trimmed : trimmed;
-}
+  return trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
+};
+
+const preferredImageSet =
+  (Array.isArray(product?.mockups) && product.mockups.length > 0
+    ? product.mockups
+    : null) ||
+  (Array.isArray(product?.mockupImages) && product.mockupImages.length > 0
+    ? product.mockupImages
+    : null) ||
+  (Array.isArray(product?.images) && product.images.length > 0
+    ? product.images
+    : null) ||
+  (product?.imageUrl ? [product.imageUrl] : null) ||
+  (product?.thumbnailUrl ? [product.thumbnailUrl] : null) ||
+  (product?.mockupUrl ? [product.mockupUrl] : null) ||
+  (product?.image ? [product.image] : null) ||
+  [];
+
+const galleryImages = preferredImageSet
+  .map((img) => normalizeImageUrl(img))
+  .filter((img) => !!img);
+
+// don’t dedupe here; if you want both mockups even if they’re same URL,
+// skip new Set. If you *do* want dedupe by URL, wrap in Array.from(new Set(...)).
+
+const safeGalleryImages =
+  galleryImages.length > 0 ? galleryImages : ['/placeholder.png'];
+
+const productImage = safeGalleryImages[0];
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -285,14 +314,14 @@ export default function ProductDetailPage() {
                 {/* Thumbnail Gallery */}
                 {safeGalleryImages.length > 1 && (
                   <div className="grid grid-cols-4 gap-2">
-                    {safeGalleryImages.slice(0, 4).map((img, i) => (
+                    {safeGalleryImages.map((img, i) => (
                       <div
                         key={img + '-' + i}
                         className="relative aspect-square rounded-md overflow-hidden border-2 border-primary cursor-pointer bg-muted"
                       >
                         <Image
                           src={img || '/placeholder.png'}
-                          alt={'View ' + (i + 1)}
+                          alt={`View ${i + 1}`}
                           fill
                           className="object-cover"
                         />
