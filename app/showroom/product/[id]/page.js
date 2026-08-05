@@ -273,8 +273,6 @@ export default function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <ShowroomNav />
-
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
