@@ -21,8 +21,23 @@ function uniqueHttpUrls(values = []) {
   return out;
 }
 
+function getAllowedPlacementTypes(product) {
+  const printFiles =
+    product?.baseProduct?.printFiles ||
+    product?.printFiles ||
+    [];
+
+  const excludedTypes = new Set(['mockup', 'label_inside', 'label_outside']);
+
+  const allowed = printFiles
+    .map((pf) => pf.type)
+    .filter((type) => type && !excludedTypes.has(type));
+
+  return allowed.length > 0 ? allowed : ['front'];
+}
+
 function buildFallbackPrintFiles(product) {
-  const placements = ['front', 'back', 'sleeve_right', 'sleeve_left'];
+  const placements = getAllowedPlacementTypes(product);
 
   const candidateUrls = uniqueHttpUrls([
     ...(Array.isArray(product?.mockups) ? product.mockups : []),
@@ -42,6 +57,150 @@ function buildFallbackPrintFiles(product) {
       return { type, url };
     })
     .filter(Boolean);
+}
+
+function buildDefaultProductOptions(product) {
+  const savedOptions = Array.isArray(product?.printfulProductOptions)
+    ? product.printfulProductOptions
+    : [];
+
+  if (savedOptions.length > 0) {
+    return savedOptions
+      .map((opt) => ({
+        id: opt?.id || opt?.name,
+        value: opt?.value,
+      }))
+      .filter((opt) => opt.id && opt.value !== undefined && opt.value !== null);
+  }
+
+  // Fallback only for products saved before printfulProductOptions existed
+  const optionDefs =
+    product?.baseProduct?.options ||
+    product?.options ||
+    [];
+
+  return optionDefs
+    .filter((opt) => opt?.type === 'radio' && opt?.values)
+    .map((opt) => {
+      const firstValue = Object.keys(opt.values)[0];
+      if (!firstValue) return null;
+      return { id: opt.id, value: firstValue };
+    })
+    .filter(Boolean);
+}
+
+function normalizeVariantValue(value) {
+  return String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function resolveLegacyTemplateVariantId({
+  availableVariantIds,
+  legacyVariation,
+}) {
+  const ids = (availableVariantIds || []).map(Number).filter(Number.isFinite);
+
+  if (ids.length === 1) {
+    return ids[0];
+  }
+
+  const legacyValues = [
+    legacyVariation?.attributes?.pa_size,
+    legacyVariation?.attributes?.size,
+    legacyVariation?.size,
+    legacyVariation?.name,
+  ]
+    .map(normalizeVariantValue)
+    .filter(Boolean);
+
+  if (legacyValues.length === 0 || ids.length === 0) {
+    return null;
+  }
+
+  const candidates = await Promise.all(
+    ids.map(async (candidateId) => {
+      try {
+        const response = await fetch(
+          `https://api.printful.com/products/variant/${candidateId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.PRINTFUL_API_KEY}`,
+            },
+            cache: 'no-store',
+          }
+        );
+
+        if (!response.ok) {
+          return null;
+        }
+
+        const data = await response.json();
+        const variant = data?.result?.variant || data?.result || {};
+
+        return {
+          id: candidateId,
+          size: variant?.size || '',
+          color: variant?.color || '',
+          name: variant?.name || '',
+        };
+      } catch (error) {
+        console.error(
+          `[Legacy variant mapper] Failed to fetch catalog variant ${candidateId}:`,
+          error.message
+        );
+        return null;
+      }
+    })
+  );
+
+  const matches = candidates
+    .filter(Boolean)
+    .map((candidate) => {
+      const candidateValues = [
+        normalizeVariantValue(candidate.size),
+        normalizeVariantValue(candidate.color),
+        normalizeVariantValue(candidate.name),
+      ].filter(Boolean);
+
+      const score = legacyValues.reduce((total, legacyValue) => {
+        if (candidateValues.includes(legacyValue)) {
+          return total + 100;
+        }
+
+        if (
+          candidateValues.some(
+            (candidateValue) =>
+              candidateValue.includes(legacyValue) ||
+              legacyValue.includes(candidateValue)
+          )
+        ) {
+          return total + 10;
+        }
+
+        return total;
+      }, 0);
+
+      return { ...candidate, score };
+    })
+    .filter((candidate) => candidate.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (matches.length === 0) {
+    return null;
+  }
+
+  // Do not guess if two catalog variants tie for the strongest match.
+  if (
+    matches.length > 1 &&
+    matches[0].score === matches[1].score
+  ) {
+    return null;
+  }
+
+  return matches[0].id;
 }
 
 export async function POST(req) {
@@ -309,7 +468,7 @@ export async function POST(req) {
           product?.syncVariantId ??
           null;
 
-        if (syncVariantId) {
+        if (syncVariantId && !product?.legacyMetadata) {
             console.log('[Resolver] using sync_variant_id', {
               order_id,
               productId: item.productId,
@@ -354,10 +513,13 @@ export async function POST(req) {
           .filter(Boolean);
       });
 
-      console.log('[Resolver] placementConfigs', placementConfigs);
+            console.log('[Resolver] placementConfigs', placementConfigs);
       console.log('[Resolver] files', files);
 
-      if ((!files || files.length === 0) && product) {
+      const canUseTemplateReference =
+        (!files || files.length === 0) && Boolean(product?.printfulTemplateId);
+
+      if ((!files || files.length === 0) && product && !canUseTemplateReference) {
         const fallbackFiles = buildFallbackPrintFiles(product);
 
         if (fallbackFiles.length > 0) {
@@ -366,12 +528,14 @@ export async function POST(req) {
         }
       }
 
-      if (!files || files.length === 0) {
+      if ((!files || files.length === 0) && !canUseTemplateReference) {
         console.log(`[Order ${order_id}] No print files found for product ${item.productId}`);
         return null;
       }
 
-      return {
+            const options = buildDefaultProductOptions(product);
+
+      const baseItem = {
         variant_id: Number(variantId),
         quantity: Number(item.quantity || 1),
         retail_price: Number(
@@ -379,7 +543,129 @@ export async function POST(req) {
         ).toFixed(2),
         name: item.title || matchedVariant?.name || product?.title || 'Item',
         external_id: String(item.productId),
+      };
+
+      if (canUseTemplateReference) {
+        console.log(
+          `[Order ${order_id}] No placementConfigs for product ${item.productId}; ordering by product_template_id`,
+          product.printfulTemplateId
+        );
+
+      let templateVariantId = Number(variantId);
+
+        if (product?.legacyMetadata) {
+          const cachedCatalogVariantId = Number(
+            matchedVariant?.printfulCatalogVariantId
+          );
+
+          // Fast path: this legacy variation has already been mapped and saved.
+          if (
+            Number.isFinite(cachedCatalogVariantId) &&
+            cachedCatalogVariantId > 0
+          ) {
+            templateVariantId = cachedCatalogVariantId;
+
+            console.log(`[Order ${order_id}] Using cached legacy variant map`, {
+              productId: item.productId,
+              templateId: product.printfulTemplateId,
+              legacyVariationId: variantId,
+              printfulCatalogVariantId: templateVariantId,
+            });
+          } else {
+            try {
+              const templateResponse = await fetch(
+                `https://api.printful.com/product-templates/${product.printfulTemplateId}`,
+                {
+                  headers: {
+                    Authorization: `Bearer ${process.env.PRINTFUL_API_KEY}`,
+                  },
+                  cache: 'no-store',
+                }
+              );
+
+              const templateData = await templateResponse.json();
+              const availableVariantIds =
+                templateData?.result?.available_variant_ids || [];
+
+              const mappedVariantId = await resolveLegacyTemplateVariantId({
+                availableVariantIds,
+                legacyVariation: matchedVariant || {
+                  id: item.variationId,
+                  attributes: item.attributes || {},
+                },
+              });
+
+              if (mappedVariantId) {
+                templateVariantId = Number(mappedVariantId);
+
+                console.log(`[Order ${order_id}] Legacy template variant remap`, {
+                  productId: item.productId,
+                  templateId: product.printfulTemplateId,
+                  legacyVariationId: variantId,
+                  legacyAttributes:
+                    matchedVariant?.attributes || item.attributes || {},
+                  printfulCatalogVariantId: templateVariantId,
+                });
+
+                // Save the resolved Printful catalog ID directly on this one
+                // legacy WooCommerce variation. Future orders skip all catalog
+                // variant lookup requests and use this value immediately.
+                if (matchedVariant?.id) {
+                  const persistResult = await db.collection('products').updateOne(
+                    {
+                      _id: product._id,
+                      'variations.id': String(matchedVariant.id),
+                    },
+                    {
+                      $set: {
+                        'variations.$[variation].printfulCatalogVariantId':
+                          templateVariantId,
+                      },
+                    },
+                    {
+                      arrayFilters: [
+                        { 'variation.id': String(matchedVariant.id) },
+                      ],
+                    }
+                  );
+
+                  console.log(`[Order ${order_id}] Cached legacy variant map`, {
+                    productId: item.productId,
+                    legacyVariationId: matchedVariant.id,
+                    printfulCatalogVariantId: templateVariantId,
+                    modifiedCount: persistResult.modifiedCount,
+                  });
+                }
+              } else {
+                console.warn(
+                  `[Order ${order_id}] Could not map legacy variation ${variantId} to a Printful catalog variant for template ${product.printfulTemplateId}.`,
+                  {
+                    legacyAttributes:
+                      matchedVariant?.attributes || item.attributes || {},
+                    availableVariantIds,
+                  }
+                );
+              }
+            } catch (templateError) {
+              console.error(
+                `[Order ${order_id}] Failed to resolve template variant for ${product.printfulTemplateId}:`,
+                templateError.message
+              );
+            }
+          }
+        }
+
+        return {
+          ...baseItem,
+          variant_id: templateVariantId,
+          product_template_id: Number(product.printfulTemplateId),
+        };
+      }
+
+      return {
+        ...baseItem,
         files,
+        ...(options.length > 0 && { options }),
       };
       })
     );
