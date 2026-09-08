@@ -24,13 +24,18 @@ const CURRENT_REVENUE_POOL_APP_ID = Number(
 
 const resolvePoolIpId = (item) =>
   String(
-    item?.ipId ||
+    item?.poolKey ||
+      item?.revenuePool?.poolKey ||
+      item?.revenuePool?.ipId ||
+      item?.claimInfo?.poolKey ||
+      item?.claimInfo?.ipId ||
+      item?.ipId ||
       item?.tokenizedIpId ||
       item?.assetId ||
       item?.id ||
       item?._id ||
       ''
-  );
+  ).trim();
 
 const resolveIpImage = (item) => {
   const value =
@@ -357,13 +362,15 @@ export default function ClaimPage() {
           }, 4000); // 4s, adjust as needed
 
           try {
+            const poolKey = resolvedIpId;
+
             const res = await fetch(
               `/api/revenue-pool/claim?appId=${Number(
-                ip.revenuePoolAppId
-              )}&userAddress=${accountAddress}&ipId=${resolvedIpId}`,
+                ip.revenuePoolAppId,
+              )}&userAddress=${accountAddress}&poolKey=${encodeURIComponent(poolKey)}`,
               {
                 signal: requestController.signal,
-              }
+              },
             );
 
             console.log("Revenue pool image source", {
@@ -441,7 +448,7 @@ export default function ClaimPage() {
       }
 
       // ── 2) Stakeholder pools via REV ASA holdings (fallback) ───────────────
-      if (!controller.signal.aborted && poolsWithClaimInfo.length === 0) {
+      if (!controller.signal.aborted) {
         try {
           const stakeholderRes = await fetch(
             `/api/revenue-pool/stakeholder-pools?userAddress=${accountAddress}`,
@@ -474,10 +481,12 @@ export default function ClaimPage() {
               }, 4000);
 
               try {
+                const poolKey = resolvedIpId;
+
                 const res = await fetch(
                   `/api/revenue-pool/claim?appId=${Number(
                     p.revenuePoolAppId
-                  )}&userAddress=${accountAddress}&ipId=${resolvedIpId}`,
+                  )}&userAddress=${accountAddress}&poolKey=${encodeURIComponent(poolKey)}`,
                   {
                     signal: requestController.signal,
                   }
@@ -493,12 +502,12 @@ export default function ClaimPage() {
                   );
                 }
 
-                console.log("Revenue pool image source", {
-                  name: ip.name,
-                  id: ip.id,
-                  imageUrl: ip.imageUrl,
-                  image: ip.image,
-                  resolvedImage: resolveIpImage(ip),
+                console.log('Revenue pool image source', {
+                  name: p.name,
+                  id: p.id,
+                  imageUrl: p.imageUrl,
+                  image: p.image,
+                  resolvedImage: resolveIpImage(p),
                 });
 
                 poolsWithClaimInfo.push({
@@ -522,11 +531,11 @@ export default function ClaimPage() {
                 }
 
                 console.log("Revenue pool image source", {
-                  name: ip.name,
-                  id: ip.id,
-                  imageUrl: ip.imageUrl,
-                  image: ip.image,
-                  resolvedImage: resolveIpImage(ip),
+                  name: p.name,
+                  id: p.id,
+                  imageUrl: p.imageUrl,
+                  image: p.image,
+                  resolvedImage: resolveIpImage(p),
                 });
 
                 poolsWithClaimInfo.push({
@@ -555,7 +564,23 @@ export default function ClaimPage() {
 
       // ── 3) Final state update ───────────────────────────────────────────────
       if (!controller.signal.aborted) {
-        setRevenuePools(poolsWithClaimInfo);
+        const uniquePools = Array.from(
+          new Map(
+            poolsWithClaimInfo.map((pool) => {
+              const poolKey = String(
+                pool?.claimInfo?.poolKey ||
+                  pool?.poolKey ||
+                  pool?.revenuePool?.poolKey ||
+                  pool?.resolvedIpId ||
+                  resolvePoolIpId(pool)
+              ).trim();
+
+              return [poolKey, pool];
+            })
+          ).values()
+        );
+
+        setRevenuePools(uniquePools);
       }
     } catch (error) {
       if (error.name !== 'AbortError') {
@@ -757,7 +782,29 @@ export default function ClaimPage() {
       return toast.error('Wallet not fully synced. Please reconnect.');
     }
 
-    const poolIpId = resolvePoolIpId(pool);
+    const poolIpId = String(
+      pool?.claimInfo?.poolKey ||
+        pool?.poolKey ||
+        pool?.revenuePool?.poolKey ||
+        resolvePoolIpId(pool)
+    ).trim();
+
+      console.info('[REVENUE CLAIM] selected pool identity', {
+        poolIpId,
+        expectedPoolKey: '6a84bf41f49bcdc863f8e4ef',
+        cardPoolKey: pool?.poolKey,
+        nestedPoolKey: pool?.revenuePool?.poolKey,
+        claimInfoPoolKey: pool?.claimInfo?.poolKey,
+        claimInfoIpId: pool?.claimInfo?.ipId,
+        ipId: pool?.ipId,
+        tokenizedIpId: pool?.tokenizedIpId,
+        assetId: pool?.assetId,
+        id: pool?.id,
+        mongoId: pool?.mongoId,
+        _id: pool?._id,
+        name: pool?.name,
+      });
+      
     const amount =
       claimAmounts[poolIpId] ?? pool.claimInfo?.user?.claimableAmount;
 
@@ -829,7 +876,7 @@ export default function ClaimPage() {
         body: JSON.stringify({
           claimerAddress: addr,
           appId: Number(pool.revenuePoolAppId),
-          ipId: poolIpId,
+          poolKey: poolIpId,
         }),
       });
 
@@ -866,7 +913,7 @@ export default function ClaimPage() {
           signedTxns: signedClaimBase64,
           signedTxn: signedClaimBase64[0],
           userAddress: addr,
-          ipId: poolIpId,
+          poolKey: poolIpId,
           appId: Number(pool.revenuePoolAppId),
         }),
       });
@@ -926,13 +973,14 @@ export default function ClaimPage() {
     0
   );
 
-  const totalLifetimeClaimedUSDC = revenuePools.reduce((sum, p) => {
-    const rounds = Array.isArray(p.claimInfo?.rounds) ? p.claimInfo.rounds : [];
-    const claimed = rounds
-      .filter((r) => r.claimed)
-      .reduce((roundSum, r) => roundSum + Number(r.amount || 0), 0);
-    return sum + claimed;
-  }, 0);
+  const totalLifetimeClaimedUSDC = revenuePools.reduce(
+    (sum, pool) =>
+      sum +
+      Number(
+        pool.claimInfo?.user?.lifetimeClaimedAmount || 0,
+      ),
+    0,
+  );
 
   const getTokenClaimStatus = (token) => {
     const claiming = claimingTokens === token.ipId;
@@ -1239,11 +1287,21 @@ export default function ClaimPage() {
                   const poolBalanceFormatted =
                     claimInfo?.pool?.balanceFormatted || '0.00';
 
-                  const rounds = Array.isArray(claimInfo?.rounds) ? claimInfo.rounds : [];
-                  const lifetimeClaimedAmount = rounds
-                    .filter((r) => r.claimed)
-                    .reduce((sum, r) => sum + Number(r.amount || 0), 0);
-                  const lifetimeClaimedFormatted = formatUsdDynamicFromMicro(lifetimeClaimedAmount);
+                  const rounds = Array.isArray(claimInfo?.rounds)
+                    ? claimInfo.rounds
+                    : [];
+
+                  const claimHistory = Array.isArray(claimInfo?.claimHistory)
+                    ? claimInfo.claimHistory
+                    : [];
+
+                  const lifetimeClaimedAmount = Number(
+                    claimInfo?.user?.lifetimeClaimedAmount || 0,
+                  );
+
+                  const lifetimeClaimedFormatted = formatUsdDynamicFromMicro(
+                    lifetimeClaimedAmount,
+                  );
 
                   const poolKey = p.resolvedIpId || resolvePoolIpId(p);
                   const isClaiming = claimingRevenue === poolKey;
@@ -1360,13 +1418,13 @@ export default function ClaimPage() {
                           </div>
                         </div>
 
-                        {!hasError && rounds.length > 0 && (
+                        {!hasError && claimHistory.length > 0 && (
                           <details className="border-t bg-muted/5">
                             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm text-muted-foreground md:px-5">
                               <span>USDC Claim History</span>
                               <span>
-                                {rounds.length}{' '}
-                                {rounds.length === 1 ? 'round' : 'rounds'}
+                                {claimHistory.length}{' '}
+                                {claimHistory.length === 1 ? 'claim' : 'claims'}
                               </span>
                             </summary>
 
@@ -1380,23 +1438,23 @@ export default function ClaimPage() {
                                 </div>
 
                                 <div className="divide-y">
-                                  {rounds.map((r) => {
-                                    const releasedAt = r.roundCreated
-                                      ? new Date(
-                                          Number(r.roundCreated) * 1000
-                                        ).toLocaleDateString()
-                                      : '—';
+                                  {claimHistory.map((receipt) => {
+                                    const releasedAt =
+                                      Number(receipt.roundCreated) > 0
+                                        ? new Date(
+                                            Number(receipt.roundCreated) * 1000,
+                                          ).toLocaleDateString()
+                                        : '—';
 
-                                    const claimedLabel = r.claimed
-                                      ? 'Claimed'
-                                      : 'Pending';
+                                    const claimedLabel = receipt.claimedAt
+                                      ? new Date(receipt.claimedAt).toLocaleDateString()
+                                      : 'Confirmed';
 
-                                    const claimTxId =
-                                      claimTransactionIds[`${resolvePoolIpId(p)}:${r.roundId}`];
+                                    const claimTxId = receipt.claimTransactionId;
 
                                     return (
                                       <div
-                                        key={r.roundId}
+                                        key={`${receipt.roundId}:${claimTxId || 'claim'}`}
                                         className="grid gap-2 px-3 py-3 md:grid-cols-[110px_160px_160px_1fr] md:items-center"
                                       >
                                         <div>
@@ -1404,7 +1462,7 @@ export default function ClaimPage() {
                                             Round
                                           </p>
                                           <p className="text-sm font-medium">
-                                            Round {r.roundId}
+                                            Round {receipt.roundId}
                                           </p>
                                         </div>
 
@@ -1424,7 +1482,8 @@ export default function ClaimPage() {
                                           <p className="text-sm text-muted-foreground">
                                             {claimedLabel}
                                           </p>
-                                          {r.claimed && claimTxId && (
+
+                                          {claimTxId && (
                                             <a
                                               href={`https://testnet.explorer.perawallet.app/tx/${claimTxId}/`}
                                               target="_blank"
@@ -1442,7 +1501,10 @@ export default function ClaimPage() {
                                             Amount
                                           </p>
                                           <p className="text-sm font-medium">
-                                            {formatUsdDynamicFromMicro(Number(r.amount || 0))} USDC
+                                            {formatUsdDynamicFromMicro(
+                                              Number(receipt.amountUsdcAtomicUnits || 0),
+                                            )}{' '}
+                                            USDC
                                           </p>
                                         </div>
                                       </div>

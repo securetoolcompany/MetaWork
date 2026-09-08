@@ -58,7 +58,21 @@ function createOwnershipFilter(productFilter, userId) {
   };
 }
 
-const toCents = (value) => Math.round(Number(value || 0) * 100);
+function toCents(value, fieldName = 'value') {
+  if (value === null || value === undefined || value === '') {
+    throw new Error(`${fieldName} is required.`);
+  }
+
+  const numericValue = Number(value);
+
+  if (!Number.isFinite(numericValue) || numericValue < 0) {
+    throw new Error(
+      `${fieldName} must be a valid non-negative amount.`
+    );
+  }
+
+  return Math.round(numericValue * 100);
+}
 
 const getLockedLicensingFeeCents = (product) =>
   (Array.isArray(product?.licensedRevenueTerms)
@@ -76,7 +90,10 @@ const getVariantCostCents = (variant) => {
     return null;
   }
 
-  const cents = toCents(value);
+  const cents = toCents(
+    value,
+    'variant canonical cost'
+  );
 
   if (!Number.isFinite(cents) || cents < 0) {
     return null;
@@ -84,6 +101,56 @@ const getVariantCostCents = (variant) => {
 
   return cents;
 };
+
+function getVariantPricingSummary({
+  product,
+  variant,
+  retailPrice,
+}) {
+  const supplierCostCents = getVariantCostCents(variant);
+
+  if (supplierCostCents === null) {
+    throw new Error(
+      `Cannot price ${variant?.name || variant?.size || 'a variant'} without a canonical supplier cost.`
+    );
+  }
+
+  const lockedIpFeesCents = getLockedLicensingFeeCents(product);
+
+  const retailPriceCents = toCents(
+    retailPrice,
+    'variant retail_price'
+  );
+
+  if (!Number.isSafeInteger(retailPriceCents) || retailPriceCents < 0) {
+    throw new Error(
+      `${variant?.name || variant?.size || 'A variant'} has an invalid retail_price.`
+    );
+  }
+
+  const minimumRetailPriceCents =
+    supplierCostCents + lockedIpFeesCents;
+
+  if (retailPriceCents < minimumRetailPriceCents) {
+    throw new Error(
+      `${variant?.name || variant?.size || 'A variant'} must be priced at ` +
+        `$${(minimumRetailPriceCents / 100).toFixed(2)} or more. ` +
+        `Its canonical base cost is $${(supplierCostCents / 100).toFixed(2)} and ` +
+        `the product has $${(lockedIpFeesCents / 100).toFixed(2)} in locked IP licensing fees.`
+    );
+  }
+
+  const creatorProfitPerUnitCents =
+    retailPriceCents - minimumRetailPriceCents;
+
+  return {
+    retailPriceCents,
+    supplierCostCents,
+    lockedIpFeesCents,
+    minimumRetailPriceCents,
+    creatorProfitPerUnitCents,
+  };
+}
 
 function getVariantKey(variant) {
   const value =
@@ -97,8 +164,45 @@ function getVariantKey(variant) {
     : String(value);
 }
 
-function applyCanonicalVariantPricing(existingVariants, requestedVariants) {
-  const canonicalVariants = Array.isArray(existingVariants)
+function getCanonicalProductVariants(product) {
+  if (Array.isArray(product?.variants) && product.variants.length > 0) {
+    return product.variants;
+  }
+
+  if (
+    Array.isArray(product?.baseProduct?.variants) &&
+    product.baseProduct.variants.length > 0
+  ) {
+    return product.baseProduct.variants.map((variant) => {
+      const catalogVariantId = Number(
+        variant?.catalogVariantId ??
+          variant?.printful_id ??
+          variant?.variant_id ??
+          variant?.variantId ??
+          variant?.id
+      );
+
+      return {
+        ...variant,
+        id: String(catalogVariantId),
+        variantId: catalogVariantId,
+        variant_id: catalogVariantId,
+        catalogVariantId,
+        printful_id: catalogVariantId,
+        cost: variant?.cost ?? variant?.price,
+        retail_price: variant?.retail_price ?? product?.price,
+      };
+    });
+  }
+
+  return [];
+}
+
+function applyCanonicalVariantPricing(
+  currentProduct,
+  existingVariants,
+  requestedVariants
+) {  const canonicalVariants = Array.isArray(existingVariants)
     ? existingVariants
     : [];
 
@@ -130,64 +234,85 @@ function applyCanonicalVariantPricing(existingVariants, requestedVariants) {
    * Preserve every canonical database variant. Only a matching incoming
    * variant may change its retail_price.
    */
-  return canonicalVariants.map((canonicalVariant) => {
-    const key = getVariantKey(canonicalVariant);
-    const requestedVariant = requestedByKey.get(key);
+  return requestedVariants.map((requestedVariant) => {
+  const key = getVariantKey(requestedVariant);
+  const canonicalVariant = existingByKey.get(key);
 
-    if (!requestedVariant) {
-      return canonicalVariant;
-    }
+  const rawRetailPrice =
+    requestedVariant.retail_price ?? canonicalVariant.retail_price;
 
-    const rawRetailPrice =
-      requestedVariant.retail_price ?? canonicalVariant.retail_price;
+  if (
+    rawRetailPrice === undefined ||
+    rawRetailPrice === null ||
+    rawRetailPrice === ''
+  ) {
+    throw new Error(`Variant ${key} is missing a retail_price.`);
+  }
 
-    if (
-      rawRetailPrice === undefined ||
-      rawRetailPrice === null ||
-      rawRetailPrice === ''
-    ) {
-      throw new Error(`Variant ${key} is missing a retail_price.`);
-    }
+  const retailPrice = Number(rawRetailPrice);
 
-    const retailPrice = Number(rawRetailPrice);
+  if (!Number.isFinite(retailPrice) || retailPrice < 0) {
+    throw new Error(`Variant ${key} has an invalid retail_price.`);
+  }
 
-    if (!Number.isFinite(retailPrice) || retailPrice < 0) {
-      throw new Error(`Variant ${key} has an invalid retail_price.`);
-    }
-
-    return {
-      ...canonicalVariant,
-      retail_price: Number(retailPrice.toFixed(2)),
-    };
+  const pricingSummary = getVariantPricingSummary({
+    product: currentProduct,
+    variant: canonicalVariant,
+    retailPrice,
   });
+
+  return {
+    ...canonicalVariant,
+
+    retail_price: Number(retailPrice.toFixed(2)),
+
+    creatorProfitPerUnitCents:
+      pricingSummary.creatorProfitPerUnitCents,
+
+    creatorProfit:
+      Number(
+        (
+          pricingSummary.creatorProfitPerUnitCents / 100
+        ).toFixed(2)
+      ),
+
+    pricingSnapshot: {
+      pricingVersion: 'product_creator_profit_v1',
+
+      retailPriceCents:
+        pricingSummary.retailPriceCents,
+
+      canonicalBaseCostCents:
+        pricingSummary.supplierCostCents,
+
+      lockedIpFeesCents:
+        pricingSummary.lockedIpFeesCents,
+
+      minimumRetailPriceCents:
+        pricingSummary.minimumRetailPriceCents,
+
+      creatorProfitPerUnitCents:
+        pricingSummary.creatorProfitPerUnitCents,
+
+      calculatedAt: new Date().toISOString(),
+    },
+  };
+});
 }
 
 const assertProductCanBeSold = ({ product, variants }) => {
   if (!Array.isArray(variants) || variants.length === 0) {
-    throw new Error('Cannot publish a product without at least one sellable variant.');
+    throw new Error(
+      'Cannot publish a product without at least one sellable variant.'
+    );
   }
-  const lockedLicensingFeeCents = getLockedLicensingFeeCents(product);
 
   for (const variant of variants) {
-    const retailPriceCents = toCents(variant?.retail_price);
-    const supplierCostCents = getVariantCostCents(variant);
-
-    if (supplierCostCents === null) {
-      throw new Error(
-        `Cannot publish ${variant?.name || variant?.size || 'a variant'} without a supplier cost.`
-      );
-    }
-
-    const minimumPriceCents = supplierCostCents + lockedLicensingFeeCents;
-
-    if (retailPriceCents < minimumPriceCents) {
-      throw new Error(
-        `${variant?.name || variant?.size || 'A variant'} must be priced at ` +
-          `$${(minimumPriceCents / 100).toFixed(2)} or more. ` +
-          `Its supplier cost is $${(supplierCostCents / 100).toFixed(2)} and ` +
-          `the product has $${(lockedLicensingFeeCents / 100).toFixed(2)} in locked IP licensing fees.`
-      );
-    }
+    getVariantPricingSummary({
+      product,
+      variant,
+      retailPrice: variant?.retail_price,
+    });
   }
 };
 
@@ -244,7 +369,7 @@ export async function GET(request, { params }) {
       ...(pfData?.result?.product ?? {}), 
       ...localProduct,                    
       // FIX: Check local variants first, then fall back to Printful (Checking both variants and sync_variants)
-      variants: localProduct.variants || localProduct.variations || pfData?.result?.variants || pfData?.result?.sync_variants || [],
+      variants: getCanonicalProductVariants(localProduct),
       lastUpdated: new Date().toISOString(),
     };
 
@@ -333,7 +458,8 @@ export async function PUT(request, { params }) {
     // --- PRESERVE CANONICAL VARIANT COSTS; ACCEPT RETAIL PRICE ONLY ---
     if (Array.isArray(updates.variants) && updates.variants.length > 0) {
       updates.variants = applyCanonicalVariantPricing(
-        existingProduct.variants || [],
+        existingProduct,
+        getCanonicalProductVariants(existingProduct),
         updates.variants
       );
 
@@ -356,7 +482,9 @@ export async function PUT(request, { params }) {
     if (productWillBeSellable) {
       assertProductCanBeSold({
         product: existingProduct,
-        variants: updates.variants ?? existingProduct.variants ?? [],
+        variants:
+          updates.variants ??
+          getCanonicalProductVariants(existingProduct),
       });
     }
     // -------------------------------------------------------------------
@@ -368,26 +496,34 @@ export async function PUT(request, { params }) {
         const filterForLookup = ownershipFilter;
 
         const existingProduct = await db.collection('products').findOne(filterForLookup);
+        const canonicalStoredVariants =
+         getCanonicalProductVariants(existingProduct);
 
         const hasRetailPriceChange = (updates.variants || []).some(
           (updatedVariant) => {
             const key = getVariantKey(updatedVariant);
 
-            const storedVariant = (existingProduct?.variants || []).find(
+            const storedVariant = canonicalStoredVariants.find(
               (variant) => getVariantKey(variant) === key
             );
 
             return (
               storedVariant &&
-              toCents(updatedVariant.retail_price) !==
-                toCents(storedVariant.retail_price)
+              toCents(
+                updatedVariant.retail_price,
+                'updated variant retail_price'
+              ) !==
+                toCents(
+                  storedVariant.retail_price,
+                  'stored variant retail_price'
+                )
             );
           }
         );
 
         const needsSync =
           !existingProduct?.printfulSyncProductId ||
-          (existingProduct?.variants || []).some(
+          canonicalStoredVariants.some(
             (variant) => !variant.sync_variant_id
           ) ||
           hasRetailPriceChange;

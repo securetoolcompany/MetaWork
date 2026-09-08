@@ -10,6 +10,10 @@ import {
   invalidatePoolBoxCache,
   invalidateAccountCache,
 } from '@/lib/algorand-rate-limit';
+import {
+  getRevenuePoolClaimHistory,
+  upsertRevenuePoolClaimReceipt,
+} from '@/lib/revenue-pool-claim-receipts.js';
 
 function formatUsdDynamicFromMicro(microUsdc) {
   const raw = microUsdc / 1_000_000;
@@ -108,11 +112,15 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const appId = searchParams.get('appId');
     const userAddress = searchParams.get('userAddress');
-    const ipId = searchParams.get('ipId');
+    const poolKey = String(
+      searchParams.get('poolKey') ||
+        searchParams.get('ipId') ||
+        ''
+    ).trim();
 
-    if (!appId || !userAddress || !ipId) {
+    if (!appId || !userAddress || !poolKey) {
       return NextResponse.json(
-        { error: 'appId, ipId, and userAddress are required' },
+        { error: 'appId, poolKey, and userAddress are required' },
         { status: 400 }
       );
     }
@@ -120,7 +128,7 @@ export async function GET(request) {
     const algodClient = getAlgodClient();
     const appIndex = parseInt(appId, 10);
     const normalizedUser = String(userAddress).trim().toUpperCase();
-    const poolBoxName = encodePoolBoxName(ipId);
+    const poolBoxName = encodePoolBoxName(poolKey);
 
     let pool;
     try {
@@ -128,11 +136,11 @@ export async function GET(request) {
         algodClient,
         appIndex,
         poolBoxName,
-        `usdc:${ipId}`
+        `usdc:${poolKey}`
       );
       pool = readPoolBox(poolBox && poolBox.value ? poolBox.value : poolBox);
     } catch (e) {
-      console.warn(`Box not found for IP ${ipId}:`, e && e.message ? e.message : e);
+      console.warn(`Box not found for pool ${poolKey}:`, e && e.message ? e.message : e);
       return NextResponse.json({ pool: null, error: 'Pool not initialized' });
     }
 
@@ -164,7 +172,7 @@ export async function GET(request) {
       }
 
       console.log('[POOL REV HELD]', {
-        ipId,
+        poolKey,
         appId: appIndex,
         revenueTokenId: pool.revenueTokenId,
         user: normalizedUser,
@@ -182,7 +190,7 @@ export async function GET(request) {
         const roundBoxValue = await getApplicationBox(
           algodClient,
           appIndex,
-          encodeRoundBoxName(ipId, roundId)
+          encodeRoundBoxName(poolKey, roundId)
         );
         if (!roundBoxValue) continue;
 
@@ -206,13 +214,26 @@ export async function GET(request) {
       }
     }
 
+    const claimHistory = await getRevenuePoolClaimHistory({
+      appId: appIndex,
+      poolKey,
+      claimerAddress: normalizedUser,
+    });
+
+    const lifetimeClaimedAmount = claimHistory.reduce(
+      (sum, receipt) =>
+        sum + Number(receipt.amountUsdcAtomicUnits || 0),
+      0,
+    );
+
     const totalDeposited =
       pool.heldUsdc + pool.totalClaimed + pool.unallocatedUsdc;
 
     return NextResponse.json({
       success: true,
       appId: appIndex,
-      ipId,
+      poolKey,
+      ipId: poolKey,
       revenueTokenId: pool.revenueTokenId,
       pool: {
         unallocatedUsdc: pool.unallocatedUsdc,
@@ -232,8 +253,13 @@ export async function GET(request) {
         tokenBalance: userTokenBalance,
         claimableAmount,
         claimableFormatted: formatUsdDynamicFromMicro(claimableAmount),
+        lifetimeClaimedAmount,
+        lifetimeClaimedFormatted: formatUsdDynamicFromMicro(
+          lifetimeClaimedAmount,
+        ),
       },
       rounds,
+      claimHistory,
     });
   } catch (error) {
     console.error('Error getting claim info:', error);
@@ -247,11 +273,12 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { claimerAddress, appId, ipId } = body;
+    const { claimerAddress, appId } = body;
+    const poolKey = String(body.poolKey || body.ipId || '').trim();
 
-    if (!claimerAddress || !appId || !ipId) {
+    if (!claimerAddress || !appId || !poolKey) {
       return NextResponse.json(
-        { error: 'Missing required fields (claimerAddress, appId, ipId)' },
+        { error: 'Missing required fields (claimerAddress, appId, poolKey)' },
         { status: 400 }
       );
     }
@@ -259,51 +286,128 @@ export async function POST(request) {
     const algodClient = getAlgodClient();
     const suggestedParams = await getCachedTxParams(algodClient);
     const appIndex = parseInt(appId, 10);
-    const USDC_ASSET_ID = getUsdcAssetId();
-    
-    const poolBoxName = encodePoolBoxName(ipId);
+
+    const poolBoxName = encodePoolBoxName(poolKey);
     const poolBox = await getCachedPoolBox(
       algodClient,
       appIndex,
       poolBoxName,
-      `usdc:${ipId}`
+      `usdc:${poolKey}`
     );
-    const pool = readPoolBox(poolBox && poolBox.value ? poolBox.value : poolBox);
 
-    const boxes = [{ appIndex, name: poolBoxName }];
+    const pool = readPoolBox(
+      poolBox && poolBox.value ? poolBox.value : poolBox
+    );
+
+    const normalizedClaimer = String(claimerAddress).trim().toUpperCase();
+
+    // Find the first active, unclaimed V10 round for this exact wallet.
+    let roundIdToClaim = null;
+
     for (let roundId = 1; roundId <= pool.currentRoundId; roundId += 1) {
-      boxes.push({ appIndex, name: encodeRoundBoxName(ipId, roundId) });
+      const roundBoxName = encodeRoundBoxName(poolKey, roundId);
+
+      let roundBoxValue;
+
+      try {
+        roundBoxValue = await getApplicationBox(
+          algodClient,
+          appIndex,
+          roundBoxName,
+        );
+      } catch (error) {
+        if (Number(error?.status) === 404) {
+          continue;
+        }
+
+        throw error;
+      }
+
+      if (!roundBoxValue) {
+        continue;
+      }
+
+      const round = readRoundBox(roundBoxValue);
+
+      const recipientEntry = round.holders.find(
+        (holder) => holder.address === normalizedClaimer,
+      );
+
+      if (
+        recipientEntry &&
+        recipientEntry.amount > 0 &&
+        !recipientEntry.claimed
+      ) {
+        roundIdToClaim = roundId;
+        break;
+      }
     }
 
+    if (!roundIdToClaim) {
+      return NextResponse.json(
+        {
+          error:
+            'No unclaimed payout round was found for this wallet and pool.',
+        },
+        { status: 409 }
+      );
+    }
+
+    const roundBoxName = encodeRoundBoxName(poolKey, roundIdToClaim);
+
     const claimTxn = algosdk.makeApplicationNoOpTxnFromObject({
-      sender: claimerAddress,
+      sender: normalizedClaimer,
       suggestedParams: {
         ...suggestedParams,
-        fee: BigInt(1000 + 1000 * pool.currentRoundId),
+        // 1,000 µALGO for this app call + 1,000 µALGO for the inner USDC transfer.
+        fee: 2000,
         flatFee: true,
       },
       appIndex,
       appArgs: [
-        new Uint8Array(Buffer.from('claim_revenue_all')),
-        new Uint8Array(Buffer.from(ipId)),
+        new Uint8Array(Buffer.from('claim_revenue_round', 'utf8')),
+        new Uint8Array(Buffer.from(poolKey, 'utf8')),
+        algosdk.encodeUint64(roundIdToClaim),
       ],
-      foreignAssets: [USDC_ASSET_ID, pool.revenueTokenId],
-      boxes,
+      foreignAssets: [getUsdcAssetId()],
+      boxes: [
+        { appIndex: 0, name: poolBoxName },
+        { appIndex: 0, name: roundBoxName },
+      ],
     });
 
     const txnBytes = algosdk.encodeUnsignedTransaction(claimTxn);
     const txnBase64 = Buffer.from(txnBytes).toString('base64');
 
+    console.log('[REVENUE CLAIM] built V10 round claim', {
+      appIndex,
+      claimer: normalizedClaimer,
+      poolKey,
+      roundId: roundIdToClaim,
+      action: 'claim_revenue_round',
+      boxes: [
+        Buffer.from(poolBoxName).toString('hex'),
+        Buffer.from(roundBoxName).toString('hex'),
+      ],
+      txnId: claimTxn.txID(),
+    });
+
     return NextResponse.json({
       success: true,
       transaction: txnBase64,
       txnId: claimTxn.txID(),
-      message: 'Sign this transaction to claim your USDC',
+      roundId: roundIdToClaim,
+      message: `Sign this transaction to claim USDC from round ${roundIdToClaim}`,
     });
   } catch (error) {
     console.error('Error creating claim transaction:', error);
     return NextResponse.json(
-      { error: error && error.message ? error.message : 'Failed to create claim transaction' },
+      {
+        error:
+          error && error.message
+            ? error.message
+            : 'Failed to create claim transaction',
+      },
       { status: 500 }
     );
   }
@@ -314,8 +418,23 @@ export async function PUT(request) {
 
   try {
     const body = await request.json();
-    const { signedTxn, signedTxns, userAddress, ipId, appId } = body;
+    const { signedTxn, signedTxns, userAddress, appId } = body;
+    const poolKey = String(body.poolKey || body.ipId || '').trim();
+    const appIndex = Number(appId);
+
     claimerAddress = String(userAddress || '').trim().toUpperCase();
+
+    if (
+      !poolKey ||
+      !Number.isSafeInteger(appIndex) ||
+      appIndex < 1 ||
+      !claimerAddress
+    ) {
+      return NextResponse.json(
+        { error: 'userAddress, poolKey, and appId are required' },
+        { status: 400 },
+      );
+    }
 
     const hasSingle = typeof signedTxn === 'string' && signedTxn.length > 0;
     const hasGroup = Array.isArray(signedTxns) && signedTxns.length > 0;
@@ -336,24 +455,138 @@ export async function PUT(request) {
         ? signedTxns.map((tx) => new Uint8Array(Buffer.from(tx, 'base64')))
         : [new Uint8Array(Buffer.from(signedTxn, 'base64'))];
 
-      const result = await algodClient.sendRawTransaction(signedTxnBytes).do();
+      if (signedTxnBytes.length !== 1) {
+        throw new Error(
+          'Revenue pool claims must contain exactly one signed transaction',
+        );
+      }
+
+      const decodedSignedTransaction = algosdk.decodeSignedTransaction(
+        signedTxnBytes[0],
+      );
+
+      const claimTransaction = decodedSignedTransaction.txn;
+
+      if (claimTransaction.type !== 'appl') {
+        throw new Error(
+          'Signed transaction must be an application call',
+        );
+      }
+
+      if (Number(claimTransaction.applicationCall.appIndex) !== appIndex) {
+        throw new Error(
+          'Signed transaction app ID does not match the requested pool',
+        );
+      }
+
+      if (
+        algosdk.encodeAddress(claimTransaction.sender.publicKey) !==
+        claimerAddress
+      ) {
+        throw new Error(
+          'Signed transaction sender does not match userAddress',
+        );
+      }
+
+      const claimAppArgs = claimTransaction.applicationCall.appArgs || [];
+
+      if (
+        Buffer.from(claimAppArgs[0] || []).toString('utf8') !==
+        'claim_revenue_round'
+      ) {
+        throw new Error(
+          'Signed transaction is not a claim_revenue_round call',
+        );
+      }
+
+      if (
+        Buffer.from(claimAppArgs[1] || []).toString('utf8') !== poolKey
+      ) {
+        throw new Error(
+          'Signed transaction pool key does not match the requested pool',
+        );
+      }
+
+      const roundIdBytes = Buffer.from(claimAppArgs[2] || []);
+
+      if (roundIdBytes.length !== 8) {
+        throw new Error(
+          'Signed claim transaction must contain an eight-byte round ID',
+        );
+      }
+
+      const preparedRoundId = Number(
+        roundIdBytes.readBigUInt64BE(),
+      );
+
+      if (
+        !Number.isSafeInteger(preparedRoundId) ||
+        preparedRoundId < 1
+      ) {
+        throw new Error(
+          'Signed claim transaction contains an invalid round ID',
+        );
+      }
+
+      const roundBoxValue = await getApplicationBox(
+        algodClient,
+        appIndex,
+        encodeRoundBoxName(poolKey, preparedRoundId),
+      );
+
+      if (!roundBoxValue) {
+        throw new Error(
+          `Payout round ${preparedRoundId} was not found for receipt recording`,
+        );
+      }
+
+      const round = readRoundBox(roundBoxValue);
+
+      const recipientEntry = round.holders.find(
+        (holder) => holder.address === claimerAddress,
+      );
+
+      if (
+        !recipientEntry ||
+        recipientEntry.amount < 1 ||
+        recipientEntry.claimed
+      ) {
+        throw new Error(
+          'The selected payout round is not claimable by this wallet',
+        );
+      }
+
+      const result = await algodClient
+        .sendRawTransaction(signedTxnBytes)
+        .do();
+
       const txid = result.txid || result.txId;
 
       console.log('Claim transaction submitted:', txid, {
         groupSize: signedTxnBytes.length,
-        ipId,
-        appId,
+        ipId: poolKey,
+        appId: appIndex,
+        roundId: preparedRoundId,
         claimerAddress,
       });
 
-      if (claimerAddress) {
-        invalidateAccountCache(claimerAddress);
-      }
-      if (ipId && appId) {
-        invalidatePoolBoxCache(appId, `usdc:${ipId}`);
-      }
+      invalidateAccountCache(claimerAddress);
+      invalidatePoolBoxCache(
+        appIndex,
+        `usdc:${poolKey}`,
+      );
 
       await algosdk.waitForConfirmation(algodClient, txid, 10);
+
+      await upsertRevenuePoolClaimReceipt({
+        appId: appIndex,
+        poolKey,
+        roundId: preparedRoundId,
+        claimerAddress,
+        amountUsdcAtomicUnits: recipientEntry.amount,
+        roundCreated: round.roundCreated,
+        claimTransactionId: txid,
+      });
 
       return NextResponse.json({
         success: true,
