@@ -16,7 +16,23 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Upload, DollarSign, TrendingUp, Globe, Lock, Eye, EyeOff, Loader2, Tag, X, Info, Trash2 } from 'lucide-react';import { toast } from 'sonner';
+import {
+  Upload,
+  DollarSign,
+  TrendingUp,
+  Globe,
+  Lock,
+  Eye,
+  EyeOff,
+  Loader2,
+  Tag,
+  X,
+  Info,
+  Trash2,
+  Coins,
+  Wallet,
+  ExternalLink,
+} from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -33,6 +49,137 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { toast } from 'sonner';
+
+function formatMoney(value) {
+  const amount = Number(value);
+
+  return Number.isFinite(amount)
+    ? `$${amount.toFixed(2)}`
+    : '—';
+}
+
+
+function centsToMoney(cents) {
+  const value = Number(cents);
+
+  return Number.isSafeInteger(value)
+    ? formatMoney(value / 100)
+    : '—';
+}
+
+function AlgoExplorerLink({ label, id, type = 'asset' }) {
+  if (!id) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+
+  const base = 'https://testnet.explorer.perawallet.app';
+  const url =
+    type === 'asset'
+      ? `${base}/assets/${id}`
+      : `${base}/application/${id}`;
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label ? `View ${label} on Pera Explorer` : 'View on Pera Explorer'}
+      className="inline-flex items-center gap-1 font-mono text-xs text-blue-500 hover:underline"
+    >
+      {String(id).length > 12 ? `${String(id).slice(0, 10)}…` : id}
+      <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+}
+
+
+function getLockedIpFeesCents(product) {
+  return (Array.isArray(product?.licensedRevenueTerms)
+    ? product.licensedRevenueTerms
+    : []
+  ).reduce((total, term) => {
+    const feeCents = Number(term?.licensingFeeCents);
+
+    return (
+      total +
+      (Number.isSafeInteger(feeCents) && feeCents > 0
+        ? feeCents
+        : 0)
+    );
+  }, 0);
+}
+
+
+function getVariantMinimumPriceCents(
+  product,
+  variant
+) {
+  const storedMinimum = Number(
+    variant?.pricingSnapshot?.minimumRetailPriceCents
+  );
+
+  if (
+    Number.isSafeInteger(storedMinimum) &&
+    storedMinimum >= 0
+  ) {
+    return storedMinimum;
+  }
+
+  const canonicalBaseCost = Number(
+    variant?.cost ??
+      variant?.printfulCost ??
+      variant?.supplierCost
+  );
+
+  if (
+    !Number.isFinite(canonicalBaseCost) ||
+    canonicalBaseCost < 0
+  ) {
+    return null;
+  }
+
+  return (
+    Math.round(canonicalBaseCost * 100) +
+    getLockedIpFeesCents(product)
+  );
+}
+
+
+function getVariantCreatorProfitCents(
+  product,
+  variant
+) {
+  const storedProfit = Number(
+    variant?.creatorProfitPerUnitCents
+  );
+
+  if (
+    Number.isSafeInteger(storedProfit) &&
+    storedProfit >= 0
+  ) {
+    return storedProfit;
+  }
+
+  const minimumPriceCents = getVariantMinimumPriceCents(
+    product,
+    variant
+  );
+
+  const retailPrice = Number(variant?.retail_price);
+
+  if (
+    minimumPriceCents === null ||
+    !Number.isFinite(retailPrice)
+  ) {
+    return null;
+  }
+
+  return Math.max(
+    Math.round(retailPrice * 100) - minimumPriceCents,
+    0
+  );
+}
 
 const CATEGORY_UI_MAP = {
   'accessories': { title: 'Accessories & Apparel', icon: '🎽' },
@@ -97,6 +244,10 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
+  const [fullProductData, setFullProductData] = useState(null);
+  const [ipOnChainById, setIpOnChainById] = useState({});
+  const [selectedVariantSize, setSelectedVariantSize] =
+    useState(null);
   const fileInputRef = useRef(null);
   
   const [groupedCategories, setGroupedCategories] = useState({});
@@ -133,6 +284,8 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
   
   useEffect(() => {
     if (open && product) {
+      setFullProductData(null);
+      setIpOnChainById({});
       const targetId = product.id || product._id;
       
       // 1. Fetch the full, deep product object (identical to your curl command)
@@ -141,7 +294,98 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
         .then(data => {
           if (data.success && data.product) {
             const fullProduct = data.product;
-            const isProductLive = fullProduct.isPublic ?? fullProduct.isVisible ?? (fullProduct.status === 'live') ?? true;
+
+          setFullProductData(fullProduct);
+
+          const licensedIpIds = Array.from(
+            new Set(
+              [
+                ...(fullProduct.licensedRevenueTerms || []).map(
+                  (term) => term.ipAssetId
+                ),
+                ...(fullProduct.licensedIPs || []).map(
+                  (ip) => ip.id || ip._id || ip.ipId
+                ),
+              ]
+                .filter(Boolean)
+                .map(String)
+            )
+          );
+
+          if (licensedIpIds.length === 0) {
+            setIpOnChainById({});
+          } else {
+            Promise.all(
+              licensedIpIds.map(async (ipId) => {
+                const response = await fetch(`/api/ip/${ipId}`);
+
+                if (!response.ok) {
+                  throw new Error(
+                    `Failed to load canonical IP record: ${ipId}`
+                  );
+                }
+
+                const payload = await response.json();
+
+                console.log('Canonical IP API payload:', {
+                  ipId,
+                  payload,
+                  resolvedIp:
+                    payload.ipAsset ||
+                    payload.ip ||
+                    payload.data ||
+                    payload,
+                });
+
+                // Supports common API response shapes.
+                return payload.ipAsset || payload.ip || payload.data || payload;
+              })
+            )
+              .then((ipAssets) => {
+                const nextIpOnChainById = ipAssets.reduce(
+                  (result, ipAsset) => {
+                    if (!ipAsset) {
+                      return result;
+                    }
+
+                    /*
+                    * Product.licensedRevenueTerms[].ipAssetId uses the public IP ID,
+                    * which is ipAsset.id in the canonical /api/ip/[id] response.
+                    * Index by every available identifier for backward compatibility.
+                    */
+                    const lookupIds = [
+                      ipAsset.id,
+                      ipAsset.ipId,
+                      ipAsset._id,
+                    ]
+                      .filter(Boolean)
+                      .map(String);
+
+                    lookupIds.forEach((lookupId) => {
+                      result[lookupId] = ipAsset;
+                    });
+
+                    return result;
+                  },
+                  {}
+                );
+                setIpOnChainById(nextIpOnChainById);
+              })
+              .catch((error) => {
+                console.error(
+                  'Failed to load canonical IP on-chain details:',
+                  error
+                );
+
+                setIpOnChainById({});
+              });
+          }
+
+          const isProductLive =
+              fullProduct.isPublic ??
+              fullProduct.isVisible ??
+              (fullProduct.status === 'live') ??
+              true;
 
             const existingVariants = fullProduct.variants?.length ? fullProduct.variants 
                                    : fullProduct.variations?.length ? fullProduct.variations 
@@ -294,65 +538,6 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
     }
   }, [open, product]);
 
-      // EDM‑aware costAnalysis: printfulBase + placementCost + platformBase
-  const costAnalysis = product?.costAnalysis || {};
-
-  const printfulBase = parseFloat(costAnalysis.printfulBase ?? 0) || 0;
-  const placementCost = parseFloat(costAnalysis.placementCost ?? 0) || 0;
-  const platformBase = parseFloat(costAnalysis.platformBase ?? 0) || 0;
-
-  // Legacy fallback for older products that only have a single base cost
-  const legacyBaseCost = parseFloat(
-    product?.baseProductCost ??
-    costAnalysis.base ??
-    0
-  ) || 0;
-
-  // Effective base production cost used in the breakdown:
-  // printful base + placement + platform overhead (if present),
-  // otherwise fall back to legacyBaseCost.
-  const baseProductCost =
-    printfulBase > 0 || platformBase > 0
-      ? printfulBase + placementCost + (platformBase > 0 ? (platformBase - printfulBase) : 0)
-      : legacyBaseCost;
-
-  console.log('[ProductEditDialog] cost fields:', {
-    printfulBase,
-    placementCost,
-    platformBase,
-    legacyBaseCost,
-    baseProductCost,
-    costAnalysis,
-  });
-
-  const ipCosts = (() => {
-    if (product?.ipUsages && Array.isArray(product.ipUsages)) {
-      return product.ipUsages.map(usage => ({
-        name: usage.name || usage.ipAssetId || 'IP Asset',
-        cost: (parseFloat(usage.licensingFee) || 0) * (usage.quantity || 1),
-        licensingFee: parseFloat(usage.licensingFee) || 0,
-        quantity: usage.quantity || 1
-      }));
-    }
-    if (product?.ipCosts && Array.isArray(product.ipCosts)) {
-      return product.ipCosts.map(ip => ({
-        name: ip.name || 'IP Asset',
-        cost: parseFloat(ip.cost) || parseFloat(ip.licensingFee) || 0,
-        licensingFee: parseFloat(ip.licensingFee) || parseFloat(ip.cost) || 0,
-        quantity: 1
-      }));
-    }
-    return [];
-  })();
-  
-  const totalIPCost = ipCosts.reduce((sum, ip) => sum + ip.cost, 0);
-  const totalProductionCost = baseProductCost + totalIPCost;
-  const suggestedPrice = (totalProductionCost * 2.5).toFixed(2); 
-  const profit = (formData.price - totalProductionCost).toFixed(2);
-  const profitMargin = formData.price > 0
-    ? (((formData.price - totalProductionCost) / formData.price) * 100).toFixed(1)
-    : 0;
-
   // Derive unique sizes for the pricing UI
   // --- REPLACEMENT BLOCK START ---
   const uniqueSizeVariants = [];
@@ -367,18 +552,44 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
     if (!seenSizes.has(rawSize)) {
       seenSizes.add(rawSize);
 
-      const baseVariantCost = parseFloat(variant.cost || variant.price || 0) || 0;
-      const extraFromPlatform =
-        platformBase > 0 && printfulBase > 0
-          ? platformBase - printfulBase
-          : 0;
+      const minimumPriceCents = getVariantMinimumPriceCents(
+        product,
+        variant
+      );
+
+      const creatorProfitCents = getVariantCreatorProfitCents(
+        product,
+        variant
+      );
+
+      const canonicalBaseCost = Number(
+        variant?.pricingSnapshot?.canonicalBaseCostCents
+      );
+
+      const fallbackCost = Number(
+        variant?.cost ??
+          variant?.printfulCost ??
+          variant?.supplierCost
+      );
 
       uniqueSizeVariants.push({
         ...variant,
+
         displaySize: rawSize,
-        baseVariantCost,
-        // Effective production cost including placements + platform overhead
-        cleanCost: baseVariantCost + placementCost + extraFromPlatform,
+
+        minimumPriceCents,
+        creatorProfitCents,
+
+        /*
+        * Legacy compatibility only. New UI values use minimumPriceCents and
+        * creatorProfitCents. This fallback prevents an empty display for
+        * historical products without a stored pricingSnapshot.
+        */
+        cleanCost: Number.isSafeInteger(canonicalBaseCost)
+          ? canonicalBaseCost / 100
+          : Number.isFinite(fallbackCost)
+            ? fallbackCost
+            : null,
       });
     }
   });
@@ -391,64 +602,135 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
     return a.displaySize.localeCompare(b.displaySize);
   });
 
+  /*
+   * The product’s saved licensedRevenueTerms and canonical variants are the
+   * accounting source of truth. Do not calculate royalties from legacy
+   * costAnalysis, ipUsages, or ipCosts fields.
+   */
+  const breakdownVariant =
+  uniqueSizeVariants.find(
+    (variant) =>
+      variant.displaySize === selectedVariantSize
+  ) ||
+  uniqueSizeVariants[0] ||
+  formData.variants?.[0] ||
+  null;
+
+  const breakdownRetailPrice = Number(
+    breakdownVariant?.retail_price ?? formData.price
+  );
+
+  const breakdownRetailPriceCents = Number.isFinite(
+    breakdownRetailPrice
+  )
+    ? Math.round(breakdownRetailPrice * 100)
+    : null;
+
+  const breakdownMinimumPriceCents = breakdownVariant
+    ? getVariantMinimumPriceCents(product, breakdownVariant)
+    : null;
+
+  const breakdownLockedIpFeesCents = Number(
+    breakdownVariant?.pricingSnapshot?.lockedIpFeesCents ??
+      getLockedIpFeesCents(product)
+  );
+
+  const normalizedBreakdownLockedIpFeesCents =
+    Number.isSafeInteger(breakdownLockedIpFeesCents) &&
+    breakdownLockedIpFeesCents >= 0
+      ? breakdownLockedIpFeesCents
+      : 0;
+
+  const breakdownCanonicalBaseCostCents = Number(
+    breakdownVariant?.pricingSnapshot?.canonicalBaseCostCents
+  );
+
+  const normalizedBreakdownCanonicalBaseCostCents =
+    Number.isSafeInteger(breakdownCanonicalBaseCostCents) &&
+    breakdownCanonicalBaseCostCents >= 0
+      ? breakdownCanonicalBaseCostCents
+      : breakdownMinimumPriceCents !== null
+        ? breakdownMinimumPriceCents -
+          normalizedBreakdownLockedIpFeesCents
+        : null;
+
+  const breakdownCreatorProfitCents = breakdownVariant
+    ? getVariantCreatorProfitCents(product, breakdownVariant)
+    : null;
+
+  const creatorProfitMargin =
+    breakdownRetailPriceCents !== null &&
+    breakdownRetailPriceCents > 0 &&
+    breakdownCreatorProfitCents !== null
+      ? (
+          (breakdownCreatorProfitCents /
+            breakdownRetailPriceCents) *
+          100
+        ).toFixed(1)
+      : null;
+
+  const suggestedPrice =
+    breakdownMinimumPriceCents !== null
+      ? ((breakdownMinimumPriceCents / 100) * 2.5).toFixed(2)
+      : '—';
+
   // 2. Safely handle price changes without cursor jumping or NaN crashes
-  const handleVariantPriceChange = (sizeName, newRetailPriceStr) => {
-    setFormData(prev => {
-      // Find the variant the user is actively typing in
-      const editedVariant = prev.variants.find(v => {
-        let s = v.size || v.name || 'Default';
-        if (s.includes(' / ')) s = s.split(' / ')[1];
-        if (s.includes(' - ')) s = s.split(' - ')[1];
-        return s.trim() === sizeName;
-      });
+  const handleVariantPriceChange = (
+    sizeName,
+    newRetailPriceStr
+  ) => {
+  setSelectedVariantSize(sizeName);
+  setFormData((previousFormData) => {
+    const updatedVariants = (
+      previousFormData.variants || []
+    ).map((variant) => {
+      let variantSize =
+        variant.size ||
+        variant.name ||
+        'Default';
 
-      if (!editedVariant) return prev;
-
-      const numericPrice = parseFloat(newRetailPriceStr);
-      
-      // If the box is cleared (empty string), don't do math, just clear the targeted sizes
-      if (isNaN(numericPrice)) {
-        const clearedVariants = prev.variants.map(v => {
-          let s = v.size || v.name || 'Default';
-          if (s.includes(' / ')) s = s.split(' / ')[1];
-          if (s.includes(' - ')) s = s.split(' - ')[1];
-          if (s.trim() === sizeName) {
-            return { ...v, retail_price: newRetailPriceStr };
-          }
-          return v;
-        });
-        return { ...prev, variants: clearedVariants };
+      if (variantSize.includes(' / ')) {
+        variantSize = variantSize.split(' / ')[1];
       }
 
-      const baseCost = parseFloat(editedVariant.cost || editedVariant.price || 0);
-      const markup = numericPrice - baseCost;
+      if (variantSize.includes(' - ')) {
+        variantSize = variantSize.split(' - ')[1];
+      }
 
-      const updatedVariants = prev.variants.map(variant => {
-        let s = variant.size || variant.name || 'Default';
-        if (s.includes(' / ')) s = s.split(' / ')[1];
-        if (s.includes(' - ')) s = s.split(' - ')[1];
-        s = s.trim();
+      if (variantSize.trim() !== sizeName) {
+        return variant;
+      }
 
-        // Exactly preserve the string for the size being typed in (prevents cursor jump)
-        if (s === sizeName) {
-          return { ...variant, retail_price: newRetailPriceStr };
-        }
+      return {
+        ...variant,
 
-        // Apply synchronized math to all other sizes
-        const vCost = parseFloat(variant.cost || variant.price || 0);
-        return {
-          ...variant,
-          retail_price: parseFloat((vCost + markup).toFixed(2)),
-        };
-      });
-
-      const newBasePrice = updatedVariants.length > 0
-        ? (parseFloat(updatedVariants[0].retail_price) || 0)
-        : numericPrice;
-
-      return { ...prev, variants: updatedVariants, price: newBasePrice };
+        /*
+         * Preserve the exact string while typing. This avoids cursor jumps
+         * and lets the existing client/server validation handle incomplete,
+         * empty, and invalid values when the creator saves.
+         */
+        retail_price: newRetailPriceStr,
+      };
     });
-  };
+
+    const firstVariantPrice = Number(
+      updatedVariants[0]?.retail_price
+    );
+
+    return {
+      ...previousFormData,
+      variants: updatedVariants,
+
+      /*
+       * Retained for legacy consumers of formData.price. Individual variant
+       * prices are the authoritative editing values.
+       */
+      price: Number.isFinite(firstVariantPrice)
+        ? firstVariantPrice
+        : previousFormData.price,
+    };
+  });
+};
   // --- REPLACEMENT BLOCK END ---
 
   const handleSelectCategory = (categoryName) => {
@@ -536,8 +818,39 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
       return;
     }
 
-    if (formData.price < totalProductionCost) {
-      toast.error('Price too low!', { description: `Price must be at least $${totalProductionCost.toFixed(2)} to cover costs` });
+    const underpricedVariant = (formData.variants || []).find(
+      (variant) => {
+        const minimumPriceCents = getVariantMinimumPriceCents(
+          product,
+          variant
+        );
+
+        const retailPrice = Number(variant?.retail_price);
+
+        if (
+          minimumPriceCents === null ||
+          !Number.isFinite(retailPrice)
+        ) {
+          return false;
+        }
+
+        return Math.round(retailPrice * 100) < minimumPriceCents;
+      }
+    );
+
+    if (underpricedVariant) {
+      const minimumPriceCents = getVariantMinimumPriceCents(
+        product,
+        underpricedVariant
+      );
+
+      toast.error('Price too low!', {
+        description:
+          `${underpricedVariant.size || underpricedVariant.name || 'This variant'} ` +
+          `must be priced at least ${centsToMoney(minimumPriceCents)} ` +
+          `to cover its canonical cost and locked IP licensing fees.`,
+      });
+
       return;
     }
 
@@ -573,8 +886,11 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
 
       const data = await response.json();
 
-      if (!response.ok) throw new Error(data.error || 'Failed to update product');
-
+      if (!response.ok || data?.success !== true) {
+        throw new Error(
+          data?.error || 'Failed to update product'
+        );
+      }
       if (product?.isPublic && !formData.isPublic) {
         toast.success('Product unlisted from Aisle!');
       } else if (!product?.isPublic && formData.isPublic) {
@@ -634,6 +950,61 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
   };
 
   if (!product) return null;
+
+  const onChainProduct = fullProductData || product;
+
+  const productRevenuePool = onChainProduct.productRevenuePool || {};
+
+  const licensedRevenueTerms = Array.isArray(
+    onChainProduct.licensedRevenueTerms
+  )
+    ? onChainProduct.licensedRevenueTerms
+    : [];
+
+  const licensedIPs = Array.isArray(onChainProduct.licensedIPs)
+    ? onChainProduct.licensedIPs
+    : [];
+
+  // The product's own revenue pool.
+  const productPoolAppId =
+    productRevenuePool.revenuePoolAppId ||
+    productRevenuePool.appId ||
+    productRevenuePool.contractAppId ||
+    null;
+
+  const productRevenueTokenId =
+    productRevenuePool.revenueTokenAssetId ||
+    productRevenuePool.revenueTokenId ||
+    productRevenuePool.revTokenId ||
+    null;
+
+  const productPoolWallet =
+    productRevenuePool.revenuePoolAddress ||
+    productRevenuePool.poolAddress ||
+    null;
+
+  const productCreatorWallet =
+    productRevenuePool.ownerAddress ||
+    onChainProduct.ownerWallet ||
+    onChainProduct.creatorWallet ||
+    onChainProduct.walletAddress ||
+    null;
+
+  const hasProductOnChain = Boolean(
+    productPoolAppId ||
+    productRevenueTokenId ||
+    productPoolWallet ||
+    productCreatorWallet
+  );
+
+  const hasLicensedIpOnChain = licensedRevenueTerms.some(
+    (term) =>
+      term?.revenuePoolAppId ||
+      term?.revenueTokenAssetId ||
+      term?.revenueTokenId ||
+      term?.appId ||
+      term?.contractAppId
+  );
 
   return (
     <Dialog 
@@ -862,18 +1233,42 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
                   {uniqueSizeVariants.length > 0 ? (
                     uniqueSizeVariants.map((variant, index) => (
                       <div key={variant.displaySize || index} className="flex items-center justify-between gap-4">
-                        <span className="text-sm font-medium">
-                          {variant.displaySize.toUpperCase()} <span className="text-muted-foreground text-xs">(Cost: ${variant.cleanCost})</span>
-                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">
+                            {variant.displaySize.toUpperCase()}
+                          </p>
+
+                          <p className="text-xs text-muted-foreground">
+                            Minimum price:{' '}
+                            {variant.minimumPriceCents !== null
+                              ? centsToMoney(variant.minimumPriceCents)
+                              : formatMoney(variant.cleanCost)}
+                          </p>
+
+                          <p className="text-xs text-emerald-500">
+                            Your profit:{' '}
+                            {variant.creatorProfitCents !== null
+                              ? centsToMoney(variant.creatorProfitCents)
+                              : '—'}
+                          </p>
+                        </div>
                         <div className="relative w-32">
                           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input 
-                            type="number" 
-                            step="0.01" 
-                            value={variant.retail_price ?? ''} 
-                            onChange={(e) => handleVariantPriceChange(variant.displaySize, e.target.value)} 
-                            className="pl-7 bg-background border-border" 
-                            disabled={isLoading} 
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={variant.retail_price ?? ''}
+                            onFocus={() =>
+                              setSelectedVariantSize(variant.displaySize)
+                            }
+                            onChange={(e) =>
+                              handleVariantPriceChange(
+                                variant.displaySize,
+                                e.target.value
+                              )
+                            }
+                            className="pl-7 bg-background border-border"
+                            disabled={isLoading}
                           />
                         </div>
                       </div>
@@ -898,66 +1293,324 @@ export default function ProductEditDialog({ product, open, onOpenChange, tutoria
             </Card>
 
             {/* 3. Cost Breakdown Card */}
-            <Card className="border-border bg-card">
-              <CardHeader><CardTitle className="text-lg flex items-center gap-2"><TrendingUp className="h-5 w-5 text-primary" /> Cost Breakdown</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Base Product</span><span className="font-medium">${baseProductCost.toFixed(2)}</span></div>
-                
-                {ipCosts.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">IP Royalties</span><span className="font-medium">${totalIPCost.toFixed(2)}</span></div>
-                    <div className="pl-4 space-y-1">
-                      {ipCosts.map((ip, index) => (
-                        <div key={index} className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground flex items-center gap-2">
-                            <Badge variant="secondary" className="h-5 px-2 text-xs">IP</Badge>
-                            {ip.name}
-                            {ip.quantity > 1 && <span className="text-primary">×{ip.quantity}</span>}
-                          </span>
-                          <span className="text-muted-foreground">
-                            ${ip.licensingFee.toFixed(2)} {ip.quantity > 1 && `× ${ip.quantity} = $${ip.cost.toFixed(2)}`}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                
-                {ipCosts.length === 0 && (
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">IP Royalties</span>
-                    <span className="text-muted-foreground">$0.00</span>
-                  </div>
-                )}
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5 text-primary" />
+                    Pricing Breakdown
+                  </CardTitle>
+                </CardHeader>
 
-                <Separator className="bg-border" />
-                <div className="flex items-center justify-between font-semibold"><span>Total Production Cost</span><span className="text-orange-500">${totalProductionCost.toFixed(2)}</span></div>
-                <Separator className="bg-border" />
-                <div className="flex items-center justify-between font-semibold"><span>Profit per Sale</span><span className={profit >= 0 ? 'text-green-500' : 'text-red-500'}>${profit}</span></div>
-                
-                {/* Margin Display */}
-                <div className="p-3 rounded-lg mt-4" style={{
-                  background: profitMargin >= 40 ? 'rgba(34, 197, 94, 0.1)' : 
-                             profitMargin >= 20 ? 'rgba(234, 179, 8, 0.1)' : 'rgba(239, 68, 68, 0.1)'
-                }}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Profit Margin</span>
-                    <span className={`text-lg font-bold ${
-                      profitMargin >= 40 ? 'text-green-500' : 
-                      profitMargin >= 20 ? 'text-yellow-500' : 'text-red-500'
-                    }`}>
-                      {profitMargin}%
+                <CardContent className="space-y-3">
+                  <div className="rounded-md border border-border bg-muted/30 p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Breakdown for the selected variant
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium">
+                      {breakdownVariant?.displaySize?.toUpperCase() ||
+                        breakdownVariant?.size?.toUpperCase() ||
+                        'PRIMARY VARIANT'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      Your retail price
+                    </span>
+
+                    <span className="font-medium">
+                      {breakdownRetailPriceCents !== null
+                        ? centsToMoney(breakdownRetailPriceCents)
+                        : '—'}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {profitMargin >= 40 ? '✓ Excellent margin' : 
-                     profitMargin >= 20 ? '⚠ Acceptable margin' : '⚠ Low margin - consider raising price'}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
 
-            {/* 4. Performance Stats Card */}
+                  <Separator className="bg-border" />
+
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      Canonical base cost
+                    </span>
+
+                    <span className="font-medium">
+                      {normalizedBreakdownCanonicalBaseCostCents !== null
+                        ? centsToMoney(
+                            normalizedBreakdownCanonicalBaseCostCents
+                          )
+                        : '—'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      Locked IP royalty
+                    </span>
+
+                    <span className="font-medium">
+                      {centsToMoney(
+                        normalizedBreakdownLockedIpFeesCents
+                      )}
+                    </span>
+                  </div>
+
+                  <Separator className="bg-border" />
+
+                  <div className="flex items-center justify-between text-sm font-semibold">
+                    <span>Minimum price</span>
+
+                    <span className="text-orange-500">
+                      {breakdownMinimumPriceCents !== null
+                        ? centsToMoney(breakdownMinimumPriceCents)
+                        : '—'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Creator profit per sale</span>
+
+                    <span
+                      className={
+                        breakdownCreatorProfitCents !== null &&
+                        breakdownCreatorProfitCents >= 0
+                          ? 'text-green-500'
+                          : 'text-red-500'
+                      }
+                    >
+                      {breakdownCreatorProfitCents !== null
+                        ? centsToMoney(breakdownCreatorProfitCents)
+                        : '—'}
+                    </span>
+                  </div>
+
+                  <div
+                    className="rounded-lg p-3"
+                    style={{
+                      background:
+                        creatorProfitMargin !== null &&
+                        Number(creatorProfitMargin) >= 40
+                          ? 'rgba(34, 197, 94, 0.1)'
+                          : creatorProfitMargin !== null &&
+                              Number(creatorProfitMargin) >= 20
+                            ? 'rgba(234, 179, 8, 0.1)'
+                            : 'rgba(239, 68, 68, 0.1)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">
+                        Creator profit margin
+                      </span>
+
+                      <span
+                        className={`text-lg font-bold ${
+                          creatorProfitMargin !== null &&
+                          Number(creatorProfitMargin) >= 40
+                            ? 'text-green-500'
+                            : creatorProfitMargin !== null &&
+                                Number(creatorProfitMargin) >= 20
+                              ? 'text-yellow-500'
+                              : 'text-red-500'
+                        }`}
+                      >
+                        {creatorProfitMargin !== null
+                          ? `${creatorProfitMargin}%`
+                          : '—'}
+                      </span>
+                    </div>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Your profit is calculated after the canonical base cost
+                      and all locked IP licensing costs.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+            {/* 4. On-Chain Assets */}
+            {(hasProductOnChain || hasLicensedIpOnChain) && (
+              <Card className="border-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Coins className="h-5 w-5 text-primary" />
+                    On-Chain Assets
+                  </CardTitle>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  {/* Product revenue pool */}
+                  {hasProductOnChain && (
+                    <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">
+                      <p className="text-sm font-medium">
+                        Product Revenue Pool
+                      </p>
+
+                      {productRevenueTokenId && (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <span className="text-muted-foreground">
+                            Revenue Token ID
+                          </span>
+
+                          <AlgoExplorerLink
+                            label="Product Revenue Token"
+                            id={productRevenueTokenId}
+                            type="asset"
+                          />
+                        </div>
+                      )}
+
+                      {productPoolAppId && (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <span className="text-muted-foreground">
+                            Pool App ID
+                          </span>
+
+                          <AlgoExplorerLink
+                            label="Product Revenue Pool App"
+                            id={productPoolAppId}
+                            type="application"
+                          />
+                        </div>
+                      )}
+
+                      {productPoolWallet && (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            <Wallet className="h-3.5 w-3.5" />
+                            Pool Wallet
+                          </span>
+
+                          <span
+                            className="font-mono text-xs text-muted-foreground"
+                            title={productPoolWallet}
+                          >
+                            {productPoolWallet.slice(0, 6)}…
+                            {productPoolWallet.slice(-4)}
+                          </span>
+                        </div>
+                      )}
+
+                      {productCreatorWallet && (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            <Wallet className="h-3.5 w-3.5" />
+                            Creator Wallet
+                          </span>
+
+                          <span
+                            className="font-mono text-xs text-muted-foreground"
+                            title={productCreatorWallet}
+                          >
+                            {productCreatorWallet.slice(0, 6)}…
+                            {productCreatorWallet.slice(-4)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Each IP licensed into the product */}
+                  {licensedRevenueTerms.map((term, index) => {
+                    const embeddedIp =
+                      licensedIPs.find(
+                        (ip) =>
+                          String(ip.id || ip._id || ip.ipId) ===
+                          String(term.ipAssetId)
+                      ) || {};
+
+                    const canonicalIp =
+                      ipOnChainById[String(term.ipAssetId)] || {};
+
+                    const linkedIp = {
+                      ...embeddedIp,
+                      ...canonicalIp,
+                    };
+
+                    const ipName =
+                      linkedIp.title ||
+                      linkedIp.name ||
+                      `Licensed IP ${index + 1}`;
+
+                    const ipOwnershipTokenId =
+                      canonicalIp.algorandAssetId ||
+                      canonicalIp.assetId ||
+                      canonicalIp.nftAssetId ||
+                      linkedIp.algorandAssetId ||
+                      linkedIp.assetId ||
+                      linkedIp.nftAssetId ||
+                      null;
+
+                    const ipRevenueTokenId =
+                      term.revenueTokenAssetId ||
+                      term.revenueTokenId ||
+                      term.revTokenId ||
+                      null;
+
+                    const ipPoolAppId =
+                      term.revenuePoolAppId ||
+                      term.contractAppId ||
+                      term.appId ||
+                      null;
+
+                    if (!ipRevenueTokenId && !ipPoolAppId) {
+                      return null;
+                    }
+
+                    return (
+                      <div
+                        key={term.ipAssetId || term.poolKey || index}
+                        className="rounded-md border border-border bg-muted/30 p-3 space-y-2"
+                      >
+                        <p className="text-sm font-medium truncate">
+                          Licensed IP: {ipName}
+                        </p>
+
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <span className="text-muted-foreground">
+                            IP Ownership Token
+                          </span>
+
+                          <AlgoExplorerLink
+                            label={`${ipName} IP Ownership Token`}
+                            id={ipOwnershipTokenId}
+                            type="asset"
+                          />
+                        </div>
+
+                        {ipRevenueTokenId && (
+                          <div className="flex items-center justify-between gap-4 text-sm">
+                            <span className="text-muted-foreground">
+                              Revenue Token ID
+                            </span>
+
+                            <AlgoExplorerLink
+                              label={`${ipName} Revenue Token`}
+                              id={ipRevenueTokenId}
+                              type="asset"
+                            />
+                          </div>
+                        )}
+
+                        {ipPoolAppId && (
+                          <div className="flex items-center justify-between gap-4 text-sm">
+                            <span className="text-muted-foreground">
+                              Pool App ID
+                            </span>
+
+                            <AlgoExplorerLink
+                              label={`${ipName} Pool App`}
+                              id={ipPoolAppId}
+                              type="application"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 5. Performance Stats Card */}
             <Card className="border-border bg-card">
               <CardHeader>
                 <CardTitle className="text-lg">Performance</CardTitle>
