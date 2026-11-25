@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { useWallet } from "@/lib/WalletContext";
 import algosdk from "algosdk";
@@ -62,6 +62,37 @@ function bytesToBase64(bytes) {
   }
 
   return window.btoa(binary);
+}
+
+function showInsufficientAlgoToast(data) {
+  const algo = (microAlgos) => (Number(microAlgos) / 1000000).toFixed(3);
+  const shortfall = (
+    Math.ceil(Number(data.shortfallMicroAlgos) / 1000) / 1000
+  ).toFixed(3);
+
+  toast.error(
+    "Not enough ALGO. Add at least " + shortfall + " ALGO to your wallet, then try again.",
+    {
+      duration: 15000,
+      description: (
+        <div className="mt-1 space-y-0.5">
+          <div>Network transaction fee: {algo(data.feeMicroAlgos)} ALGO</div>
+          <div>Pool creation payment: {algo(data.paymentMicroAlgos)} ALGO</div>
+          <div>MBR (minimum balance, stays in your wallet): {algo(data.mbrMicroAlgos)} ALGO</div>
+          <div>Total needed: {algo(data.requiredMicroAlgos)} ALGO</div>
+          <div>You have: {algo(data.balanceMicroAlgos)} ALGO</div>
+          <a
+            href="https://dev.algorand.co/concepts/protocol/protocol-parameters/#minimum-balance-requirements"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            What is MBR?
+          </a>
+        </div>
+      ),
+    }
+  );
 }
 
 export default function ProductTokenizationDialog({
@@ -550,6 +581,11 @@ export default function ProductTokenizationDialog({
       const data = await response.json();
 
       if (!response.ok || data?.success !== true) {
+        if (data?.code === "INSUFFICIENT_ALGO_BALANCE") {
+          showInsufficientAlgoToast(data);
+          return;
+        }
+
         throw new Error(
           data?.error || "Unable to prepare product revenue-pool funding."
         );
@@ -689,9 +725,14 @@ export default function ProductTokenizationDialog({
     const data = await response.json();
 
     if (!response.ok || data?.success !== true) {
-      throw new Error(
+      const submitError = new Error(
         data?.error || "Unable to submit the signed funding payment."
       );
+
+      // 502 means algod rejected the payment and the server already unlocked it.
+      submitError.fundingReset = response.status === 502;
+
+      throw submitError;
     }
 
     setFundingPreparation(null);
@@ -724,7 +765,15 @@ export default function ProductTokenizationDialog({
         "Funding signature cancelled. Your prepared payment is still available."
       );
     } else {
-      toast.error(message);
+      toast.error(message, { duration: 10000 });
+
+      if (error?.fundingReset) {
+        setFundingPreparation(null);
+        setPreparedRevenuePool((currentPool) => ({
+          ...currentPool,
+          tokenizationStatus: "pending_funding",
+        }));
+      }
     }
   } finally {
     setIsSigningFunding(false);
@@ -951,6 +1000,7 @@ export default function ProductTokenizationDialog({
 
   return (
    <>
+    <Toaster position="top-center" richColors style={{ pointerEvents: "auto" }} />
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>

@@ -533,6 +533,30 @@ async function reconcileSubmittedFundingAttempt({
   }
 }
 
+function describeBroadcastFailure(message) {
+  const text = String(message || '');
+  const minBalance = text.match(/balance\s+(\d+)\s+below\s+min\s+(\d+)/i);
+
+  if (minBalance) {
+    const shortfallMicroAlgos =
+      Number(minBalance[2]) - Number(minBalance[1]);
+
+    if (shortfallMicroAlgos > 0) {
+      return (
+        'Not enough ALGO. Add at least ' +
+        (Math.ceil(shortfallMicroAlgos / 1000) / 1000).toFixed(3) +
+        ' ALGO to your wallet, then try again.'
+      );
+    }
+  }
+
+  if (/below min|overspend|insufficient/i.test(text)) {
+    return 'Not enough ALGO. Add ALGO to your wallet, then try again.';
+  }
+
+  return 'Algorand could not accept the funding payment. No funding confirmation was recorded.';
+}
+
 export async function POST(request, { params }) {
   try {
     const userId = getAuthenticatedUserId(request);
@@ -844,6 +868,7 @@ export async function POST(request, { params }) {
         },
         {
           $set: {
+            'productRevenuePool.tokenizationStatus': 'pending_funding',
             'productRevenuePool.fundingAttempt.status': 'failed',
             'productRevenuePool.fundingAttempt.failureCode':
               'ALGOD_BROADCAST_FAILED',
@@ -859,8 +884,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            'Algorand could not accept the funding payment. No funding confirmation was recorded.',
+          error: describeBroadcastFailure(message),
         },
         { status: 502 }
       );
