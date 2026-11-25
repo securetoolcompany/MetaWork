@@ -470,7 +470,7 @@ function MyProductsInner() {
                           </Button>
 
                           {product.externalProductId ? (
-                            <Link
+                            <a
                               className="w-full"
                               href={`/products/creator?externalProductId=${product.externalProductId}&printfulTemplateId=${product.printfulTemplateId || ''}`}
                             >
@@ -483,7 +483,7 @@ function MyProductsInner() {
                                 <Wand2 className="mr-1 h-3.5 w-3.5" />
                                 Design
                               </Button>
-                            </Link>
+                            </a>
                           ) : (
                             <Button
                               size="sm"
