@@ -1137,8 +1137,9 @@ function UploadIPInner() {
                       ))}
                     </dl>
                     <p role="status" className="text-sm text-amber-600 dark:text-amber-300">
-                      Local preview only - STL tokenization is not available yet.
-                      This model is not uploaded or saved.
+                      {IP_UPLOAD_V2_ENABLED
+                        ? 'Your STL is validated by the server before it is minted, and stored on public IPFS. It is not access-protected.'
+                        : 'Local preview only - STL tokenization is not available yet. This model is not uploaded or saved.'}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       STL does not specify physical units. Preview limits:
@@ -1196,7 +1197,9 @@ function UploadIPInner() {
                   <p role="alert" className="text-sm text-destructive">{mediaError}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  PNG, JPG, JPEG, SVG: up to 50 MiB. STL: local preview only.
+                  {IP_UPLOAD_V2_ENABLED
+                  ? 'PNG, JPG, JPEG, SVG: up to 50 MiB. STL: up to 100 MiB.'
+                  : 'PNG, JPG, JPEG, SVG: up to 50 MiB. STL: local preview only.'}
                 </p>
               </div>
 
@@ -1674,7 +1677,8 @@ function UploadIPInner() {
                 const canConfirm =
                   confirmedSnapshot !== null &&
                   confirmedSnapshot === currentInputSnapshotRef.current &&
-                  selectedMediaRef.current?.kind === 'image' &&
+                  (selectedMediaRef.current?.kind === 'image' ||
+                    (selectedMediaRef.current?.kind === 'stl' && IP_UPLOAD_V2_ENABLED)) &&
                   selectedMediaRef.current?.file === file;
 
                 setTokenizationConfirmed(canConfirm);

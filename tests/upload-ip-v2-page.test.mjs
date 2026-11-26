@@ -257,3 +257,9 @@ test('confirmation checks the current snapshot and central credit price', () => 
   assert.doesNotMatch(source, /creditBalance\s*[<-]\s*25\b/);
   assert.doesNotMatch(source, /Use 25 Credits|requires 25 credits/);
 });
+
+test('confirmation accepts an STL only when V2 is enabled', () => {
+  assert.match(source, /selectedMediaRef\.current\?\.kind === 'stl' && IP_UPLOAD_V2_ENABLED/);
+  assert.match(source, /Local preview only/);
+  assert.match(source, /It is not access-protected/);
+});
