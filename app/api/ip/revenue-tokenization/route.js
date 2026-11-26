@@ -114,7 +114,7 @@ function ipPreparationResponse(asset) {
 }
 
 export async function POST(request) {
-  const IP_UPLOAD_V2_SERVER_ENABLED = false;
+  const IP_UPLOAD_V2_SERVER_ENABLED = true;
   let preparationMayNeedRecovery = false;
   try {
     const authHeader = request.headers.get("authorization");

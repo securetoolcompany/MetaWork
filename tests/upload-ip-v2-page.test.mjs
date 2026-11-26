@@ -66,8 +66,8 @@ test('upload page parses as JSX without syntax errors', () => {
 
 test('V2 defaults off and imports the shared client helper', () => {
   assert.equal(
-    declaration('IP_UPLOAD_V2_ENABLED').initializer.kind,
-    ts.SyntaxKind.FalseKeyword,
+    declaration('IP_UPLOAD_V2_ENABLED').initializer.getText(page),
+    "process.env.NEXT_PUBLIC_IP_UPLOAD_V2_ENABLED === 'true'",
   );
 
   const importNode = exactlyOne(
@@ -214,7 +214,7 @@ test('STL admission requires V2 and cannot fall back to legacy upload', async ()
   for (const marker of [guard, v2, noFallback, legacy]) {
     assert.ok(handler.includes(marker), `Missing ${marker}`);
   }
-  assert.match(source, /const IP_UPLOAD_V2_ENABLED = false;/);
+  assert.match(source, /const IP_UPLOAD_V2_ENABLED = process\.env\.NEXT_PUBLIC_IP_UPLOAD_V2_ENABLED === 'true';/);
   assert.ok(handler.indexOf(guard) < handler.indexOf(v2));
   assert.ok(handler.indexOf(v2) < handler.indexOf(noFallback));
   assert.ok(handler.indexOf(noFallback) < handler.indexOf(legacy));

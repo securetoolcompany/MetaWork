@@ -115,7 +115,7 @@ function boundedIpString(value, name, maxLength) {
 // This freezes inputs; it does not replace financial or media validation.
 
 async function handleIpUploadV2(request, ownerId) {
-  const IP_UPLOAD_V2_SERVER_ENABLED = false;
+  const IP_UPLOAD_V2_SERVER_ENABLED = true;
   if (!IP_UPLOAD_V2_SERVER_ENABLED || process.env.METAWORK_IP_UPLOAD_V2_ENABLED !== 'true') {
     return NextResponse.json({
       code: 'IP_UPLOAD_V2_DISABLED', error: 'V2 uploads are disabled.',

@@ -40,7 +40,7 @@ export const IP_CATEGORY_GROUPS = [
 ];
 
 // Staging only. Activation requires separate validation/enforcement review.
-const IP_UPLOAD_V2_ENABLED = false;
+const IP_UPLOAD_V2_ENABLED = process.env.NEXT_PUBLIC_IP_UPLOAD_V2_ENABLED === 'true';
 
 const IP_TOKENIZATION_CREDITS = CREDIT_COSTS.MINT_IP;
 const IP_TOKENIZATION_USD = (
