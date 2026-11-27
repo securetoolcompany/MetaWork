@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { validateShippingCodes } from '@/lib/addressCodes';
 import { createHeldRevenueLedgerEntriesForOrder } from '@/lib/revenue-ledger-service';
+import { notifyOrderRecipients } from '@/lib/email/send-sale-notification';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -405,6 +406,8 @@ export async function POST(req) {
           },
         }
       );
+
+      await notifyOrderRecipients({ db, order: paidOrder, ledgerRows: ledgerResult.rows });
 
       console.log(`[Order ${order_id}] Revenue ledger rows ensured`, {
         createdCount: ledgerResult.createdCount,
