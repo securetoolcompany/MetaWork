@@ -572,20 +572,24 @@ export default function SecondaryEducationPage() {
                   </span>
                   <span className="text-[10px] font-mono text-zinc-500">#07 / 25</span>
                 </div>
-                <div className="aspect-[4/3] bg-gradient-to-b from-zinc-900 via-amber-950/20 to-zinc-950 flex items-center justify-center border-b border-amber-500/30">
-                  <Users className="h-16 w-16 text-amber-500/30" />
+                <div className="aspect-[4/3] overflow-hidden border-b border-amber-500/30 bg-zinc-900">
+                  <img
+                    src="https://images.pexels.com/photos/7577174/pexels-photo-7577174.jpeg?auto=compress&cs=tinysrgb&w=800"
+                    alt="Band student holding a trumpet"
+                    className="h-full w-full object-cover object-top"
+                  />
                 </div>
                 <div className="px-4 pt-4 pb-3">
                   <p className="text-lg font-black tracking-tight text-white leading-none">
-                    ALEX R.
+                    JORDAN M.
                   </p>
                   <p className="text-[11px] font-bold text-amber-400 tracking-widest mt-1">
-                    RIDGE HIGH · VARSITY SOCCER
+                    RIDGE HIGH · MARCHING BAND
                   </p>
                 </div>
                 <div className="grid grid-cols-3 border-t border-amber-500/30">
                   {[
-                    { label: 'NUMBER', value: '7', color: 'text-amber-400' },
+                    { label: 'CHAIR', value: '1', color: 'text-amber-400' },
                     { label: 'GRADE', value: '11', color: 'text-emerald-400' },
                     { label: 'SET', value: '1', color: 'text-orange-400' },
                   ].map(({ label, value, color }) => (
@@ -602,7 +606,7 @@ export default function SecondaryEducationPage() {
                 </div>
                 <div className="bg-gradient-to-r from-amber-900/40 to-zinc-900/60 px-4 py-2 flex justify-between items-center border-t border-amber-500/20">
                   <span className="text-[9px] font-mono text-amber-500/70 tracking-widest">
-                    FUNDS_SOCCER_PROGRAM
+                    FUNDS_BAND_PROGRAM
                   </span>
                   <span className="text-[9px] font-mono text-zinc-500">METAWORK</span>
                 </div>
