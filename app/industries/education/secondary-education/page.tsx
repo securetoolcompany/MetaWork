@@ -1,10 +1,56 @@
 import { Button } from '@/components/ui/button';
 import {
-  Terminal, ChevronRight, Star, Target,
-  CheckCircle2, AlertTriangle, Ticket,
-  Users, GraduationCap, Shirt, Coins
+  Terminal, ChevronRight, Target, AlertTriangle, Users, GraduationCap,
+  Shirt, Coins, Lightbulb, Megaphone, Tag, TrendingUp, Store, Handshake,
+  Coffee, Utensils, CalendarDays, ShieldCheck, Package, Palette,
+  ClipboardCheck, Landmark, Building2, Rocket, Truck
 } from 'lucide-react';
 import Link from 'next/link';
+
+const STEPS = [
+  {
+    icon: Building2,
+    title: 'Your school or district Aisle is set up',
+    body: 'We create a branded MetaWork Aisle for your school, program, or district. Choose how students join: a district-provided roster, a program participation code, or staff-managed accounts. Student accounts need only an email address.',
+    note: 'MetaWork layers on top of your website, SIS, and gradebook. It replaces none of them.',
+  },
+  {
+    icon: Palette,
+    title: 'Students design and price products',
+    body: 'Students pick from 500+ products and design with their own artwork, district-approved assets, or the MetaWork IP Library. They set or propose prices and fundraising margins within your program structure.',
+    note: 'Entrepreneurship, branding, pricing, and marketing happen on real products.',
+  },
+  {
+    icon: ClipboardCheck,
+    title: 'Staff review and approve',
+    body: 'Teachers, club sponsors, or administrators review designs and approve products before anything goes on sale. The district authorizes any use of school names, logos, and mascots.',
+    note: 'Nothing goes live without approval.',
+  },
+  {
+    icon: Rocket,
+    title: 'Launch and promote, year-round',
+    body: 'Approved products go live in an always-open Aisle. Students promote it to families, alumni, and neighbors, then track sales activity for their program. Dances, spirit weeks, and events can each have their own product line.',
+    note: 'No fundraising windows, no order forms in backpacks.',
+  },
+  {
+    icon: Truck,
+    title: 'Orders are printed and shipped on demand',
+    body: 'Products are made after a customer orders and shipped directly to the buyer. Online payments are handled by Stripe, and MetaWork never stores card information.',
+    note: 'No upfront inventory, storage, or unsold-stock risk.',
+  },
+  {
+    icon: Store,
+    title: 'Local businesses carry student products',
+    body: 'We help place student-made products in local stores, boutiques, restaurants, and cafes. For bulk or business purchases, MetaWork\u2019s purchasing team handles the transaction through a standard B2B process, including ACH.',
+    note: 'Students see their work on real shelves.',
+  },
+  {
+    icon: Landmark,
+    title: 'Proceeds go where you decide',
+    body: 'After product costs, fees, refunds, and adjustments, eligible proceeds are generally distributed 14 days after delivery. Send them to the district, a student-activity account, or a school, club, team, or program account.',
+    note: 'Districts can require that all student-related proceeds go only to district-controlled accounts.',
+  },
+];
 
 export default function SecondaryEducationPage() {
   return (
@@ -23,43 +69,34 @@ export default function SecondaryEducationPage() {
           </div>
 
           <h1 className="text-5xl md:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-            Turn secondary schools into<br />
+            Students build real businesses.<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
-              student opportunity engines.
+              Schools fund what matters.
             </span>
           </h1>
 
           <p className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-3xl">
-            MetaWork gives middle and high schools a district-ready platform for spirit,
-            fundraising, entrepreneurship, and academic recognition. One system that
-            supports every program — without replacing your SIS, gradebook, or website.
+            MetaWork gives middle and high schools a year-round fundraising engine
+            powered by student innovation. Students learn entrepreneurship,
+            marketing, pricing, and sales by creating and selling real products —
+            and every sale funds your clubs, teams, and activities.
           </p>
 
           <p className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-3xl">
-            Spirit Cards for events. Student-designed merch. Real entrepreneurship
-            experiences. Year-round fundraising that doesn&apos;t depend on weather
-            or weekends.
-            <span className="text-amber-400"> All under your IP and policy.</span>
+            Student-made products. Year-round school stores. Local shelves and
+            storefronts. No inventory.
+            <span className="text-amber-400"> Real skills, real revenue, real community.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4">
-            <Link href="/register">
+            <a href="mailto:scott.holbrook@metawork.tools?subject=Secondary%20Education%20Pilot%20Inquiry">
               <Button
                 size="lg"
                 className="h-12 px-8 bg-amber-600 hover:bg-amber-500 text-black font-bold rounded-none font-mono shadow-[0_0_20px_rgba(217,119,6,0.25)]"
               >
-                <Terminal className="mr-2 h-4 w-4" /> Initialize Secondary Program
+                <Terminal className="mr-2 h-4 w-4" /> Ask About a Pilot
               </Button>
-            </Link>
-            <Link href="/how-it-works/secondary-education">
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-12 px-8 border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white rounded-none font-mono"
-              >
-                See How It Works <ChevronRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
+            </a>
           </div>
         </div>
       </section>
@@ -69,48 +106,44 @@ export default function SecondaryEducationPage() {
         <div className="max-w-5xl mx-auto border border-zinc-800 bg-zinc-900/40 p-10 md:p-16 shadow-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-8">
             <AlertTriangle className="h-3.5 w-3.5" />
-            SYSTEM_WARNING: SUPPORT_GAP_DETECTED
+            SYSTEM_WARNING: FUNDING_GAP_DETECTED
           </div>
 
           <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6">
-            Car washes, candy sales, and one-off fundraisers can&apos;t carry everything you&apos;re trying to do.
+            Car washes and candy sales fund the season. They don&apos;t teach the skills.
           </h2>
 
           <div className="grid md:grid-cols-2 gap-12">
             <div className="space-y-6 text-zinc-400 leading-relaxed font-light">
               <p>
-                Every program at your secondary schools needs resources — sports,
-                band, theater, robotics, journalism, clubs, after-school initiatives.
-                The default answer is another fundraiser: car wash, bake sale,
-                catalog, door-to-door. It works, but it&apos;s fragile. It depends
-                on weather, weekends, volunteer bandwidth, and parent tolerance.
+                Every club, team, and activity needs money — uniforms, travel,
+                equipment, dances, showcases. The default answer is another
+                one-off fundraiser. It works, but it&apos;s fragile. It depends on
+                weather, weekends, volunteer bandwidth, and parent tolerance.
               </p>
               <p>
-                At the same time, your districts&apos; brands — the school names, mascots,
-                colors, and stories — are powerful assets in your communities.
-                Right now they mostly live on a handful of shirts and a banner in
-                the gym.{' '}
+                Meanwhile, your students are already creative, social, and
+                entrepreneurial. Most never get to turn that into a real product
+                with a real customer.{' '}
                 <strong className="text-zinc-200">
-                  There&apos;s more they can be doing for your students.
+                  Fundraising and learning don&apos;t have to be separate things.
                 </strong>
               </p>
             </div>
             <div className="space-y-6 text-zinc-400 leading-relaxed font-light">
               <p>
                 <strong className="text-amber-400">
-                  MetaWork plugs in as a spirit and opportunity layer.
+                  MetaWork turns fundraising into the classroom.
                 </strong>{' '}
-                It gives every middle and high school a unified way to issue Spirit Cards
-                for events, run student-designed merch for clubs and teams, teach
-                entrepreneurship through real projects, and route support where you
-                decide — all without asking you to change how you handle grades,
-                schedules, or compliance.
+                Students design, price, market, and sell products — online,
+                at events, and in local businesses — while the proceeds support the
+                programs your school chooses.
               </p>
               <p>
                 You don&apos;t adopt a new SIS. You don&apos;t rebuild your website.
-                You keep running schools exactly as you do today —{' '}
+                You keep running school exactly as you do today —{' '}
                 <strong className="text-zinc-200">
-                  MetaWork layers sustainable support and student opportunity on top.
+                  MetaWork layers sustainable funding and student innovation on top.
                 </strong>
               </p>
             </div>
@@ -118,279 +151,102 @@ export default function SecondaryEducationPage() {
         </div>
       </section>
 
-      {/* FLAGSHIP: SPIRIT CARD */}
+      {/* STUDENT ENTREPRENEURS */}
       <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
         <div className="max-w-7xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
-            <Star className="h-3 w-3" />
-            FLAGSHIP_PRODUCT: SPIRIT_CARD
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+              <Lightbulb className="h-3 w-3" />
+              STUDENT_INNOVATION: ENTREPRENEUR_TRACK
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Learn entrepreneurship by{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                running a business.
+              </span>
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              Students don&apos;t read about business in a textbook. They launch
+              real products under your guidance and see real results — orders,
+              revenue, and customer feedback. It fits Business, Marketing, Art,
+              Design, and Digital Media classes, DECA, and other CTE and student
+              leadership programs.
+            </p>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-16 items-start">
-            {/* Copy */}
-            <div>
-              <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6 leading-[1.1]">
-                The Spirit Card.<br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
-                  Every school night, captured.
-                </span>
-              </h2>
-              <p className="text-zinc-400 leading-relaxed font-light mb-6 text-lg">
-                Every major event at your schools — homecoming, rivalry games,
-                concerts, theater productions, award nights, showcases — can be
-                tied to a Spirit Card. It can function as admission, a collectible,
-                or both. Families buy a Spirit Card instead of a plain ticket,
-                raising your average order value immediately.
-              </p>
-              <p className="text-zinc-400 leading-relaxed font-light mb-8">
-                Students and alumni collect Spirit Cards over time as a verified
-                record of the events they cared about. Years later, they can still
-                prove they were in the building for the championship game or the
-                performance that changed their life.{' '}
-                <strong className="text-zinc-200">
-                  Every purchase can route support to the programs you choose —
-                  general activities or specific teams and clubs.
-                </strong>
-              </p>
-
-              <div className="space-y-3 mb-10">
-                {[
-                  {
-                    icon: Ticket,
-                    label:
-                      'Bundle admission with school-branded digital artifacts for games, concerts, and showcases.',
-                  },
-                  {
-                    icon: Shirt,
-                    label:
-                      'Tie Spirit Cards to merch drops — hoodie + pass, shirt + pass, spirit bundle for key nights.',
-                  },
-                  {
-                    icon: GraduationCap,
-                    label:
-                      'Capture academic and milestone events (honor nights, graduation) as verified, school-issued artifacts.',
-                  },
-                  {
-                    icon: Coins,
-                    label:
-                      'Delegate a portion of each sale to athletics, arts, clubs, or general student support — by campus or district.',
-                  },
-                ].map(({ icon: Icon, label }) => (
-                  <div
-                    key={label}
-                    className="flex items-center gap-3 px-4 py-3 bg-zinc-900/50 border border-zinc-800"
-                  >
-                    <Icon className="h-4 w-4 text-amber-400 shrink-0" />
-                    <span className="text-sm text-zinc-400">{label}</span>
-                  </div>
-                ))}
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Palette,
+                title: 'Product design',
+                body: 'Students choose from 500+ products and create designs from their own artwork, district-approved assets, or the MetaWork IP Library. They learn branding, design, and collaboration.',
+              },
+              {
+                icon: Tag,
+                title: 'Pricing & margins',
+                body: 'Students set or propose prices, calculate costs and margins, and see how their decisions change what the club or team earns.',
+              },
+              {
+                icon: Megaphone,
+                title: 'Marketing & storytelling',
+                body: 'Media, journalism, and business students build a brand, create launch content, and learn how a story drives sales.',
+              },
+              {
+                icon: TrendingUp,
+                title: 'Sales & customer outreach',
+                body: 'Students promote their Aisle to families, alumni, and local businesses, track sales activity, and learn what sells and why.',
+              },
+              {
+                icon: Users,
+                title: 'Leadership & club management',
+                body: 'Club officers set goals, manage campaigns, communicate with advisors, and steward the funds they raise.',
+              },
+              {
+                icon: GraduationCap,
+                title: 'Reflection & presentation',
+                body: 'Ideation, audience research, e-commerce operations, and post-launch reflection fit naturally into project-based learning.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
               </div>
-
-              <Link href="/register">
-                <Button
-                  size="lg"
-                  className="h-12 px-8 bg-amber-600 hover:bg-amber-500 text-black font-bold rounded-none font-mono"
-                >
-                  Launch Spirit Card Program
-                </Button>
-              </Link>
-            </div>
-
-            {/* Spirit Card Mock */}
-            <div className="relative mx-auto w-[300px] select-none">
-              <div className="absolute -inset-6 bg-amber-500/15 blur-3xl rounded-full pointer-events-none animate-pulse" />
-              <div className="relative border-2 border-amber-500/60 bg-gradient-to-b from-zinc-800 to-zinc-950 shadow-[0_0_60px_rgba(217,119,6,0.25)] overflow-hidden">
-                <div className="bg-gradient-to-r from-amber-900/80 to-zinc-900 px-4 py-2 flex justify-between items-center border-b border-amber-500/30">
-                  <span className="text-[10px] font-mono text-amber-400 tracking-widest">
-                    METAWORK /// SPIRIT_CARD
-                  </span>
-                  <span className="text-[10px] font-mono text-zinc-500">#014 / 500</span>
-                </div>
-                <div className="bg-gradient-to-b from-zinc-900 via-amber-950/20 to-zinc-950 px-4 pt-6 pb-4">
-                  <p className="text-lg font-black tracking-tight text-white leading-none">
-                    CENTRAL DISTRICT
-                  </p>
-                  <p className="text-[11px] font-bold text-amber-400 tracking-widest mt-1">
-                    HOMECOMING · OCT 18
-                  </p>
-                </div>
-                <div className="grid grid-cols-3 border-t border-amber-500/30">
-                  {[
-                    { label: 'ADMIT', value: '1', color: 'text-emerald-400' },
-                    { label: 'SCHOOL', value: 'RIDGE', color: 'text-amber-400' },
-                    { label: 'SUPPORT', value: 'BAND', color: 'text-orange-400' },
-                  ].map(({ label, value, color }) => (
-                    <div
-                      key={label}
-                      className="flex flex-col items-center py-3 border-r border-zinc-800 last:border-0"
-                    >
-                      <span className={`text-xl font-black ${color}`}>{value}</span>
-                      <span className="text-[9px] font-mono text-zinc-500 tracking-widest">
-                        {label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="px-4 py-3 border-t border-zinc-800 space-y-2">
-                  <p className="text-[9px] font-mono text-zinc-500 tracking-widest mb-2">
-                    PROGRAM_SUPPORT
-                  </p>
-                  <div className="flex justify-between items-center text-[10px]">
-                    <span className="font-mono text-zinc-400">MARCHING_BAND</span>
-                    <span className="font-mono text-emerald-400">$7.50</span>
-                  </div>
-                  <div className="flex justify-between items-center text-[10px]">
-                    <span className="font-mono text-zinc-400">GENERAL_ACTIVITIES</span>
-                    <span className="font-mono text-emerald-400">$2.50</span>
-                  </div>
-                </div>
-                <div className="bg-gradient-to-r from-amber-900/40 to-zinc-900/60 px-4 py-2 flex justify-between items-center border-t border-amber-500/20">
-                  <span className="text-[9px] font-mono text-amber-500/70 tracking-widest">
-                    STUDENT_SUPPORT_LAYER
-                  </span>
-                  <span className="text-[9px] font-mono text-zinc-500">METAWORK.IO</span>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* DISTRICT-READY SECTION */}
+      {/* YEAR-ROUND FUNDRAISING */}
       <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
         <div className="max-w-7xl mx-auto">
           <div className="max-w-3xl mb-14">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
-              DISTRICT_READY
+              <CalendarDays className="h-3 w-3" />
+              YEAR_ROUND_FUNDRAISING
             </div>
             <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
-              This is bigger than a single school store.
+              Sell all year. Fund everything.
             </h2>
             <p className="text-zinc-400 text-lg leading-relaxed">
-              MetaWork is built for districts. You can roll out one operating model
-              across all of your middle and high schools — with district-level rules
-              for IP and policy, and school-level control for how each campus uses
-              it to support its students.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                title: 'One IP and policy framework',
-                body: 'District administrators keep mascots, logos, and identity under a single set of rules. All designs and uses flow through that lens.',
-              },
-              {
-                title: 'Repeatable launch model',
-                body: 'Once the first school is live, the next 13 use the same blueprint. Same playbook, different colors and programs.',
-              },
-              {
-                title: 'Support across all programs',
-                body: 'Athletics, fine arts, clubs, activities, academies, and after-school initiatives can all run on the same platform.',
-              },
-              {
-                title: 'Local control at each campus',
-                body: 'Principals, ADs, and activities directors decide how their campus uses MetaWork, within the district framework.',
-              },
-              {
-                title: 'Transparent revenue flows',
-                body: 'Every sale is tagged to its destination. You can see how much each program, campus, and initiative has earned.',
-              },
-              {
-                title: 'No replacement projects',
-                body: 'MetaWork doesn’t ask you to move SIS, ticketing, or websites. It plugs into what you already have and makes it more effective.',
-              },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
-              >
-                <h3 className="text-lg font-bold text-white mb-3">{item.title}</h3>
-                <p className="text-sm text-zinc-400 leading-relaxed">{item.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* STUDENT OPPORTUNITY TRACKS */}
-      <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
-        <div className="max-w-7xl mx-auto">
-          <div className="max-w-3xl mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">
-              Students don&apos;t just wear the system. They learn through it.
-            </h2>
-            <p className="text-zinc-400 text-lg leading-relaxed">
-              MetaWork can become a live learning environment for your students:
-              design, business, marketing, media, and leadership. They don&apos;t
-              just see products appear — they help create and launch them under
-              your guidance.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                title: 'Student creator track',
-                body: 'Students design school-approved spirit wear and graphics using official IP. They learn design, branding, and collaboration.',
-              },
-              {
-                title: 'Student entrepreneur track',
-                body: 'Business and marketing students plan drops, set prices, calculate margins, and learn digital commerce through real projects.',
-              },
-              {
-                title: 'Student media & storytelling',
-                body: 'Media, journalism, and AV students create launch content — photos, reels, copy — and see how narrative drives support.',
-              },
-              {
-                title: 'Leadership & club management',
-                body: 'Club officers learn how to manage campaigns, set goals, communicate with advisors, and steward funds.',
-              },
-              {
-                title: 'After-school innovation',
-                body: 'After-school programs use MetaWork to turn ideas into fundable projects tied to school identity and community support.',
-              },
-              {
-                title: 'Academic and pathway recognition',
-                body: 'Students collect verified artifacts for honor roll, pathway completion, and program achievements they can carry forward.',
-              },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
-              >
-                <h3 className="text-lg font-bold text-white mb-3">{item.title}</h3>
-                <p className="text-sm text-zinc-400 leading-relaxed">{item.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* MONEY & FUNDRAISING */}
-      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
-        <div className="max-w-7xl mx-auto">
-          <div className="max-w-3xl mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">
-              How MetaWork makes the school money — without burning everyone out.
-            </h2>
-            <p className="text-zinc-400 text-lg leading-relaxed">
-              Merch-based fundraising and Spirit Cards give every program in your
-              secondary schools a sustainable way to generate support. Online
-              flows work year-round. Cash flows are still supported when you
-              need them. You decide where the margin goes.
+              Student-made products live in an always-open online sales page called
+              an Aisle. Clubs, teams, and activities each get their own funding
+              stream — including dances, spirit weeks, and events.
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-8">
             <div className="border border-zinc-800 bg-zinc-900/40 p-6">
               <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
-                <Coins className="h-5 w-5 text-amber-400" /> Program-level support
+                <Coins className="h-5 w-5 text-amber-400" /> Fund clubs, teams, and activities
               </h3>
               <ul className="space-y-2 text-sm text-zinc-400">
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  A band hoodie drop supports travel and instruments.
+                  A band hoodie supports travel and instruments.
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
@@ -398,38 +254,220 @@ export default function SecondaryEducationPage() {
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  A Spirit Card bundle for homecoming supports general student activities.
+                  A student-designed event line supports dances, spirit weeks, and general activities.
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  You set the percentages. MetaWork keeps the accounting straight.
+                  The district or program sets pricing and fundraising margins within the approved structure.
                 </li>
               </ul>
             </div>
 
             <div className="border border-zinc-800 bg-zinc-900/40 p-6">
               <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
-                <Users className="h-5 w-5 text-amber-400" /> Families and alumni can support from anywhere
+                <Package className="h-5 w-5 text-amber-400" /> Print-on-demand. Zero inventory risk.
               </h3>
               <ul className="space-y-2 text-sm text-zinc-400">
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  Online stores mean relatives, alumni, and community members can buy without being on campus.
+                  Products are produced after a customer orders — no upfront purchases.
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  No order forms stuffed in backpacks, no boxes in the front office, no storage in classrooms.
+                  No storage, no unsold stock, no boxes in the front office.
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  Cash collection is still supported through simple pre-order forms and coordinator flows.
+                  Families, alumni, and neighbors buy online from anywhere.
                 </li>
                 <li className="flex items-start">
                   <span className="text-amber-400 mr-2">-</span>
-                  Transparent reporting shows how much each initiative has earned — by campus and by program.
+                  Online payments are handled by Stripe. MetaWork never stores card information.
                 </li>
               </ul>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* COMMUNITY & LOCAL RETAIL */}
+      <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+              <Handshake className="h-3 w-3" />
+              COMMUNITY_CONNECTION
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              From the Classroom to the{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                Community.
+              </span>
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              MetaWork connects your school to its community. We help merchandise
+              student-made products in local stores, boutiques, restaurants, cafes,
+              and more — so students see their work in the real world and local
+              businesses show up for their schools.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            {[
+              {
+                icon: Store,
+                title: 'Local stores',
+                body: 'Student-designed products placed where neighbors already shop.',
+              },
+              {
+                icon: Shirt,
+                title: 'Boutiques',
+                body: 'Limited drops and curated student collections for local boutiques.',
+              },
+              {
+                icon: Utensils,
+                title: 'Restaurants',
+                body: 'Branded merch and keepsakes that tie local dining to local schools.',
+              },
+              {
+                icon: Coffee,
+                title: 'Cafes',
+                body: 'Student art and products on the counter, with proceeds going back to the school.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="border border-zinc-800 bg-zinc-900/40 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center">
+            <div className="flex-1">
+              <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
+                <Target className="h-4 w-4 text-amber-400" /> Business-to-business, handled
+              </h3>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                When a local business wants to carry a student-created product line
+                or buy in bulk, MetaWork&apos;s purchasing team manages the transaction
+                through a traditional B2B process, including ACH or another agreed
+                payment method. Students get a real retail experience; schools earn
+                from every sale; businesses get products with a story. Community
+                partners can also sponsor student product lines.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how-it-works" className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50 scroll-mt-8">
+        <div className="max-w-4xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+              HOW_IT_WORKS
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Running MetaWork in your school,{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                step by step.
+              </span>
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              From setup to payout, here is exactly how a school program runs.
+            </p>
+          </div>
+
+          <div>
+            {STEPS.map(({ icon: Icon, title, body, note }, i) => (
+              <div key={title} className="flex gap-6 md:gap-10">
+                <div className="flex flex-col items-center">
+                  <div className="h-10 w-10 rounded-full bg-amber-500 text-black flex items-center justify-center font-bold text-sm font-mono shrink-0">
+                    {i + 1}
+                  </div>
+                  {i < STEPS.length - 1 && <div className="w-px flex-1 bg-zinc-800 mt-3" />}
+                </div>
+                <div className={`flex-1 ${i < STEPS.length - 1 ? 'pb-14' : ''}`}>
+                  <div className="flex items-center gap-3 mb-4">
+                    <Icon className="h-5 w-5 text-amber-400" />
+                    <h3 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h3>
+                  </div>
+                  <p className="text-zinc-400 leading-relaxed mb-4">{body}</p>
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-4 flex gap-3">
+                    <Lightbulb className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                    <p className="text-sm text-amber-300">{note}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* DISTRICT CONTROL & PRIVACY */}
+      <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
+              <ShieldCheck className="h-3 w-3" />
+              DISTRICT_CONTROL_AND_STUDENT_PRIVACY
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              You stay in control. Students stay protected.
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              MetaWork is a platform and service provider. Your district decides
+              who participates, how it&apos;s supervised, what gets approved, and
+              where the money goes.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                icon: ShieldCheck,
+                title: 'Email-only student accounts',
+                body: 'Standard accounts need only an email address. No home address, birth date, phone number, SSN, or payment information. MetaWork does not sell student information or send unsolicited marketing to students.',
+              },
+              {
+                icon: Users,
+                title: 'Flexible onboarding',
+                body: 'Use a district-provided roster, a program participation code, or staff-managed accounts for a school store, team, club, or event.',
+              },
+              {
+                icon: ClipboardCheck,
+                title: 'Approval on everything',
+                body: 'Teachers, sponsors, or administrators can review designs and approve products before anything goes on sale. Mascots, logos, and marks are used only with district authorization.',
+              },
+              {
+                icon: Landmark,
+                title: 'District-controlled payouts',
+                body: 'Proceeds can go to the district, a student-activity account, or a school, club, team, or program account. Districts can require that all student-related proceeds go only to district-controlled accounts.',
+              },
+              {
+                icon: Coins,
+                title: 'Clear, documented pricing',
+                body: 'You get a written explanation of the pricing and payout model before launch. Eligible proceeds are generally distributed 14 days after delivery.',
+              },
+              {
+                icon: Target,
+                title: 'No blockchain required',
+                body: 'Districts can use MetaWork for design, storefronts, and fundraising with centralized payouts. Revenue-sharing features are optional.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
+              </div>
+            ))}
           </div>
 
           <div className="mt-10 border border-zinc-800 bg-zinc-900/40 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center">
@@ -438,11 +476,62 @@ export default function SecondaryEducationPage() {
                 <Target className="h-4 w-4 text-amber-400" /> Platform economics, kept simple
               </h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                MetaWork&apos;s platform fee is straightforward: $0.25 per product minted,
-                one time, plus $0.25 per Spirit Card or ticket sold. The rest of the margin
-                is support you&apos;ve directed — to programs, campuses, or general student funds.
+                You set the price. Your students and program set the price of every
+                product and the licensing fee on any artwork they upload, so you
+                control what each sale earns. MetaWork charges a $0.25 platform fee
+                to list a product or upload IP. The rest of the margin is the
+                support you&apos;ve directed to your clubs, teams, and activities.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* PILOT */}
+      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
+              START_WITH_A_PILOT
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Start with one class, club, or chapter.
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              A limited pilot lets you evaluate educational value, student
+              privacy, approvals, and payouts before a broader rollout. We
+              supply vendor documents on request, including a W-9, certificate of
+              insurance, and references.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                title: 'One group',
+                body: 'A school, classroom, CTE pathway, DECA chapter, club, or approved cohort.',
+              },
+              {
+                title: 'Defined roster',
+                body: 'A district-provided roster or a district-controlled enrollment process.',
+              },
+              {
+                title: 'Staff approvers',
+                body: 'Designated administrators and content approvers, with approved product types and branding rules.',
+              },
+              {
+                title: 'Review & learn',
+                body: 'Onboarding for educators and students, then a post-pilot review of participation, products, sales, and outcomes.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <h3 className="text-lg font-bold text-white mb-3">{item.title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{item.body}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -454,32 +543,24 @@ export default function SecondaryEducationPage() {
         </div>
         <div className="max-w-2xl mx-auto relative z-10">
           <h2 className="text-3xl font-bold tracking-tight mb-6">
-            Your next school year can be the most supported one you&apos;ve ever run.
+            Fund your programs. Launch your students.
           </h2>
           <p className="text-zinc-400 mb-10 text-lg">
-            Plug MetaWork into your secondary schools before your next season of
-            games, concerts, and showcases. No new SIS. No new gradebook.
-            Just more spirit, more student opportunity, and more support routed
-            exactly where you want it.
+            Start a year-round student-run business that funds your clubs, teams,
+            and dances — and connects your school to the community. No inventory.
+            No new SIS. Just more opportunity, more support, and more pride in
+            what your students build.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Link href="/register">
-              <Button
-                size="lg"
-                className="w-full sm:w-auto h-14 px-8 bg-white text-black hover:bg-zinc-200 rounded-none font-bold tracking-wide"
-              >
-                Set Up Secondary Program
-              </Button>
-            </Link>
-            <Link href="/how-it-works/secondary-education">
+            <a href="mailto:scott.holbrook@metawork.tools?subject=Secondary%20Education%20Pilot%20Inquiry">
               <Button
                 size="lg"
                 variant="outline"
                 className="w-full sm:w-auto h-14 px-8 border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white rounded-none font-mono"
               >
-                See How It Works <ChevronRight className="ml-2 h-4 w-4" />
+                Ask About a Pilot <ChevronRight className="ml-2 h-4 w-4" />
               </Button>
-            </Link>
+            </a>
           </div>
         </div>
       </section>
