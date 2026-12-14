@@ -1,206 +1,330 @@
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Terminal, HeartHandshake, ArrowRight, BookOpenCheck, Coins, Package, ChevronRight, Target, CheckCircle2, Globe, Building, ShieldCheck } from 'lucide-react';
+import {
+  Terminal, ChevronRight, Target, AlertTriangle, Heart, Palette, Package,
+  Truck, Coins, Megaphone, CalendarDays, Users, Store, Shirt, Lightbulb,
+  TrendingUp, Tag, Handshake
+} from 'lucide-react';
 import Link from 'next/link';
+
+const MAILTO =
+  'mailto:scott.holbrook@metawork.tools?subject=Nonprofit%20Fundraising%20Inquiry';
+
+const STEPS = [
+  {
+    icon: Palette,
+    title: 'Design products your supporters want',
+    body: 'Choose from 600+ products and add your logo, mission artwork, or campaign design. Apparel, drinkware, bags, and more, all branded to your cause.',
+    note: 'Your brand, your message, on products people actually use.',
+  },
+  {
+    icon: Tag,
+    title: 'Set your own prices',
+    body: 'You decide what each product sells for, so you control how much every purchase contributes to your cause.',
+    note: 'Price for your audience and your goals.',
+  },
+  {
+    icon: Store,
+    title: 'Launch your online store',
+    body: 'Your products live in an always-open MetaWork store. Share the link by email, social media, at events, and on your website.',
+    note: 'Open year-round, not just during a campaign.',
+  },
+  {
+    icon: Truck,
+    title: 'We produce and ship every order',
+    body: 'Each item is made after it is ordered and shipped directly to the buyer. You never buy, store, or ship inventory.',
+    note: 'No upfront costs, no boxes in the garage, no unsold stock.',
+  },
+];
 
 export default function NonProfitsPage() {
   return (
     <div className="flex flex-col min-h-screen bg-zinc-950 text-zinc-50 selection:bg-amber-500/30">
-      <section className="relative px-8 pt-24 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] bg-amber-500/5 blur-[120px] rounded-full pointer-events-none" />
-        <div className="relative z-10 max-w-4xl">
+
+      {/* HERO */}
+      <section className="relative px-8 pt-4 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] bg-amber-500/6 blur-[120px] rounded-full pointer-events-none" />
+        <div className="relative z-10">
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 mb-8">
-            <Link href="/industries" className="hover:text-amber-400">INDUSTRIES</Link>
-            <ChevronRight className="h-3 w-3" />
-            <span className="text-amber-400">CHARITY_AND_NGO_MODULE</span>
-          </div>
-          <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
-            Non-Profit Fundraising. <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-500">Transparent, immutable trust.</span>
-          </h1>
-          <p className="text-xl text-zinc-400 leading-relaxed font-light mb-8 max-w-2xl">
-            Donors want to know exactly where their money goes. MetaWork uses the Algorand blockchain to create 100% transparent fundraising pools, while enabling charities to sell awareness merchandise with zero overhead.
-          </p>
-          <div className="flex gap-4">
-            <Link href="/login">
-              <Button size="lg" className="h-12 px-8 bg-amber-600 hover:bg-amber-700 text-white rounded-none font-mono border-amber-500">
-                <Terminal className="mr-2 h-4 w-4" /> Open Charity Vault
-              </Button>
+            <Link href="/industries" className="hover:text-amber-400 transition-colors">
+              INDUSTRIES
             </Link>
+            <ChevronRight className="h-3 w-3" />
+            <span className="text-amber-400">NONPROFIT_FUNDRAISING_MODULE</span>
+          </div>
+
+          <h1 className="text-5xl md:text-7xl font-bold tracking-tighter leading-[1.1] mb-6">
+            Fundraising that never<br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+              stops working for you.
+            </span>
+          </h1>
+
+          <p className="text-xl text-zinc-400 leading-relaxed font-light mb-4 max-w-3xl">
+            MetaWork lets nonprofits, clubs, and community groups create their
+            own branded products and sell them online to supporters, with no
+            inventory, no upfront cost, and no shipping on your end.
+          </p>
+
+          <p className="text-xl text-zinc-200 leading-relaxed font-semibold mb-8 max-w-3xl">
+            Add a steady stream of product sales to your donations.
+            <span className="text-amber-400"> We make it, ship it, and handle the logistics.</span>
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-4">
+            <a href={MAILTO}>
+              <Button
+                size="lg"
+                className="h-12 px-8 bg-amber-600 hover:bg-amber-500 text-black font-bold rounded-none font-mono shadow-[0_0_20px_rgba(217,119,6,0.25)]"
+              >
+                <Terminal className="mr-2 h-4 w-4" /> Start Fundraising With Products
+              </Button>
+            </a>
           </div>
         </div>
       </section>
 
+      {/* THE PROBLEM */}
       <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-3 gap-6">
-          <Card className="bg-zinc-900/40 border-zinc-800 rounded-none border-t-2 border-t-amber-500/50">
-            <CardHeader>
-              <BookOpenCheck className="h-8 w-8 text-amber-400 mb-2" />
-              <CardTitle className="font-mono text-lg">Cryptographic Ledgers</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Every dollar raised via tokenization is recorded on a public blockchain explorer. You can definitively prove to donors exactly how much was raised and where capital was deployed.
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-zinc-900/40 border-zinc-800 rounded-none border-t-2 border-t-amber-500/50">
-            <CardHeader>
-              <Package className="h-8 w-8 text-amber-400 mb-2" />
-              <CardTitle className="font-mono text-lg">Zero-Risk Swag</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Charities shouldn't waste budgets on boxes of unsold t-shirts. Build a public Aisle selling awareness merch. When supporters buy, the item is produced on-demand, and profits route directly to the cause.
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-zinc-900/40 border-zinc-800 rounded-none border-t-2 border-t-amber-500/50">
-            <CardHeader>
-              <Coins className="h-8 w-8 text-amber-400 mb-2" />
-              <CardTitle className="font-mono text-lg">Automated Split Yields</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Partner with creators. An artist can upload their IP, sell it on products, and use our smart contracts to automatically route 50% of the profits to your charity—instantly and trustlessly.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* THE VALUE SHIFT: NON-PROFITS */}
-      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50 relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-5">
-          <HeartHandshake className="w-96 h-96" />
-        </div>
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="inline-flex items-center rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-mono text-amber-400 uppercase tracking-widest mb-8">
-            <ShieldCheck className="mr-2 h-3.5 w-3.5" /> The Trust Imperative
+        <div className="max-w-5xl mx-auto border border-zinc-800 bg-zinc-900/40 p-10 md:p-16 shadow-2xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-8">
+            <AlertTriangle className="h-3.5 w-3.5" />
+            SYSTEM_WARNING: FUNDRAISER_FATIGUE_DETECTED
           </div>
-          
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6">
-                Eradicating <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-500">Philanthropic Fraud.</span>
-              </h2>
-              <p className="text-lg text-zinc-400 leading-relaxed font-light mb-6">
-                In the age of generative AI, bad actors can spin up a tragic backstory, a hyper-realistic fake image, and a fraudulent crowdfunding page in under five minutes. During global crises, donors are paralyzed by the inability to distinguish genuine relief efforts from sophisticated scams.
+
+          <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6">
+            Another event. Another ask. Another box of unsold t-shirts.
+          </h2>
+
+          <div className="grid md:grid-cols-2 gap-12">
+            <div className="space-y-6 text-zinc-400 leading-relaxed font-light">
+              <p>
+                If you run a nonprofit, you are always fundraising: galas,
+                drives, peer-to-peer campaigns, appeals. Each one takes
+                volunteer hours, and donor fatigue is real.
               </p>
-              <p className="text-lg text-zinc-400 leading-relaxed font-light mb-6">
-                Blockchain minting restores absolute truth to philanthropy. When an NGO mints their campaign assets or impact reports, they provide cryptographic verification that is impossible to forge. Donors interacting with a MetaWork Aisle aren't just trusting a glossy brochure; they are executing a smart contract that guarantees their capital is securely routed exactly where it was promised. Truth is no longer requested—it is engineered.
+              <p>
+                Traditional merchandise fundraising adds more work and risk:
+                buying inventory up front, storing it, guessing sizes, and
+                shipping orders yourself.{' '}
+                <strong className="text-zinc-200">
+                  That risk is why many groups never try it.
+                </strong>
               </p>
             </div>
-            
-            <div className="bg-zinc-900/50 border border-zinc-800 p-8 font-mono text-sm space-y-6">
-              <div className="border-l-2 border-amber-500 pl-4">
-                <div className="text-amber-400 mb-1">THREAT_VECTOR:</div>
-                <div className="text-zinc-500 text-xs">AI-generated crisis scams destroying donor trust and siphoning capital away from genuine relief efforts.</div>
-              </div>
-              <div className="border-l-2 border-emerald-500 pl-4">
-                <div className="text-emerald-400 mb-1">METAWORK_SOLUTION:</div>
-                <div className="text-zinc-500 text-xs">Immutable campaign minting and transparent public ledgers. Donors verify the exact destination of funds via cryptographic proof.</div>
-              </div>
+            <div className="space-y-6 text-zinc-400 leading-relaxed font-light">
+              <p>
+                <strong className="text-amber-400">
+                  MetaWork turns merchandise into a low-effort revenue stream.
+                </strong>{' '}
+                Supporters get something they will use and wear. You get
+                funds, and your cause shows up wherever they go.
+              </p>
+              <p>
+                It works alongside your donations, not instead of them.{' '}
+                <strong className="text-zinc-200">
+                  Every product is another way for people to support your mission.
+                </strong>
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ROBUST DEPLOYMENT TRACKS */}
+      {/* WHY IT WORKS */}
       <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">NGO Deployment Tracks</h2>
-            <p className="text-zinc-400 text-lg leading-relaxed max-w-3xl">
-              Designed to restore trust to philanthropic giving, whether you are a local community fund or a massive international enterprise organization.
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+              <Heart className="h-3 w-3" />
+              AUGMENT_YOUR_DONATIONS
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              More ways to give.{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                Zero inventory.
+              </span>
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              Give supporters an easy way to back your cause that also spreads
+              your message.
             </p>
           </div>
 
-          <div className="space-y-12">
-            {/* TRACK 1 */}
-            <div className="border border-zinc-800 bg-zinc-950 p-8 hover:border-amber-500/30 transition-all group relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity"><Building className="w-48 h-48" /></div>
-              <div className="relative z-10 grid lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1">
-                  <div className="inline-flex items-center rounded bg-amber-500/10 px-2 py-1 text-xs font-mono text-amber-400 mb-4 border border-amber-500/20">TRACK_01: ENTERPRISE_NGO</div>
-                  <h3 className="text-2xl font-bold mb-4">Large-Scale Philanthropy</h3>
-                  <p className="text-sm text-zinc-400 leading-relaxed">Ideal for massive organizations (like Goodwill). Create dedicated digital storefronts where proceeds from specific product lines automatically fund decentralized vocational training, entrepreneurship programs, or community grants.</p>
-                </div>
-                <div className="lg:col-span-2 grid sm:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="flex items-center text-sm font-bold text-white mb-3"><Target className="mr-2 h-4 w-4 text-amber-400" /> Organizational Goals</h4>
-                    <ul className="space-y-2 text-xs text-zinc-400">
-                      <li className="flex items-start"><span className="text-amber-400 mr-2">-</span> Scale merchandising without warehouse overhead.</li>
-                      <li className="flex items-start"><span className="text-amber-400 mr-2">-</span> Transparently prove where funds are routed.</li>
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="flex items-center text-sm font-bold text-white mb-3"><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> Platform Deliverables</h4>
-                    <ul className="space-y-2 text-xs text-zinc-400">
-                      <li className="flex items-start"><span className="text-emerald-400 mr-2">-</span> Enterprise-grade Aisle (storefront) generation.</li>
-                      <li className="flex items-start"><span className="text-emerald-400 mr-2">-</span> Multi-wallet smart contract distribution logic.</li>
-                    </ul>
-                  </div>
-                </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Package,
+                title: 'No inventory, no upfront cost',
+                body: 'Products are produced after an order is placed. You never buy stock or carry unsold items.',
+              },
+              {
+                icon: Truck,
+                title: 'We handle fulfillment',
+                body: 'Orders are printed and shipped directly to your supporters. No packing, no post office runs.',
+              },
+              {
+                icon: Tag,
+                title: 'You set the prices',
+                body: 'Choose what each product sells for and how much goes to your cause.',
+              },
+              {
+                icon: CalendarDays,
+                title: 'Always on',
+                body: 'Your store stays open between campaigns, so supporters can give any day of the year.',
+              },
+              {
+                icon: Megaphone,
+                title: 'Supporters become ambassadors',
+                body: 'Every shirt, mug, and tote carries your name and mission into the community.',
+              },
+              {
+                icon: Coins,
+                title: 'Support that adds up',
+                body: 'Small purchases from many supporters build a steady revenue stream next to your donations.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
               </div>
-            </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-            {/* TRACK 2 */}
-            <div className="border border-zinc-800 bg-zinc-950 p-8 hover:border-amber-500/30 transition-all group relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity"><Globe className="w-48 h-48" /></div>
-              <div className="relative z-10 grid lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1">
-                  <div className="inline-flex items-center rounded bg-amber-500/10 px-2 py-1 text-xs font-mono text-amber-400 mb-4 border border-amber-500/20">TRACK_02: CRISIS_RELIEF</div>
-                  <h3 className="text-2xl font-bold mb-4">Disaster Relief Funds</h3>
-                  <p className="text-sm text-zinc-400 leading-relaxed">When disaster strikes, deploy a relief fund in 5 minutes. Tokenize the fund so donors receive an NFT receipt of their contribution. The blockchain guarantees every cent is accounted for and routed directly to the impact zone.</p>
-                </div>
-                <div className="lg:col-span-2 grid sm:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="flex items-center text-sm font-bold text-white mb-3"><Target className="mr-2 h-4 w-4 text-amber-400" /> Organizational Goals</h4>
-                    <ul className="space-y-2 text-xs text-zinc-400">
-                      <li className="flex items-start"><span className="text-amber-400 mr-2">-</span> Immediate global liquidity access.</li>
-                      <li className="flex items-start"><span className="text-amber-400 mr-2">-</span> Absolute trust and transparency in crisis.</li>
-                    </ul>
+      {/* HOW IT WORKS */}
+      <section id="how-it-works" className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50 scroll-mt-8">
+        <div className="max-w-4xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+              HOW_IT_WORKS
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              From idea to income,{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                step by step.
+              </span>
+            </h2>
+          </div>
+
+          <div>
+            {STEPS.map(({ icon: Icon, title, body, note }, i) => (
+              <div key={title} className="flex gap-6 md:gap-10">
+                <div className="flex flex-col items-center">
+                  <div className="h-10 w-10 rounded-full bg-amber-500 text-black flex items-center justify-center font-bold text-sm font-mono shrink-0">
+                    {i + 1}
                   </div>
-                  <div>
-                    <h4 className="flex items-center text-sm font-bold text-white mb-3"><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> Platform Deliverables</h4>
-                    <ul className="space-y-2 text-xs text-zinc-400">
-                      <li className="flex items-start"><span className="text-emerald-400 mr-2">-</span> Rapid Revenue Pool deployment.</li>
-                      <li className="flex items-start"><span className="text-emerald-400 mr-2">-</span> Cryptographic "Proof of Donation" badges.</li>
-                    </ul>
+                  {i < STEPS.length - 1 && <div className="w-px flex-1 bg-zinc-800 mt-3" />}
+                </div>
+                <div className={`flex-1 ${i < STEPS.length - 1 ? 'pb-14' : ''}`}>
+                  <div className="flex items-center gap-3 mb-4">
+                    <Icon className="h-5 w-5 text-amber-400" />
+                    <h3 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h3>
+                  </div>
+                  <p className="text-zinc-400 leading-relaxed mb-4">{body}</p>
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-4 flex gap-3">
+                    <Lightbulb className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                    <p className="text-sm text-amber-300">{note}</p>
                   </div>
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* WHO IT'S FOR */}
+      <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Made for groups that are always fundraising.
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              If your mission depends on community support, product sales can
+              work alongside everything else you already do.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                icon: Heart,
+                title: 'Nonprofits & charities',
+                body: 'Branded merchandise for your cause, available all year.',
+              },
+              {
+                icon: Users,
+                title: 'Clubs & community groups',
+                body: 'Fund activities, trips, and projects without a car wash.',
+              },
+              {
+                icon: Handshake,
+                title: 'Campaigns & events',
+                body: 'Limited-edition designs for galas, runs, walks, and drives.',
+              },
+              {
+                icon: TrendingUp,
+                title: 'Peer-to-peer fundraisers',
+                body: 'Give your champions a simple link to share with their networks.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all"
+              >
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-10 border border-zinc-800 bg-zinc-900/40 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center">
+            <div className="flex-1">
+              <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
+                <Target className="h-4 w-4 text-amber-400" /> We help you get started
+              </h3>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Tell us about your cause and your supporters. We will help you
+                choose products and set up your store, so your first campaign
+                is easy to launch.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
-        <div className="max-w-4xl mx-auto rounded-md border border-zinc-800 bg-zinc-900/50 overflow-hidden shadow-2xl">
-          <div className="bg-zinc-900 px-4 py-3 border-b border-zinc-800 flex justify-between">
-            <div className="flex gap-2"><div className="h-3 w-3 rounded-full bg-red-500/20" /><div className="h-3 w-3 rounded-full bg-yellow-500/20" /></div>
-            <span className="text-[10px] font-mono text-amber-400">/ngo/transparent-ledger</span>
-          </div>
-          <div className="p-8 font-mono text-sm space-y-4">
-            <div className="flex justify-between text-zinc-500 border-b border-zinc-800 pb-2">
-              <span>ACTIVE_CAMPAIGN:</span><span className="text-zinc-300">CLEAN_WATER_INITIATIVE</span>
-            </div>
-            <div className="flex justify-between text-zinc-500 border-b border-zinc-800 pb-2">
-              <span>FUNDS_RAISED (MERCH):</span><span className="text-emerald-400">$12,450.00</span>
-            </div>
-            <div className="flex justify-between text-zinc-500 border-b border-zinc-800 pb-2">
-              <span>FUNDS_RAISED (TOKEN_POOL):</span><span className="text-emerald-400">$8,200.00</span>
-            </div>
-            <div className="mt-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded text-xs text-zinc-400 pt-4">
-              <p className="text-amber-400 mb-2">BLOCKCHAIN_LEDGER_SYNC &gt;</p>
-              <p>&gt; TX_HASH: 0x992A...F11 &gt; $45.00 from "Save Oceans Hoodie".</p>
-              <p>&gt; TX_HASH: 0x4B12...C90 &gt; $20.00 from Direct Pool Donation.</p>
-              <p className="text-zinc-300">&gt; All transactions cryptographically verified and immutable.</p>
-            </div>
+      {/* FOOTER CTA */}
+      <section className="px-8 py-24 bg-zinc-900/30 border-t border-zinc-800/50 text-center relative overflow-hidden">
+        <div className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none">
+          <Shirt className="w-[800px] h-[800px]" />
+        </div>
+        <div className="max-w-2xl mx-auto relative z-10">
+          <h2 className="text-3xl font-bold tracking-tight mb-6">
+            Turn your supporters&apos; enthusiasm into steady funding.
+          </h2>
+          <p className="text-zinc-400 mb-10 text-lg">
+            No inventory. No upfront cost. No shipping. Just products your
+            community wants to buy, and funds for the work you do.
+          </p>
+          <div className="flex flex-col sm:flex-row justify-center gap-4">
+            <a href={MAILTO}>
+              <Button
+                size="lg"
+                className="w-full sm:w-auto h-14 px-8 bg-white text-black hover:bg-zinc-200 rounded-none font-bold tracking-wide"
+              >
+                Start Fundraising With Products
+              </Button>
+            </a>
           </div>
         </div>
       </section>
+
     </div>
   );
 }
