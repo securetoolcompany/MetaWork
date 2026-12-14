@@ -3,7 +3,7 @@ import {
   Terminal, ChevronRight, Target, AlertTriangle, Users, GraduationCap,
   Shirt, Coins, Lightbulb, Megaphone, Tag, TrendingUp, Store, Handshake,
   Coffee, Utensils, CalendarDays, ShieldCheck, Package, Palette,
-  ClipboardCheck, Landmark, Building2, Rocket, Truck
+  ClipboardCheck, Landmark, Building2, Rocket, Truck, Star, Camera
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -487,21 +487,138 @@ export default function SecondaryEducationPage() {
         </div>
       </section>
 
-      {/* PILOT */}
+      {/* GET STARTED: TRADING CARDS PILOT */}
       <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
         <div className="max-w-7xl mx-auto">
-          <div className="max-w-3xl mb-14">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
-              START_WITH_A_PILOT
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono mb-6 rounded">
+            <Star className="h-3 w-3" />
+            HOW_TO_GET_STARTED
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-16 items-start mb-16">
+            {/* Copy */}
+            <div>
+              <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6 leading-[1.1]">
+                Start with a trading card<br />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">
+                  for everyone.
+                </span>
+              </h2>
+              <p className="text-zinc-400 leading-relaxed font-light mb-6 text-lg">
+                The easiest first project is trading cards for the members of a
+                team or club. Every athlete, musician, performer, and club
+                member gets a card. Families, classmates, and alumni collect
+                them, and every sale funds the program on the card.
+              </p>
+              <p className="text-zinc-400 leading-relaxed font-light mb-8">
+                Students photograph, design, price, and promote the cards, so
+                the first launch is also a real entrepreneurship project.{' '}
+                <strong className="text-zinc-200">
+                  Begin with one team or club, then add the rest of your
+                  programs.
+                </strong>
+              </p>
+
+              <div className="space-y-3 mb-10">
+                {[
+                  {
+                    icon: Users,
+                    label:
+                      'A card for every member, with one set per team or club, from varsity to the chess club.',
+                  },
+                  {
+                    icon: Camera,
+                    label:
+                      'Student photographers, designers, and writers produce the cards as a hands-on project.',
+                  },
+                  {
+                    icon: Coins,
+                    label:
+                      'Each set funds its own program, so proceeds go straight back to the team or club.',
+                  },
+                  {
+                    icon: ClipboardCheck,
+                    label:
+                      'Staff approve every card before it goes on sale. The district sets its own policies for student names and photos.',
+                  },
+                ].map(({ icon: Icon, label }) => (
+                  <div
+                    key={label}
+                    className="flex items-center gap-3 px-4 py-3 bg-zinc-900/50 border border-zinc-800"
+                  >
+                    <Icon className="h-4 w-4 text-amber-400 shrink-0" />
+                    <span className="text-sm text-zinc-400">{label}</span>
+                  </div>
+                ))}
+              </div>
+
+              <a href="mailto:scott.holbrook@metawork.tools?subject=Secondary%20Education%20Pilot%20Inquiry">
+                <Button
+                  size="lg"
+                  className="h-12 px-8 bg-amber-600 hover:bg-amber-500 text-black font-bold rounded-none font-mono"
+                >
+                  Launch a Trading Card Pilot
+                </Button>
+              </a>
             </div>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+
+            {/* Trading Card Mock */}
+            <div className="relative mx-auto w-[300px] select-none">
+              <div className="absolute -inset-6 bg-amber-500/15 blur-3xl rounded-full pointer-events-none animate-pulse" />
+              <div className="relative border-2 border-amber-500/60 bg-gradient-to-b from-zinc-800 to-zinc-950 shadow-[0_0_60px_rgba(217,119,6,0.25)] overflow-hidden">
+                <div className="bg-gradient-to-r from-amber-900/80 to-zinc-900 px-4 py-2 flex justify-between items-center border-b border-amber-500/30">
+                  <span className="text-[10px] font-mono text-amber-400 tracking-widest">
+                    METAWORK /// TEAM_CARD
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-500">#07 / 25</span>
+                </div>
+                <div className="aspect-[4/3] bg-gradient-to-b from-zinc-900 via-amber-950/20 to-zinc-950 flex items-center justify-center border-b border-amber-500/30">
+                  <Users className="h-16 w-16 text-amber-500/30" />
+                </div>
+                <div className="px-4 pt-4 pb-3">
+                  <p className="text-lg font-black tracking-tight text-white leading-none">
+                    ALEX R.
+                  </p>
+                  <p className="text-[11px] font-bold text-amber-400 tracking-widest mt-1">
+                    RIDGE HIGH · VARSITY SOCCER
+                  </p>
+                </div>
+                <div className="grid grid-cols-3 border-t border-amber-500/30">
+                  {[
+                    { label: 'NUMBER', value: '7', color: 'text-amber-400' },
+                    { label: 'GRADE', value: '11', color: 'text-emerald-400' },
+                    { label: 'SET', value: '1', color: 'text-orange-400' },
+                  ].map(({ label, value, color }) => (
+                    <div
+                      key={label}
+                      className="flex flex-col items-center py-3 border-r border-zinc-800 last:border-0"
+                    >
+                      <span className={`text-xl font-black ${color}`}>{value}</span>
+                      <span className="text-[9px] font-mono text-zinc-500 tracking-widest">
+                        {label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-gradient-to-r from-amber-900/40 to-zinc-900/60 px-4 py-2 flex justify-between items-center border-t border-amber-500/20">
+                  <span className="text-[9px] font-mono text-amber-500/70 tracking-widest">
+                    FUNDS_SOCCER_PROGRAM
+                  </span>
+                  <span className="text-[9px] font-mono text-zinc-500">METAWORK</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-w-3xl mb-10">
+            <h3 className="text-2xl md:text-3xl font-bold tracking-tight mb-3">
               Start with one class, club, or chapter.
-            </h2>
-            <p className="text-zinc-400 text-lg leading-relaxed">
+            </h3>
+            <p className="text-zinc-400 leading-relaxed">
               A limited pilot lets you evaluate educational value, student
               privacy, approvals, and payouts before a broader rollout. We
-              supply vendor documents on request, including a W-9, certificate of
-              insurance, and references.
+              supply vendor documents on request, including a W-9, certificate
+              of insurance, and references.
             </p>
           </div>
 
@@ -509,11 +626,11 @@ export default function SecondaryEducationPage() {
             {[
               {
                 title: 'One group',
-                body: 'A school, classroom, CTE pathway, DECA chapter, club, or approved cohort.',
+                body: 'A school, classroom, CTE pathway, DECA chapter, club, team, or approved cohort.',
               },
               {
                 title: 'Defined roster',
-                body: 'A district-provided roster or a district-controlled enrollment process.',
+                body: 'A district-provided roster or a district-controlled enrollment process. Every member gets a card.',
               },
               {
                 title: 'Staff approvers',
