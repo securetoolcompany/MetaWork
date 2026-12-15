@@ -21,7 +21,12 @@ import {
   Truck,
   Handshake,
   Heart,
-  School
+  School,
+  Stamp,
+  History,
+  Link2,
+  Award,
+  Music
 } from 'lucide-react';
 
 const paths = [
@@ -107,30 +112,46 @@ const paths = [
   },
   {
     id: 'business',
-    audience: 'Investor / Creator / Business Owner',
+    audience: 'Schools / Organizations / Creators',
     title: 'Tokenize',
     icon: Coins,
     description:
-      'Give your work a lasting record and share the revenue it helps create.',
+      'Authenticate and preserve what matters, from achievements and records to art, and share revenue if you choose.',
     cta: 'Explore Tokenization',
     href: '/metawork-overview/tokenization',
     color: 'text-amber-400',
     background: 'bg-amber-500/10',
     border: 'hover:border-amber-400/60',
     active: 'border-amber-400/60 bg-amber-500/10 text-white',
-    heading: 'Your work has value. Put it to work.',
+    heading: 'Prove it. Preserve it. Put it to work.',
     detail:
-      'Created a design, built a product, or run something that earns money? Learn how tokenization can give your original work a lasting blockchain record and help you set up how revenue is shared with collaborators and other participants.',
+      'Tokenization creates a lasting, time-stamped record on the blockchain. Use it to authenticate achievements, records, art, and music, and, if you want, to set up how revenue is shared with collaborators and other participants.',
     benefits: [
-      'Create a lasting blockchain record for your original work',
-      'Decide who shares in revenue and how much they receive',
-      'Understand the process before you get started',
+      'Create a verifiable, time-stamped record of what happened and who was involved',
+      'Preserve achievements, records, art, and music',
+      'Optionally decide who shares in revenue and how much they receive',
     ],
     links: [
-      { label: 'Tokenization Overview', href: '/metawork-overview/tokenization', icon: BookOpen },
-      { label: 'Minting & Authentication', href: '/mint-authentication', icon: Shield },
-      { label: 'Revenue Tokenization', href: '/revenue-tokenization', icon: Coins },
-      { label: 'Upload & Tokenize IP', href: '/upload-ip', icon: Upload },
+      {
+        label: 'Tokenization Overview',
+        href: '/metawork-overview/tokenization',
+        icon: BookOpen,
+      },
+      {
+        label: 'Minting & Authentication',
+        href: '/mint-authentication',
+        icon: Shield,
+      },
+      {
+        label: 'Revenue Tokenization',
+        href: '/revenue-tokenization',
+        icon: Coins,
+      },
+      {
+        label: 'Upload & Tokenize IP',
+        href: '/upload-ip',
+        icon: Upload,
+      },
     ],
   },
 ] as const;
@@ -526,17 +547,113 @@ export default function WelcomePage() {
       <PathSection
         path={paths[3]}
         alt
-        eyebrow="Tokenize"
-        heading="Your work has value. Put it to work."
-        body="Created a design, built a product, or run something that earns money? Give your original work a lasting record and set up how revenue is shared with collaborators and other participants."
+        eyebrow="Authenticate & Preserve"
+        heading="Prove it. Preserve it. Put it to work."
+        body="Tokenizing isn't just about money. It creates a lasting, time-stamped record that proves what happened, when, and who was involved. Use it to authenticate and preserve the things that matter, and share revenue too if you want."
         bullets={[
-          'Create a lasting blockchain record for your original work',
-          'Decide who shares in revenue and how much they receive',
+          'Create a verifiable, time-stamped record on the blockchain',
+          'Share a public verification link anyone can check',
+          'Preserve achievements, records, art, and music',
+          'Optionally decide who shares in revenue and how much',
           'Understand the process before you get started',
         ]}
-        primary={{ label: 'Explore Tokenization', href: '/metawork-overview/tokenization' }}
-        secondary={{ label: 'Upload & Tokenize IP', href: '/upload-ip' }}
-      />
+        primary={{ label: 'Authenticate Something', href: '/mint-authentication' }}
+        secondary={{ label: 'Tokenize Revenue', href: '/revenue-tokenization' }}
+      >
+        <div className="mb-6 mt-14 max-w-2xl">
+          <h3 className="text-2xl font-bold tracking-tight">
+            What can you preserve?
+          </h3>
+          <p className="mt-2 leading-7 text-zinc-400">
+            Anything where a trustworthy record matters.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {
+              icon: Award,
+              title: 'Achievements & ranks',
+              body: 'Martial arts belt promotions, certifications, and awards. Keep a definitive record of who earned what rank, and who awarded it.',
+            },
+            {
+              icon: GraduationCap,
+              title: 'School records',
+              body: 'Report cards, diplomas, transcripts, and certificates that families, colleges, and employers can verify on their own.',
+            },
+            {
+              icon: Palette,
+              title: 'Art & public murals',
+              body: 'Preserve the story of original artwork and public murals: who made them, when, and where they came from.',
+            },
+            {
+              icon: Music,
+              title: 'Music & creative work',
+              body: 'Create a lasting record of recordings, compositions, and other original work, with a verifiable date and creator.',
+            },
+          ].map(({ icon: Icon, title, body }) => (
+            <div
+              key={title}
+              className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6"
+            >
+              <span className="mb-4 inline-flex rounded-xl bg-amber-500/10 p-3 text-amber-400">
+                <Icon className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <h4 className="text-lg font-semibold">{title}</h4>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">{body}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {[
+            {
+              icon: Stamp,
+              title: 'Authenticate',
+              body: 'Upload a copy, add the details, and mint a tamper-evident record tied to it.',
+            },
+            {
+              icon: History,
+              title: 'Preserve',
+              body: 'The record carries an immutable timestamp and a unique identifier, so the history stays intact.',
+            },
+            {
+              icon: Link2,
+              title: 'Verify',
+              body: 'Share a public link so anyone can confirm the record without asking you.',
+            },
+          ].map(({ icon: Icon, title, body }) => (
+            <div
+              key={title}
+              className="flex items-start gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5"
+            >
+              <Icon className="mt-1 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
+              <div>
+                <h4 className="font-semibold">{title}</h4>
+                <p className="mt-1 text-sm leading-6 text-zinc-400">{body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
+          <h4 className="flex items-center gap-2 text-lg font-semibold">
+            <Coins className="h-5 w-5 text-amber-400" aria-hidden="true" />
+            Want to earn from it too?
+          </h4>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">
+            Revenue tokenization is optional. If your work earns money, you can
+            also set up how that revenue is shared with collaborators and other
+            participants.
+          </p>
+        </div>
+
+        <p className="mt-6 text-xs leading-5 text-zinc-500">
+          Authentication records prove origin, timing, and who was involved.
+          They do not replace copyright registration, official school or
+          organizational records, or legal advice.
+        </p>
+      </PathSection>
 
       {/* HOW WILL YOU USE METAWORK (TABS) */}
       <section
