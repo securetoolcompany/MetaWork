@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { AccountLink as Link } from '@/components/auth/AccountAccessProvider';
 import {
   ArrowRight,
@@ -46,21 +47,9 @@ const paths = [
       'Manage your IP, products, and earnings',
     ],
     links: [
-      {
-        label: 'Create a Product',
-        href: '/products/creator',
-        icon: Palette,
-      },
-      {
-        label: 'Set Up Your Aisle',
-        href: '/aisle-settings',
-        icon: Store,
-      },
-      {
-        label: 'Manage Your IP',
-        href: '/my-ip',
-        icon: FolderOpen,
-      },
+      { label: 'Create a Product', href: '/products/creator', icon: Palette },
+      { label: 'Set Up Your Aisle', href: '/aisle-settings', icon: Store },
+      { label: 'Manage Your IP', href: '/my-ip', icon: FolderOpen },
     ],
   },
   {
@@ -85,16 +74,8 @@ const paths = [
       'Explore the IP behind the designs',
     ],
     links: [
-      {
-        label: 'Browse the Showroom',
-        href: '/showroom',
-        icon: ShoppingBag,
-      },
-      {
-        label: 'How Selling Works',
-        href: '/metawork-overview/selling',
-        icon: Store,
-      },
+      { label: 'Browse the Showroom', href: '/showroom', icon: ShoppingBag },
+      { label: 'How Selling Works', href: '/metawork-overview/selling', icon: Store },
     ],
   },
   {
@@ -119,21 +100,9 @@ const paths = [
       'Track earnings and available distributions',
     ],
     links: [
-      {
-        label: 'Explore Revenue Products',
-        href: '/tokenized-funds',
-        icon: TrendingUp,
-      },
-      {
-        label: 'Explore Nillion Nodes',
-        href: '/tokenized-funds/nillion',
-        icon: Network,
-      },
-      {
-        label: 'Claim Distributions',
-        href: '/claim',
-        icon: HandCoins,
-      },
+      { label: 'Explore Revenue Products', href: '/tokenized-funds', icon: TrendingUp },
+      { label: 'Explore Nillion Nodes', href: '/tokenized-funds/nillion', icon: Network },
+      { label: 'Claim Distributions', href: '/claim', icon: HandCoins },
     ],
   },
   {
@@ -158,29 +127,22 @@ const paths = [
       'Understand the process before you get started',
     ],
     links: [
-      {
-        label: 'Tokenization Overview',
-        href: '/metawork-overview/tokenization',
-        icon: BookOpen,
-      },
-      {
-        label: 'Minting & Authentication',
-        href: '/mint-authentication',
-        icon: Shield,
-      },
-      {
-        label: 'Revenue Tokenization',
-        href: '/revenue-tokenization',
-        icon: Coins,
-      },
-      {
-        label: 'Upload & Tokenize IP',
-        href: '/upload-ip',
-        icon: Upload,
-      },
+      { label: 'Tokenization Overview', href: '/metawork-overview/tokenization', icon: BookOpen },
+      { label: 'Minting & Authentication', href: '/mint-authentication', icon: Shield },
+      { label: 'Revenue Tokenization', href: '/revenue-tokenization', icon: Coins },
+      { label: 'Upload & Tokenize IP', href: '/upload-ip', icon: Upload },
     ],
   },
 ] as const;
+
+type PathId = (typeof paths)[number]['id'];
+
+const jumpLabels: Record<PathId, string> = {
+  create: 'Sell with MetaWork',
+  shop: 'Shop original products',
+  invest: 'Explore revenue products',
+  business: 'Tokenize your work',
+};
 
 const sellingPoints = [
   {
@@ -251,7 +213,121 @@ const joinBenefits = [
   'Only a $0.25 platform fee to list a product or upload IP',
 ] as const;
 
-type PathId = (typeof paths)[number]['id'];
+type PathSectionProps = {
+  path: (typeof paths)[number];
+  eyebrow: string;
+  heading: ReactNode;
+  body: string;
+  bullets: readonly string[];
+  primary: { label: string; href: string };
+  secondary?: { label: string; href: string };
+  note?: string;
+  alt?: boolean;
+  children?: ReactNode;
+};
+
+function PathSection({
+  path, eyebrow, heading, body, bullets, primary, secondary, note, alt, children,
+}: PathSectionProps) {
+  const Icon = path.icon;
+
+  return (
+    <section
+      id={path.id}
+      aria-labelledby={`${path.id}-heading`}
+      className={`scroll-mt-6 border-b border-zinc-800/70 ${alt ? 'bg-zinc-900/20' : ''}`}
+    >
+      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <div className="mb-5 flex items-center gap-3">
+              <span className={`rounded-xl p-3 ${path.background} ${path.color}`}>
+                <Icon className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <span className={`text-sm font-semibold uppercase tracking-[0.2em] ${path.color}`}>
+                {eyebrow}
+              </span>
+            </div>
+
+            <h2
+              id={`${path.id}-heading`}
+              className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl"
+            >
+              {heading}
+            </h2>
+
+            <p className="mt-4 leading-7 text-zinc-400">{body}</p>
+
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Link
+                href={primary.href}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+              >
+                {primary.label}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              {secondary && (
+                <Link
+                  href={secondary.href}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-6 py-3 text-sm font-semibold transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                >
+                  {secondary.label}
+                </Link>
+              )}
+            </div>
+
+            {note && (
+              <p className="mt-6 text-xs leading-5 text-zinc-500">{note}</p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <ul className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
+              {bullets.map((b) => (
+                <li
+                  key={b}
+                  className="flex items-start gap-3 text-sm leading-6 text-zinc-300"
+                >
+                  <Check
+                    className={`mt-1 h-4 w-4 shrink-0 ${path.color}`}
+                    aria-hidden="true"
+                  />
+                  {b}
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-col gap-3">
+              {path.links.map((link) => {
+                const LinkIcon = link.icon;
+
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="group flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4 transition-colors hover:border-zinc-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  >
+                    <LinkIcon
+                      className={`h-5 w-5 shrink-0 ${path.color}`}
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1 text-sm font-medium">{link.label}</span>
+                    <ArrowRight
+                      className="h-4 w-4 text-zinc-500 transition-transform group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export default function WelcomePage() {
   const [activePath, setActivePath] = useState<PathId>('create');
@@ -263,7 +339,8 @@ export default function WelcomePage() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-50 selection:bg-blue-500/30">
-      {/* HERO + PATHS */}
+
+      {/* HERO + CHOOSE YOUR PATH */}
       <section
         aria-labelledby="welcome-heading"
         className="relative overflow-hidden border-b border-zinc-800/70"
@@ -274,7 +351,7 @@ export default function WelcomePage() {
         />
 
         <div className="relative mx-auto max-w-7xl px-5 pb-12 pt-16 sm:px-8 lg:pt-20">
-          <div className="mx-auto max-w-3xl text-center">
+                    <div className="mx-auto max-w-3xl text-center">
             <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">
               Welcome to MetaWork
             </p>
@@ -283,34 +360,16 @@ export default function WelcomePage() {
               id="welcome-heading"
               className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl"
             >
-              Make it. List it.
+              Create. Shop. Invest.
               <span className="block text-zinc-400">
-                We help you sell it.
+                Build your business.
               </span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-              Get your own online store, put your designs on 600+ products,
-              and let us handle production, shipping, and getting your
-              products in front of customers, including local shelves. No
-              inventory.
+              Sell your creations, discover original products, explore
+              revenue-sharing opportunities, or put Web3 tools to work.
             </p>
-
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-              >
-                Get Your Own Aisle
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/showroom"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-6 py-3 text-sm font-semibold transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-              >
-                Explore the Showroom
-              </Link>
-            </div>
           </div>
 
           <div className="mb-5 mt-10 flex flex-wrap items-center justify-between gap-2">
@@ -325,20 +384,16 @@ export default function WelcomePage() {
               const Icon = path.icon;
 
               return (
-                <Link
+                <a
                   key={path.id}
-                  href={path.href}
+                  href={`#${path.id}`}
                   className={`group flex h-full flex-col rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${path.border}`}
                 >
                   <div className="mb-5 flex items-center gap-3">
-                    <span
-                      className={`rounded-xl p-3 ${path.background} ${path.color}`}
-                    >
+                    <span className={`rounded-xl p-3 ${path.background} ${path.color}`}>
                       <Icon className="h-6 w-6" aria-hidden="true" />
                     </span>
-                    <span className="text-xs text-zinc-500">
-                      {path.audience}
-                    </span>
+                    <span className="text-xs text-zinc-500">{path.audience}</span>
                   </div>
 
                   <h3 className="text-xl font-semibold">{path.title}</h3>
@@ -350,71 +405,57 @@ export default function WelcomePage() {
                   <span
                     className={`flex items-center justify-between gap-2 text-sm font-semibold ${path.color}`}
                   >
-                    {path.cta}
+                    {jumpLabels[path.id]}
                     <ArrowRight
                       className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1"
                       aria-hidden="true"
                     />
                   </span>
-                </Link>
+                </a>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* WE HELP YOU SELL */}
-      <section
-        aria-labelledby="sell-heading"
-        className="border-b border-zinc-800/70 bg-zinc-900/20"
+      {/* 1. CREATE & SELL */}
+      <PathSection
+        path={paths[0]}
+        eyebrow="Create & Sell"
+        heading={
+          <>
+            Make it. List it.
+            <span className="block text-zinc-400">We help you sell it.</span>
+          </>
+        }
+        body="Bring your artwork, designs, or brand. MetaWork gives you the store, the products, and the production, and helps your products reach customers online and in your community."
+        bullets={joinBenefits}
+        primary={{ label: 'Get Your Own Aisle', href: '/login' }}
+        secondary={{ label: 'Create a Product', href: '/products/creator' }}
+        note="Planned: shared advertising revenue from traffic to eligible creator Aisles. Not currently available."
       >
-        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
-          <div className="mb-8 max-w-2xl">
-            <h2
-              id="sell-heading"
-              className="text-2xl font-bold tracking-tight sm:text-3xl"
+        <div className="mt-14 grid gap-4 md:grid-cols-3">
+          {sellingPoints.map(({ icon: Icon, title, body }) => (
+            <div
+              key={title}
+              className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6"
             >
-              Making it is the easy part. We help you sell it.
-            </h2>
-            <p className="mt-3 leading-7 text-zinc-400">
-              MetaWork is more than a store builder. We run production and
-              shipping, and we help your products reach customers online and
-              in your community.
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {sellingPoints.map(({ icon: Icon, title, body }) => (
-              <div
-                key={title}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6"
-              >
-                <span className="mb-4 inline-flex rounded-xl bg-blue-500/10 p-3 text-blue-400">
-                  <Icon className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <h3 className="text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">{body}</p>
-              </div>
-            ))}
-          </div>
+              <span className="mb-4 inline-flex rounded-xl bg-purple-500/10 p-3 text-purple-400">
+                <Icon className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <h3 className="text-lg font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">{body}</p>
+            </div>
+          ))}
         </div>
-      </section>
 
-      {/* WHO WE HELP SELL */}
-      <section
-        aria-labelledby="audiences-heading"
-        className="mx-auto max-w-7xl px-5 py-14 sm:px-8"
-      >
-        <div className="mb-8 max-w-2xl">
-          <h2
-            id="audiences-heading"
-            className="text-2xl font-bold tracking-tight sm:text-3xl"
-          >
-            Built for people who sell, raise money, and support their community.
-          </h2>
-          <p className="mt-3 leading-7 text-zinc-400">
-            Pick the path that fits you. Each one comes with its own program
-            and support.
+        <div className="mb-6 mt-14 max-w-2xl">
+          <h3 className="text-2xl font-bold tracking-tight">
+            Who sells with MetaWork
+          </h3>
+          <p className="mt-2 leading-7 text-zinc-400">
+            Pick the program that fits you. Each one comes with its own
+            support.
           </p>
         </div>
 
@@ -428,18 +469,14 @@ export default function WelcomePage() {
                 href={a.href}
                 className={`group flex h-full flex-col rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${a.border}`}
               >
-                <span
-                  className={`mb-5 inline-flex w-fit rounded-xl p-3 ${a.background} ${a.color}`}
-                >
+                <span className={`mb-5 inline-flex w-fit rounded-xl p-3 ${a.background} ${a.color}`}>
                   <Icon className="h-6 w-6" aria-hidden="true" />
                 </span>
-                <h3 className="text-xl font-semibold">{a.title}</h3>
+                <h4 className="text-xl font-semibold">{a.title}</h4>
                 <p className="mb-6 mt-3 flex-1 text-sm leading-6 text-zinc-400">
                   {a.body}
                 </p>
-                <span
-                  className={`flex items-center justify-between gap-2 text-sm font-semibold ${a.color}`}
-                >
+                <span className={`flex items-center justify-between gap-2 text-sm font-semibold ${a.color}`}>
                   {a.cta}
                   <ArrowRight
                     className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1"
@@ -450,60 +487,58 @@ export default function WelcomePage() {
             );
           })}
         </div>
-      </section>
+      </PathSection>
 
-      {/* JOIN CTA */}
-      <section
-        aria-labelledby="join-heading"
-        className="border-y border-zinc-800/70 bg-gradient-to-b from-blue-500/10 to-transparent"
-      >
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-8 lg:grid-cols-2 lg:items-center">
-          <div>
-            <h2
-              id="join-heading"
-              className="text-3xl font-bold tracking-tight sm:text-4xl"
-            >
-              Join MetaWork and get your own Aisle.
-            </h2>
-            <p className="mt-4 leading-7 text-zinc-400">
-              Create an account, add your designs, pick your products, and
-              start selling. We handle the rest.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-              >
-                Create Your Account
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/industries/education"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-6 py-3 text-sm font-semibold transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-              >
-                Schools &amp; Nonprofits
-              </Link>
-            </div>
-          </div>
+      {/* 2. SHOP */}
+      <PathSection
+        path={paths[1]}
+        alt
+        eyebrow="Shop"
+        heading="Discover original products. Support the people behind them."
+        body="Every Aisle is a storefront run by a creator, student group, club, nonprofit, or local maker. Browse their collections and buy directly from them."
+        bullets={[
+          'Discover creators and their Aisles',
+          'Find original merchandise you won’t see in a chain store',
+          'Many Aisles raise money for schools, clubs, and causes',
+          'Explore the IP behind the designs',
+        ]}
+        primary={{ label: 'Explore the Showroom', href: '/showroom' }}
+        secondary={{ label: 'How Selling Works', href: '/metawork-overview/selling' }}
+      />
 
-          <ul className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
-            {joinBenefits.map((b) => (
-              <li
-                key={b}
-                className="flex items-start gap-3 text-sm leading-6 text-zinc-300"
-              >
-                <Check
-                  className="mt-1 h-4 w-4 shrink-0 text-blue-400"
-                  aria-hidden="true"
-                />
-                {b}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      {/* 3. INVEST & EARN */}
+      <PathSection
+        path={paths[2]}
+        eyebrow="Invest & Earn"
+        heading="Explore the revenue behind the opportunity."
+        body="Revenue Products connect participation with defined revenue streams. Review the underlying operation, understand the terms, and track available earnings and distributions."
+        bullets={[
+          'Explore listed revenue-sharing opportunities',
+          'Review operations, fees, and participation terms',
+          'Track earnings and available distributions',
+        ]}
+        primary={{ label: 'Explore Revenue Products', href: '/tokenized-funds' }}
+        secondary={{ label: 'Claim Distributions', href: '/claim' }}
+        note="Earnings vary and are not guaranteed. Participation and distribution rights depend on the applicable agreement. Dashboard estimates are not confirmed payouts."
+      />
 
-      {/* WALKTHROUGH */}
+      {/* 4. TOKENIZE */}
+      <PathSection
+        path={paths[3]}
+        alt
+        eyebrow="Tokenize"
+        heading="Your work has value. Put it to work."
+        body="Created a design, built a product, or run something that earns money? Give your original work a lasting record and set up how revenue is shared with collaborators and other participants."
+        bullets={[
+          'Create a lasting blockchain record for your original work',
+          'Decide who shares in revenue and how much they receive',
+          'Understand the process before you get started',
+        ]}
+        primary={{ label: 'Explore Tokenization', href: '/metawork-overview/tokenization' }}
+        secondary={{ label: 'Upload & Tokenize IP', href: '/upload-ip' }}
+      />
+
+      {/* HOW WILL YOU USE METAWORK (TABS) */}
       <section
         aria-labelledby="walkthrough-heading"
         className="mx-auto max-w-7xl px-5 py-14 sm:px-8"
@@ -546,8 +581,7 @@ export default function WelcomePage() {
                   if (event.key === 'ArrowRight') {
                     nextIndex = (index + 1) % paths.length;
                   } else if (event.key === 'ArrowLeft') {
-                    nextIndex =
-                      (index - 1 + paths.length) % paths.length;
+                    nextIndex = (index - 1 + paths.length) % paths.length;
                   } else if (event.key === 'Home') {
                     nextIndex = 0;
                   } else if (event.key === 'End') {
@@ -612,21 +646,6 @@ export default function WelcomePage() {
                 </li>
               ))}
             </ul>
-
-            {activePath === 'create' && (
-              <p className="mt-6 text-xs leading-5 text-zinc-500">
-                Planned: shared advertising revenue from traffic to
-                eligible creator Aisles. Not currently available.
-              </p>
-            )}
-
-            {activePath === 'invest' && (
-              <p className="mt-6 text-xs leading-5 text-zinc-500">
-                Earnings vary and are not guaranteed. Participation and
-                distribution rights depend on the applicable agreement.
-                Dashboard estimates are not confirmed payouts.
-              </p>
-            )}
           </div>
 
           <div className="flex flex-col justify-center gap-3">
@@ -666,9 +685,7 @@ export default function WelcomePage() {
                 className="h-6 w-6 text-blue-400"
                 aria-hidden="true"
               />
-              <h2 className="text-xl font-semibold">
-                New to all of this?
-              </h2>
+              <h2 className="text-xl font-semibold">New to all of this?</h2>
             </div>
             <p className="leading-7 text-zinc-400">
               Start with MetaWork Academy. Learn about wallets,
