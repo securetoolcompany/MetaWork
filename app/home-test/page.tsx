@@ -29,7 +29,10 @@ import {
   Music,
   Trophy,
   Sparkles,
-  Dumbbell
+  Dumbbell,
+  Lock,
+  EyeOff,
+  BadgeCheck
 } from 'lucide-react';
 
 const paths = [
@@ -833,6 +836,64 @@ export default function WelcomePage() {
               );
             })}
           </div>
+        </div>
+      </section>
+			
+			{/* DATA & IP PROMISE */}
+      <section className="border-t border-zinc-800 bg-zinc-950 px-6 py-20">
+        <div className="mx-auto max-w-5xl rounded-3xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-zinc-900/40 p-8 md:p-14">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-400">
+            <BadgeCheck className="h-4 w-4" aria-hidden="true" />
+            Our promise
+          </div>
+
+          <h2 className="max-w-3xl text-3xl font-bold tracking-tight md:text-5xl">
+            We never sell your data. Not to anyone.
+          </h2>
+          <p className="mt-5 max-w-3xl text-lg leading-8 text-zinc-300">
+            That includes AI training companies. Your art, IP, products, and
+            ideas are safe with MetaWork, and they stay attributed to you.
+          </p>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {[
+              {
+                icon: EyeOff,
+                title: 'No data sales',
+                body: 'We do not sell or rent your information to anyone, and we do not hand your work to AI companies to train their models.',
+              },
+              {
+                icon: Lock,
+                title: 'Your work stays yours',
+                body: 'Your art, designs, music, and ideas belong to you. Anything you license is licensed by your choice, on your terms.',
+              },
+              {
+                icon: BadgeCheck,
+                title: 'Attributed to you on-chain',
+                body: 'Authentication records show who created a work and when, so credit stays with you and anyone can verify it.',
+              },
+            ].map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6"
+              >
+                <span className="mb-4 inline-flex rounded-xl bg-amber-500/10 p-3 text-amber-400">
+                  <Icon className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="text-lg font-semibold">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-zinc-400">{body}</p>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-8 text-xs leading-5 text-zinc-500">
+            We share only what is needed to run your orders, such as with
+            payment and fulfillment partners. Read our{' '}
+            <Link href="/privacy" className="text-amber-400 underline underline-offset-4">
+              privacy policy
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
