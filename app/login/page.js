@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
 import { Wallet, Mail, Loader2, CheckCircle, AlertCircle, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
+import Link from 'next/link';
 
 function getSafeReturnTo(value) {
   const fallback = '/dashboard';
@@ -506,7 +507,14 @@ function LoginInner() {
               </a>
             </p>
             <p className="text-xs">
-              By signing in, you agree to our Terms of Service and Privacy Policy
+              By signing in, you agree to our{' '}
+              <Link href="/terms" className="underline underline-offset-4 hover:text-white">
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" className="underline underline-offset-4 hover:text-white">
+                Privacy Policy
+              </Link>
             </p>
           </div>
         </CardContent>
