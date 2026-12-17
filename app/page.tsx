@@ -205,7 +205,7 @@ const audiences = [
     title: 'Athletes',
     body: 'Build your brand with custom trading cards and merch drops, and open up NIL opportunities from your own storefront. No inventory.',
     cta: 'Launch Your Athlete Brand',
-    href: '/industries/extreme-athletes',
+    href: '/industries/athletes',
     color: 'text-orange-400',
     background: 'bg-orange-500/10',
     border: 'hover:border-orange-400/60',
