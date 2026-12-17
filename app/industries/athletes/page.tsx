@@ -1,5 +1,5 @@
 import HubTemplate from '@/components/industries/hub-template';
-import { Swords, Mountain, GraduationCap } from 'lucide-react';
+import { Swords, Mountain, GraduationCap, Megaphone } from 'lucide-react';
 
 export default function AthletesHubPage() {
   return (
@@ -35,6 +35,13 @@ export default function AthletesHubPage() {
           icon: GraduationCap,
           body: 'Custom trading cards, NIL-ready storefronts, and a verified record of your achievements.',
           tags: ['TRADING_CARDS', 'NIL', 'ACHIEVEMENTS'],
+        },
+        {
+          href: '/industries/promotions',
+          title: 'Promotions & Event Organizers',
+          icon: Megaphone,
+          body: 'Event cards, ticket bundles, fighter merch, and sponsor visibility that keep earning after the final bell.',
+          tags: ['EVENT_CARDS', 'TICKET_BUNDLES', 'SPONSORS'],
         },
       ]}
       preserveLine={{
