@@ -408,6 +408,44 @@ export default function SecondaryEducationPage() {
         </div>
       </section>
 
+      {/* VERIFIED RECORDS */}
+      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-3xl mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
+              <FileCheck className="h-3 w-3" />
+              VERIFIED_RECORDS
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Records anyone can verify.
+            </h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              Report cards, transcripts, diplomas, certificates, and awards can
+              be issued with a time-stamped record that is easy to share and hard
+              to fake. Colleges, employers, and families can confirm they are real
+              in seconds. They complement your official records and don&apos;t
+              replace them, and your staff don&apos;t need any technical
+              knowledge.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { icon: FileCheck, title: 'Report cards & transcripts', body: 'Issue records families and colleges can verify.' },
+              { icon: GraduationCap, title: 'Diplomas & graduation', body: 'Portable proof students keep after they leave.' },
+              { icon: Star, title: 'Honors & awards', body: 'Honor roll, pathway completion, and program awards.' },
+              { icon: Palette, title: 'Student work', body: 'Authenticate original art, music, and projects, including murals and public art.' },
+            ].map(({ icon: Icon, title, body }) => (
+              <div key={title} className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-amber-500/30 transition-all">
+                <Icon className="h-5 w-5 text-amber-400 mb-4" />
+                <h3 className="text-lg font-bold text-white mb-3">{title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* DISTRICT CONTROL & PRIVACY */}
       <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
         <div className="max-w-7xl mx-auto">
@@ -484,6 +522,40 @@ export default function SecondaryEducationPage() {
               </p>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* DATA PROMISE */}
+      <section className="px-8 py-20 bg-zinc-900/20 border-b border-zinc-800/50">
+        <div className="max-w-5xl mx-auto border border-zinc-800 bg-zinc-900/40 p-8 md:p-12">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-mono mb-6">
+            <ShieldCheck className="h-3.5 w-3.5" /> OUR_PROMISE
+          </div>
+          <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">
+            We never sell your data. Not to anyone.
+          </h2>
+          <p className="text-zinc-400 leading-relaxed max-w-3xl mb-8">
+            That includes AI training companies. Student art, designs, and ideas
+            are safe with MetaWork, and they stay attributed to the students who
+            made them.
+          </p>
+          <div className="grid md:grid-cols-3 gap-4">
+            {[
+              { icon: EyeOff, title: 'No data sales', body: 'We do not sell or rent student or school information.' },
+              { icon: Lock, title: 'Work stays theirs', body: 'Students and schools decide what is licensed.' },
+              { icon: BadgeCheck, title: 'Attributed to creators', body: 'Records show who created a work and when.' },
+            ].map(({ icon: Icon, title, body }) => (
+              <div key={title} className="border border-zinc-800 bg-zinc-950/70 p-5">
+                <Icon className="h-5 w-5 text-amber-400 mb-3" />
+                <h3 className="font-semibold">{title}</h3>
+                <p className="mt-1 text-sm leading-6 text-zinc-400">{body}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-xs text-zinc-500">
+            Read our <Link href="/privacy" className="text-amber-400 underline underline-offset-4">privacy policy</Link> and{' '}
+            <Link href="/terms" className="text-amber-400 underline underline-offset-4">terms</Link>.
+          </p>
         </div>
       </section>
 
