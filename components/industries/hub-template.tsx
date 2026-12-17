@@ -4,7 +4,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { THEMES, type ThemeName } from '@/components/industries/industry-template';
 
 type Icon = ComponentType<{ className?: string }>;
@@ -30,6 +30,8 @@ export type HubTemplateProps = {
   industriesIntro: string;
   industries: HubIndustry[];
   preserveLine: { heading: string; body: string };
+  heroImage?: { src: string; alt: string };
+  extra?: ReactNode;
 };
 
 export default function HubTemplate(p: HubTemplateProps) {
@@ -46,7 +48,21 @@ export default function HubTemplate(p: HubTemplateProps) {
       {/* HERO */}
       <section className="relative px-8 pt-24 pb-16 max-w-7xl mx-auto w-full border-b border-zinc-800/50">
         <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-full h-[400px] ${t.glow} blur-[120px] rounded-full pointer-events-none`} />
-        <div className="relative z-10 max-w-4xl">
+        {p.heroImage && (
+          <div className="pointer-events-none absolute right-8 top-12 bottom-0 hidden w-[38%] lg:block">
+            <img
+              src={p.heroImage.src}
+              alt={p.heroImage.alt}
+              loading="eager"
+              className="h-full w-full object-cover object-top"
+              style={{
+                maskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+              }}
+            />
+          </div>
+        )}
+        <div className={`relative z-10 max-w-4xl ${p.heroImage ? 'lg:max-w-[55%]' : ''}`}>
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 mb-8">
             <Link href="/industries" className="hover:text-white">INDUSTRIES</Link>
             <ChevronRight className="h-3 w-3" />
@@ -108,6 +124,8 @@ export default function HubTemplate(p: HubTemplateProps) {
           </div>
         </div>
       </section>
+
+      {p.extra}
 
       {/* SHARED FOUNDATION */}
       <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
