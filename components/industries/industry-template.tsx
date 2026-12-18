@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import {
   Terminal, ChevronRight, Target, CheckCircle2, Store, Box, Stamp,
   Percent, Link2, Truck, Palette, ShieldCheck, EyeOff, Lock, BadgeCheck,
-  History,
+  History, CreditCard,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, ReactNode } from 'react';
@@ -64,6 +64,24 @@ const DEFAULT_STEPS: Step[] = [
   { icon: Stamp, title: 'Preserve and authenticate', body: 'Create a time-stamped record of what you made or awarded. It shows who, what, and when, and comes with a public verification link.', note: 'Proof that outlasts the original.' },
   { icon: Percent, title: 'Split and get paid', body: 'Set percentage splits for collaborators once. Every sale pays everyone their share automatically.', note: 'No spreadsheets and no chasing payments.' },
 ];
+
+function CardsComingSoon({ t }: { t: (typeof THEMES)[ThemeName] }) {
+  return (
+    <section className="px-8 py-20 bg-zinc-900/20 border-b border-zinc-800/50">
+      <div className="max-w-5xl mx-auto border border-zinc-800 bg-zinc-900/40 p-8 md:p-12">
+        <div className={`inline-flex items-center gap-2 px-3 py-1 rounded ${t.soft} border ${t.line} ${t.text} text-xs font-mono mb-6`}>
+          <CreditCard className="h-3.5 w-3.5" /> COMING_SOON
+        </div>
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Digital cards are on the way.</h2>
+        <p className="text-zinc-400 leading-relaxed max-w-3xl">
+          Every MetaWork Aisle will be able to offer its own digital card, a way to bring your most loyal
+          supporters closer with early access and exclusive drops. We have not released digital cards yet,
+          and we will announce them here when they are ready.
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export default function IndustryTemplate(p: IndustryTemplateProps) {
   const t = THEMES[p.theme];
@@ -208,8 +226,10 @@ export default function IndustryTemplate(p: IndustryTemplateProps) {
 
       {p.afterTracks}
 
-      {/* DIGITAL CARDS (empty until content is supplied) */}
-      {p.digitalCards ? <div id="digital-cards" className="scroll-mt-8">{p.digitalCards}</div> : null}
+      {/* DIGITAL CARDS (default coming-soon section; pass digitalCards to override, null to hide) */}
+      {p.digitalCards === null ? null : (
+        <div id="digital-cards" className="scroll-mt-8">{p.digitalCards ?? <CardsComingSoon t={t} />}</div>
+      )}
 
       {/* HOW IT WORKS */}
       <section id="how-it-works" className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50 scroll-mt-8">
@@ -240,6 +260,33 @@ export default function IndustryTemplate(p: IndustryTemplateProps) {
       </section>
 
       {p.afterSteps}
+
+      {/* UNDER THE HOOD */}
+      <section className="px-8 py-20 bg-zinc-900/20 border-b border-zinc-800/50">
+        <div className="max-w-5xl mx-auto border border-zinc-800 bg-zinc-900/40 p-8 md:p-12">
+          <div className={`inline-flex items-center gap-2 px-3 py-1 rounded ${t.soft} border ${t.line} ${t.text} text-xs font-mono mb-6`}>
+            <Link2 className="h-3.5 w-3.5" /> UNDER_THE_HOOD
+          </div>
+          <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Blockchain under the hood. Nothing to learn.</h2>
+          <p className="text-zinc-400 leading-relaxed max-w-3xl mb-8">
+            MetaWork runs on Algorand, a public blockchain known for speed and security. You never have to
+            think about it. It works quietly in the background to keep your records and payouts tamper-proof.
+          </p>
+          <div className="grid md:grid-cols-3 gap-4">
+            {[
+              { icon: ShieldCheck, title: 'Built for the quantum era', body: 'Algorand protects its record of history with quantum-resistant signatures selected by NIST, so it is designed for a future with quantum computers.' },
+              { icon: Lock, title: 'Secured by cryptography', body: 'Records and payouts are locked in by the network, not stored in a spreadsheet that anyone can edit.' },
+              { icon: Store, title: 'Plain-English tools', body: 'You work with products, records, and payouts. The technology stays in the background.' },
+            ].map(({ icon: Icon, title, body }) => (
+              <div key={title} className="border border-zinc-800 bg-zinc-950/70 p-5">
+                <Icon className={`h-5 w-5 ${t.text} mb-3`} />
+                <h3 className="font-semibold">{title}</h3>
+                <p className="mt-1 text-sm leading-6 text-zinc-400">{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* DATA PROMISE */}
       <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">

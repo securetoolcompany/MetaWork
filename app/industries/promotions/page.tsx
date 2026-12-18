@@ -49,11 +49,14 @@ const tracks: Track[] = [
       'Offer sponsorships that outlast the event.',
       'Build tiered packages: arena, card, and merch.',
       'Give sponsors something tangible to show their partners.',
+      'Charge more for sponsorships that last beyond the event.',
+      'Retain sponsors long-term because they can prove their return.',
     ],
     deliverables: [
       'Sponsor logo zones on cards, bundles, and products.',
       'Event-branded merch in your Aisle.',
       'Sales and bundle activity you can share in sponsor reports.',
+      'A post-event sponsor report, ready for your debrief.',
     ],
   },
   {
@@ -71,6 +74,22 @@ const tracks: Track[] = [
       'Time-stamped event records: card, results, and date.',
       'A public verification link for each event.',
       'Commemorative event cards, sold alone or bundled with tickets.',
+    ],
+  },
+  {
+    id: 'keeps-earning',
+    tag: 'TRACK_05: EVENTS_THAT_KEEP_EARNING',
+    title: 'The Event Keeps Earning After It’s Over',
+    icon: DollarSign,
+    body: 'Most promotions earn until the final bell. With MetaWork, the events you’ve already produced can keep paying. License highlight clips, and see what each past event is still earning in one place.',
+    goals: [
+      'Generate income from events you’ve already produced, with no extra work.',
+      'Build a revenue catalog that grows with every event you run.',
+      'Turn your archive of past events into ongoing income.',
+    ],
+    deliverables: [
+      'Highlight and content licensing, with usage fees paid to the promotion.',
+      'A revenue view for every past event.',
     ],
   },
 ];
@@ -156,6 +175,20 @@ function Extras() {
   );
 }
 
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Your next event is your next revenue record.</h2>
+        <p className="text-zinc-400 leading-relaxed">
+          Plug MetaWork in before your next fight night. No new staff and no new systems, just more revenue
+          from the event you were already going to run, and ongoing income from every event after that.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function PromotionsPage() {
   return (
     <IndustryTemplate
@@ -180,9 +213,10 @@ export default function PromotionsPage() {
         ],
       }}
       tracksTitle="Promotion Pipelines"
-      tracksIntro="Four revenue channels that run alongside your event, not instead of anything you already do."
+      tracksIntro="Five revenue channels that run alongside your event, not instead of anything you already do."
       tracks={tracks}
       extra={<Extras />}
+      afterSteps={<Closing />}
     />
   );
 }

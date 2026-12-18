@@ -24,7 +24,7 @@ const tracks: Track[] = [
     tag: 'TRACK_02: CRAFT_BREWERY',
     title: 'Mug Clubs & Taproom Loyalty',
     icon: Beer,
-    body: 'Upgrade the traditional mug club. Offer members VIP access, early releases, and members-only merch, with a digital pass thatâ€™s easy to verify at the door.',
+    body: 'Upgrade the traditional mug club. Offer members lifetime discounts, a vote on new beer flavors, VIP access, early releases, and members-only merch, with a digital pass thatâ€™s easy to verify at the door.',
     goals: [
       'Build a die-hard local marketing base.',
       'Reward your best regulars.',
@@ -41,11 +41,12 @@ const tracks: Track[] = [
     tag: 'TRACK_03: INDEPENDENT_CAFE',
     title: 'Community-Backed Growth',
     icon: Coffee,
-    body: 'Ready for location #2? Your regulars already believe in you. Explore optional community support for your next build-out, set up with clear terms. Funding structures involve legal and regulatory requirements, so weâ€™ll work through them with you.',
+    body: 'Ready for location #2? Don’t give up 40% of your business to an angel investor. Your regulars already believe in you, and they’re your neighbors, so they’ll buy their coffee from you instead of a chain. Explore optional community support for your next build-out, set up with clear terms. Funding structures involve legal and regulatory requirements, so weâ€™ll work through them with you.',
     goals: [
       'Raise capital for equipment and leases without predatory terms.',
       'Retain operational control.',
       'Turn neighbors into advocates.',
+      'Generate day-one cash for equipment like canning lines or fermenters.',
     ],
     deliverables: [
       'Optional Revenue Pool setup, where available for your situation.',
@@ -58,7 +59,7 @@ const tracks: Track[] = [
     tag: 'TRACK_04: FOOD_TRUCK',
     title: 'From Four Wheels to a Storefront',
     icon: Truck,
-    body: 'Use your social following to launch an apparel line, then funnel those profits toward a permanent location.',
+    body: 'Use your social following to launch an apparel line, then funnel 100% of those merch profits into a transparent pool toward a permanent location.',
     goals: [
       'Monetize your digital audience with physical goods.',
       'Bridge mobile operations and fixed retail.',

@@ -10,7 +10,7 @@ const tracks: Track[] = [
     tag: 'TRACK_01: EMPLOYEE_ONBOARDING',
     title: 'Employee Onboarding Kits',
     icon: Briefcase,
-    body: 'Stop making HR guess hoodie sizes. Create a private Aisle where new hires choose their own items and sizes, and we ship straight to them, wherever they work.',
+    body: 'Stop making HR guess hoodie sizes. Create a private, password-protected Aisle where new hires log in, choose their own items and sizes, and we ship straight to them, wherever they work.',
     goals: [
       'Eliminate HR administrative bottlenecks.',
       'Reduce spending on wrong sizes.',
@@ -50,8 +50,9 @@ const tracks: Track[] = [
     ],
     deliverables: [
       'White-labeled private Aisles.',
-      'Pricing and markup controls.',
+      'Live material costs and precise markup controls, with costs that adjust as volume grows.',
       'Global print-on-demand production and shipping.',
+      'Prepaid budgets and vouchers for corporate programs.',
     ],
   },
 ];
@@ -77,7 +78,7 @@ function EndOfMinimums() {
               quantities, and an HR closet full of the wrong sizes.
             </p>
             <p className="text-lg text-zinc-400 leading-relaxed font-light">
-              With MetaWork you drag your corporate logo onto products and see a digital proof right away.
+              With MetaWork you drag your corporate logo onto products and see a real-time 3D proof right away. What you see is exactly what gets made.
               With no minimum order, you can send one personalized backpack to a remote worker in London, or
               500 identical event polos to Las Vegas, in a few clicks.
             </p>
