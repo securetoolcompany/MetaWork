@@ -1,7 +1,7 @@
 import IndustryTemplate, { type Track } from '@/components/industries/industry-template';
 import {
-  ShoppingBag, FlaskConical, Users, Palette, Fingerprint, Sparkles, Stamp,
-  BarChart2, Camera, DollarSign, Star, History,
+  ShoppingBag, FlaskConical, Users, Palette, Fingerprint, Sparkles,
+  BarChart2, Camera, DollarSign, Star, Package,
 } from 'lucide-react';
 
 const tracks: Track[] = [
@@ -10,14 +10,14 @@ const tracks: Track[] = [
     tag: 'TRACK_01: PRODUCT_DROPS',
     title: 'Drop Products. Zero Inventory Risk.',
     icon: ShoppingBag,
-    body: 'Create products with your brand art, such as packaging designs, logos, and branded goods, directly in MetaWork. List them in your Aisle. When a customer orders, we make and ship it. No warehouse, no unsold stock in a garage, and no manufacturing minimums for branded merchandise.',
+    body: 'Create products with your brand art, such as packaging designs, logos, formula branding, and branded goods, directly in MetaWork. List them in your Aisle. When a customer orders, we make and ship it. No warehouse, no unsold stock in a garage, and no manufacturing minimums for branded merchandise.',
     goals: [
       'Test demand before committing to a production run.',
-      'Launch new branded products in days, not months.',
+      'Launch new products in days, not months.',
       'Sell directly to your community.',
     ],
     deliverables: [
-      'Drag-and-drop product designer.',
+      'Drag-and-drop product designer using your own authenticated art.',
       'Global print-on-demand manufacturing and fulfillment.',
       'Your own branded Aisle.',
     ],
@@ -27,16 +27,18 @@ const tracks: Track[] = [
     tag: 'TRACK_02: FORMULA_AND_BRAND_IP',
     title: 'Own Your Brand. License on Your Terms.',
     icon: FlaskConical,
-    body: 'Formula notes, scent profiles, packaging designs, brand names, and your likeness can each get a time-stamped record showing you created them first. If you choose to license any of it, you decide the terms.',
+    body: 'Formula notes, scent profiles, packaging designs, brand names, and your likeness can each get a time-stamped record showing you created them first. If another brand wants to license your formula or use your work, you decide the terms, and royalties can be routed to you automatically on each licensed use.',
     goals: [
       'Document your work before it goes public.',
       'Establish a verifiable ownership record.',
+      'Stay in control of who licenses your formulas, and on what terms.',
       'License to other brands only when it suits you.',
     ],
     deliverables: [
       'Time-stamped authentication records.',
       'A public verification link for each one.',
       'Licensing and royalties on your terms, when you choose.',
+      'Automated royalty routing on every licensed use.',
     ],
   },
   {
@@ -44,7 +46,7 @@ const tracks: Track[] = [
     tag: 'TRACK_03: COLLABORATORS_AND_SPLITS',
     title: 'Pay Every Collaborator Automatically',
     icon: Users,
-    body: 'Co-formulators, designers, photographers, and creators who help build your brand each have a share. Set it once, and every sale pays them automatically.',
+    body: 'Co-formulators, designers, photographers, and creators who help build your brand each have a share. Set it once, and every sale pays them automatically, with no manual payouts and no confusion.',
     goals: [
       'Eliminate awkward manual payouts.',
       'Credit everyone who built the brand.',
@@ -61,16 +63,34 @@ const tracks: Track[] = [
     tag: 'TRACK_04: COMMUNITY_FUNDING',
     title: 'Fund Your Next Drop with Your Community',
     icon: Palette,
-    body: 'Explore optional community support for a new line, with limited-edition rewards and early access for the people who back it. Revenue-sharing arrangements involve legal and regulatory requirements, so we’ll work through them with you.',
+    body: 'Explore optional community support for a new line, with limited-edition rewards and early access for the people who back it. Your community becomes more than customers. Revenue-sharing arrangements involve legal and regulatory requirements, so we’ll work through them with you.',
     goals: [
-      'Raise funds for a new line without giving up control.',
-      'Turn loyal fans into advocates.',
+      'Raise funds for a new line without debt or giving up control.',
+      'Turn loyal fans into advocates with a stake in the brand.',
       'Reward early believers with first access.',
     ],
     deliverables: [
-      'Optional Revenue Pool setup, where available for your situation.',
+      'Optional Revenue Pool setup per product line, where available for your situation.',
       'Limited-edition products for supporters.',
       'A live progress tracker.',
+      'Clear reporting on how each supporter’s share is calculated.',
+    ],
+  },
+  {
+    id: 'partner-kits',
+    tag: 'TRACK_05: PARTNER_COLLABS',
+    title: 'Co-Brand Without the Back-and-Forth',
+    icon: Package,
+    body: 'Drag partner logos onto product packaging and custom kits, and add your own authenticated art to every piece. No back-and-forth with designers and no waiting on proofs. The catalog is deep enough that skincare, fragrance, and lifestyle partners can each get their own product canvas without stepping on each other.',
+    goals: [
+      'Make brand partners happier with fast, clean placements.',
+      'Launch collab kits without losing weeks to design cycles.',
+      'Keep partners from conflicting with each other.',
+    ],
+    deliverables: [
+      'Visual drag-and-drop kit builder, no design skills needed.',
+      'Partner logo placement with instant live preview.',
+      'A deep catalog with a dedicated canvas for each partner.',
     ],
   },
 ];
@@ -120,6 +140,29 @@ function BrandCardSection() {
   );
 }
 
+function ActivityExample() {
+  return (
+    <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto rounded-md border border-zinc-800 bg-zinc-950 overflow-hidden shadow-2xl">
+        <div className="bg-zinc-900 px-4 py-3 border-b border-zinc-800 flex justify-between">
+          <div className="flex gap-2"><div className="h-3 w-3 rounded-full bg-red-500/20" /><div className="h-3 w-3 rounded-full bg-yellow-500/20" /></div>
+          <span className="text-[10px] font-mono text-pink-400">/brand/activity (illustrative example)</span>
+        </div>
+        <div className="p-8 font-mono text-sm space-y-4">
+          <div className="flex justify-between text-zinc-500 border-b border-zinc-800 pb-2">
+            <span>LICENSE_PAYMENT:</span><span className="text-rose-400">$4,800.00 (BrandCo licensing deal)</span>
+          </div>
+          <div className="mt-4 text-xs text-zinc-400 space-y-1 pt-4">
+            <p className="text-pink-400 mb-2">SAMPLE_EVENTS</p>
+            <p>&gt; Partner logo (GlowBrand Co.) placed on collab kit. No catalog conflict detected.</p>
+            <p className="text-fuchsia-400">&gt; Revenue pool settled. Community backers paid their shares.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function BeautyPersonalCarePage() {
   return (
     <IndustryTemplate
@@ -127,7 +170,7 @@ export default function BeautyPersonalCarePage() {
       breadcrumb="BEAUTY_AND_PERSONAL_CARE"
       heroTop="Your formula."
       heroAccent="Your empire."
-      heroBody="Sell branded products with zero inventory, keep a dated record of your formulas and branding, and pay every collaborator automatically. Build a community that buys from you directly."
+      heroBody="You developed the formula. You built the following. You created the demand. Sell branded products with zero inventory, keep a dated record of your formulas and branding, and pay every collaborator automatically. Build a community that buys from you directly."
       primaryCta={{ label: 'Set Up Your Brand Aisle', href: '/register' }}
       secondaryCta={{ label: 'Authenticate Your Brand', href: '/mint-authentication' }}
       heroImage={{ src: '/images/beauty-hero.jpg', alt: 'Beauty founder at work' }}
@@ -136,6 +179,8 @@ export default function BeautyPersonalCarePage() {
         heading: 'You built the brand. Keep the record.',
         body: [
           'Retailers, distributors, and platforms often capture the margin while you carry the risk. A time-stamped record of your formulas, packaging, and branding shows what you created and when, so credit and control stay with you.',
+          'The beauty industry has often worked in favor of everyone but the people who create the products. Retailers can take a large share of the margin, distributors can charge slotting fees before a single unit sells, and platforms can monetize your tutorials and reviews while paying you a fraction. A formula you developed over years can end up licensed to a larger company for a one-time payment while the royalties go elsewhere.',
+          'Your formulas, packaging, tutorials, and likeness are intellectual property, but today they are often scattered across platforms and agreements that don’t pay you what they’re worth. MetaWork helps you document them, license them on your terms, and route revenue to the people who earned it. Set your splits once, and everyone who built your brand is paid automatically when your brand pays.',
         ],
         examples: [
           { icon: FlaskConical, title: 'Formula notes & scent profiles', body: 'Authenticate your original development work.' },
@@ -145,9 +190,10 @@ export default function BeautyPersonalCarePage() {
         ],
       }}
       tracksTitle="Beauty Pipelines"
-      tracksIntro="Four ways for indie founders, from solo formulators to multi-line brands, to grow on their own terms."
+      tracksIntro="Five ways for indie founders, from solo formulators to multi-line brands, to grow on their own terms."
       tracks={tracks}
       extra={<BrandCardSection />}
+      afterTracks={<ActivityExample />}
     />
   );
 }
