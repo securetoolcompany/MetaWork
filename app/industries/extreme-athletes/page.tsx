@@ -77,7 +77,7 @@ const tracks: Track[] = [
     tag: 'TRACK_05: COMPETITION_KITS',
     title: 'Competition Kits. Ready Before You Arrive.',
     icon: Shirt,
-    body: 'Drag sponsor logos onto your jersey, add your personal logo on the back, and put your coach’s brand on the sleeve. No designer and no weeks of approval cycles. Your kit is production-ready the same day, printed and shipped to wherever you’re competing next.',
+    body: 'Drag sponsor logos onto your jersey, add your personal logo on the back, and put your coachâ€™s brand on the sleeve. No designer and no weeks of approval cycles. Your kit is production-ready the same day, printed and shipped to wherever youâ€™re competing next.',
     goals: [
       'Fulfill sponsor logo obligations on every competition piece.',
       'Look pro at every event, from local qualifiers to world titles.',

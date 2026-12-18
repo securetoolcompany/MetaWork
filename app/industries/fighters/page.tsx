@@ -75,7 +75,7 @@ const tracks: Track[] = [
     tag: 'TRACK_05: TEAM_AND_PURSE_SPLITS',
     title: 'Pay Your Whole Team on Fight Night',
     icon: Medal,
-    body: 'A fighter’s purse isn’t just theirs. Coaches, corner men, trainers, nutritionists, and designers all have a cut. Set your split once, and when the purse comes in, everyone on your team is paid automatically. No awkward conversations and no delayed checks.',
+    body: 'A fighterâ€™s purse isnâ€™t just theirs. Coaches, corner men, trainers, nutritionists, and designers all have a cut. Set your split once, and when the purse comes in, everyone on your team is paid automatically. No awkward conversations and no delayed checks.',
     goals: [
       'Eliminate awkward manual payouts to your team.',
       'Build trust with your coaches by showing the split up front.',
@@ -117,7 +117,7 @@ export default function FightersPage() {
         heading: 'Your legacy, on the record.',
         body: [
           'Highlights get reposted and training clips get reused. A time-stamped record of your footage, results, and logos documents what you made, and when, and keeps the credit with you.',
-          'You train twice a day. You cut weight. You take the fights nobody else will take. And at the end of the night, the rewards don’t always reflect the work you’ve put in.',
+          'You train twice a day. You cut weight. You take the fights nobody else will take. And at the end of the night, the rewards donâ€™t always reflect the work youâ€™ve put in.',
           'The fight industry has often been stacked against the athlete. Promoters capture the gate, sponsors own the placement, and social platforms sell ads against your knockouts. A training video you filmed on your phone can rack up thousands of views while someone else earns from your sacrifice. Your walkout music, logo, highlight reel, and training techniques are your intellectual property, and everyone who built your win should be paid when you win.',
         ],
         examples: [

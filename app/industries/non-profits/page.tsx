@@ -134,7 +134,7 @@ function Closing() {
           store, so your first campaign is easy to launch. If your mission depends on community support,
           product sales can work alongside everything else you already do.
         </p>
-        <h3 className="text-xl md:text-2xl font-bold tracking-tight mb-3">Turn your supporters’ enthusiasm into steady funding.</h3>
+        <h3 className="text-xl md:text-2xl font-bold tracking-tight mb-3">Turn your supportersâ€™ enthusiasm into steady funding.</h3>
         <p className="text-zinc-400 leading-relaxed mb-6 max-w-3xl">
           No inventory. No upfront cost. No shipping. Just products your community wants to buy, and funds for
           the work you do.

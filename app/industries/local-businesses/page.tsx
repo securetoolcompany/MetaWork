@@ -61,7 +61,7 @@ function LocalArtistsSection() {
             </p>
             <p className="text-zinc-400 leading-relaxed">
               MetaWork removes that barrier on both sides. Artists create, and MetaWork is the production and
-              fulfillment layer. You get a locally rooted product line your customers won’t find anywhere else.
+              fulfillment layer. You get a locally rooted product line your customers wonâ€™t find anywhere else.
             </p>
           </div>
 
@@ -127,11 +127,11 @@ function LocalArtistsSection() {
             </div>
           ))}
           <div className="mt-14">
-            <h3 className="text-2xl font-bold tracking-tight mb-3">Put your community’s talent on your shelves.</h3>
+            <h3 className="text-2xl font-bold tracking-tight mb-3">Put your communityâ€™s talent on your shelves.</h3>
             <p className="text-zinc-400 leading-relaxed mb-6 max-w-2xl">
               Backing local artists is good for your community and good for your brand, and MetaWork makes it
               practical. No inventory. No risk. Real support for local artists and entrepreneurs, and a product
-              line your customers won’t find anywhere else.
+              line your customers wonâ€™t find anywhere else.
             </p>
             <a href={MAILTO} className="inline-flex h-12 items-center bg-emerald-600 px-8 font-mono text-white hover:bg-emerald-700">
               Partner With Local Artists
