@@ -185,7 +185,7 @@ function Extras() {
 export default function InfluencersPage() {
   return (
     <IndustryTemplate
-      theme="violet"
+      theme="purple"
       breadcrumb="INFLUENCERS_AND_CONTENT_CREATORS"
       heroTop="You built the"
       heroAccent="audience."
