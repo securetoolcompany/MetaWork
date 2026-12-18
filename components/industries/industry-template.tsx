@@ -52,6 +52,9 @@ export type IndustryTemplateProps = {
   steps?: Step[];
   extra?: ReactNode;
   heroImage?: { src: string; alt: string };
+  afterTracks?: ReactNode;
+  digitalCards?: ReactNode;
+  afterSteps?: ReactNode;
 };
 
 const DEFAULT_STEPS: Step[] = [
@@ -203,6 +206,11 @@ export default function IndustryTemplate(p: IndustryTemplateProps) {
         </div>
       </section>
 
+      {p.afterTracks}
+
+      {/* DIGITAL CARDS (empty until content is supplied) */}
+      {p.digitalCards ? <div id="digital-cards" className="scroll-mt-8">{p.digitalCards}</div> : null}
+
       {/* HOW IT WORKS */}
       <section id="how-it-works" className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50 scroll-mt-8">
         <div className="max-w-4xl mx-auto">
@@ -230,6 +238,8 @@ export default function IndustryTemplate(p: IndustryTemplateProps) {
           ))}
         </div>
       </section>
+
+      {p.afterSteps}
 
       {/* DATA PROMISE */}
       <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
