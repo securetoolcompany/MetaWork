@@ -124,6 +124,29 @@ function Problem() {
   );
 }
 
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">We help you get started.</h2>
+        <p className="text-zinc-400 leading-relaxed mb-8 max-w-3xl">
+          Tell us about your cause and your supporters. We will help you choose products and set up your
+          store, so your first campaign is easy to launch. If your mission depends on community support,
+          product sales can work alongside everything else you already do.
+        </p>
+        <h3 className="text-xl md:text-2xl font-bold tracking-tight mb-3">Turn your supporters’ enthusiasm into steady funding.</h3>
+        <p className="text-zinc-400 leading-relaxed mb-6 max-w-3xl">
+          No inventory. No upfront cost. No shipping. Just products your community wants to buy, and funds for
+          the work you do.
+        </p>
+        <a href={MAILTO} className="inline-flex h-12 items-center bg-rose-600 px-8 font-mono text-white hover:bg-rose-700">
+          Start Fundraising With Products
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export default function NonProfitsPage() {
   return (
     <IndustryTemplate
@@ -152,6 +175,7 @@ export default function NonProfitsPage() {
       tracks={tracks}
       steps={steps}
       extra={<Problem />}
+      afterSteps={<Closing />}
     />
   );
 }

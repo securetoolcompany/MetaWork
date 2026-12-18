@@ -51,6 +51,20 @@ function LocalArtistsSection() {
             </p>
           </div>
 
+          <div className="mb-14 border border-zinc-800 bg-zinc-900/40 p-6 md:p-8 max-w-4xl">
+            <h3 className="text-2xl font-bold tracking-tight mb-4">Your community is full of talent. Most of it never reaches a shelf.</h3>
+            <p className="text-zinc-400 leading-relaxed mb-4">
+              Local artists and young entrepreneurs have the creativity, but producing and selling merchandise
+              means buying inventory, finding vendors, and managing fulfillment. Most never get past the first
+              order. Local businesses want to support them, but carrying consignment goods or placing bulk
+              orders is risky and hard to manage.
+            </p>
+            <p className="text-zinc-400 leading-relaxed">
+              MetaWork removes that barrier on both sides. Artists create, and MetaWork is the production and
+              fulfillment layer. You get a locally rooted product line your customers won’t find anywhere else.
+            </p>
+          </div>
+
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-14">
             {WHY.map(({ icon: Icon, title, body }) => (
               <div key={title} className="border border-zinc-800 bg-zinc-900/30 p-6 hover:border-emerald-500/30 transition-all">
@@ -113,6 +127,12 @@ function LocalArtistsSection() {
             </div>
           ))}
           <div className="mt-14">
+            <h3 className="text-2xl font-bold tracking-tight mb-3">Put your community’s talent on your shelves.</h3>
+            <p className="text-zinc-400 leading-relaxed mb-6 max-w-2xl">
+              Backing local artists is good for your community and good for your brand, and MetaWork makes it
+              practical. No inventory. No risk. Real support for local artists and entrepreneurs, and a product
+              line your customers won’t find anywhere else.
+            </p>
             <a href={MAILTO} className="inline-flex h-12 items-center bg-emerald-600 px-8 font-mono text-white hover:bg-emerald-700">
               Partner With Local Artists
             </a>
