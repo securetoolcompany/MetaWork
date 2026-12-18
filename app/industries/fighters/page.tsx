@@ -70,7 +70,37 @@ const tracks: Track[] = [
       'Licensing only when you choose.',
     ],
   },
+  {
+    id: 'purse',
+    tag: 'TRACK_05: TEAM_AND_PURSE_SPLITS',
+    title: 'Pay Your Whole Team on Fight Night',
+    icon: Medal,
+    body: 'A fighter’s purse isn’t just theirs. Coaches, corner men, trainers, nutritionists, and designers all have a cut. Set your split once, and when the purse comes in, everyone on your team is paid automatically. No awkward conversations and no delayed checks.',
+    goals: [
+      'Eliminate awkward manual payouts to your team.',
+      'Build trust with your coaches by showing the split up front.',
+      'Settle purse distributions in seconds, not weeks.',
+    ],
+    deliverables: [
+      'Custom percentage splits for each fight.',
+      'Payouts to any number of recipients.',
+      'A record every team member can check.',
+    ],
+  },
 ];
+
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Your next fight is your next revenue event.</h2>
+        <p className="text-zinc-400 leading-relaxed">
+          Set up your Fighter Aisle in minutes. Create your fight kit. Pay your team automatically. Every fight, your brand gets stronger.
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export default function FightersPage() {
   return (
@@ -87,6 +117,8 @@ export default function FightersPage() {
         heading: 'Your legacy, on the record.',
         body: [
           'Highlights get reposted and training clips get reused. A time-stamped record of your footage, results, and logos documents what you made, and when, and keeps the credit with you.',
+          'You train twice a day. You cut weight. You take the fights nobody else will take. And at the end of the night, the rewards don’t always reflect the work you’ve put in.',
+          'The fight industry has often been stacked against the athlete. Promoters capture the gate, sponsors own the placement, and social platforms sell ads against your knockouts. A training video you filmed on your phone can rack up thousands of views while someone else earns from your sacrifice. Your walkout music, logo, highlight reel, and training techniques are your intellectual property, and everyone who built your win should be paid when you win.',
         ],
         examples: [
           { icon: Camera, title: 'Highlights & footage', body: 'Authenticate fight photos and training videos.' },
@@ -96,8 +128,9 @@ export default function FightersPage() {
         ],
       }}
       tracksTitle="Fighter Pipelines"
-      tracksIntro="Four ways to build your brand, amateur or pro, in any discipline and any weight class."
+      tracksIntro="Five ways to build your brand, amateur or pro, in any discipline and any weight class."
       tracks={tracks}
+      afterSteps={<Closing />}
     />
   );
 }
