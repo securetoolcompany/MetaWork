@@ -30,6 +30,7 @@ import {
   Camera,
   EyeOff,
   BadgeCheck,
+  Lock,
 } from 'lucide-react';
 import Link from 'next/link';
 
