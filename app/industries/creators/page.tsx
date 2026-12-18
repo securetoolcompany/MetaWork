@@ -10,7 +10,7 @@ export default function CreatorsHubPage() {
       breadcrumb="CREATORS_AND_ARTISTS_HUB"
       heroTop="Create it. Preserve it."
       heroAccent="Get paid for it."
-      heroBody="Whatever you make, keep a lasting record of it, split collaborations fairly, and turn it into products with zero inventory. Pick your craft below."
+      heroBody="Whatever you make, keep a lasting record of it, split collaborations fairly, and turn it into products with zero inventory. Whether you want to preserve your work, share the rewards, or bridge the gap into physical merchandising and licensing, pick your craft below."
       primaryCta={{ label: 'Set Up Your Aisle', href: '/login' }}
       secondaryCta={{ label: 'Preserve Your Work', href: '/mint-authentication' }}
       aisleLine="Your art, music, and products in one branded storefront, ready to share with fans, shops, and clients."

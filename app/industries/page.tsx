@@ -1,6 +1,27 @@
 import HubTemplate from '@/components/industries/hub-template';
 import { Palette, Trophy, Sparkles, Store, GraduationCap, Heart } from 'lucide-react';
 
+function ReadySection() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Ready to get started?</h2>
+        <p className="text-zinc-400 leading-relaxed mb-4">
+          MetaWork powers supply chains, fundraising, and records across industries. Setup takes minutes, and
+          you can launch your first products right away.
+        </p>
+        <p className="text-zinc-400 leading-relaxed mb-8">
+          Under the hood, MetaWork runs on the Algorand blockchain, which helps keep your records and earnings
+          secure. You get the benefits without the jargon.
+        </p>
+        <a href="/login" className="inline-flex h-12 items-center bg-sky-600 px-8 font-mono text-white hover:bg-sky-700">
+          Set Up Your Aisle
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export default function IndustriesPage() {
   return (
     <HubTemplate
@@ -21,6 +42,7 @@ export default function IndustriesPage() {
         { href: '/industries/education', title: 'Schools & Clubs', icon: GraduationCap, body: 'Year-round fundraising and real-world business learning for students.', tags: ['FUNDRAISING', 'CTE', 'RECORDS'] },
         { href: '/industries/non-profits', title: 'Nonprofits', icon: Heart, body: 'Branded products that add steady income next to donations.', tags: ['FUNDRAISING', 'NO_INVENTORY'] },
       ]}
+      extra={<ReadySection />}
       preserveLine={{
         heading: 'Proof that lasts.',
         body: 'Create a time-stamped record of what you make or award, with a public verification link.',

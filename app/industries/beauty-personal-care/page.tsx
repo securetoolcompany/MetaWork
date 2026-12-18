@@ -33,6 +33,7 @@ const tracks: Track[] = [
       'Establish a verifiable ownership record.',
       'Stay in control of who licenses your formulas, and on what terms.',
       'License to other brands only when it suits you.',
+      'Stop conglomerates from acquiring your IP for pennies.',
     ],
     deliverables: [
       'Time-stamped authentication records.',
@@ -91,6 +92,7 @@ const tracks: Track[] = [
       'Visual drag-and-drop kit builder, no design skills needed.',
       'Partner logo placement with instant live preview.',
       'A deep catalog with a dedicated canvas for each partner.',
+      'Production-ready output, printed exactly as you see it.',
     ],
   },
 ];
@@ -163,6 +165,19 @@ function ActivityExample() {
   );
 }
 
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Your next drop is your next revenue event.</h2>
+        <p className="text-zinc-400 leading-relaxed">
+          Set up your Brand Aisle in minutes. Authenticate your formulas and branding. Pay every collaborator automatically. Every drop, your brand gets stronger.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function BeautyPersonalCarePage() {
   return (
     <IndustryTemplate
@@ -194,6 +209,7 @@ export default function BeautyPersonalCarePage() {
       tracks={tracks}
       extra={<BrandCardSection />}
       afterTracks={<ActivityExample />}
+      afterSteps={<Closing />}
     />
   );
 }
