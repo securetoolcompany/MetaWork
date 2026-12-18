@@ -41,7 +41,7 @@ const tracks: Track[] = [
     tag: 'TRACK_03: REVENUE_SPLITS',
     title: 'Pay Your Whole Team',
     icon: DollarSign,
-    body: 'Show revenue, merch, and licensing don’t belong to one person. Set splits for your band, producer, manager, and session players once, and every sale pays them automatically.',
+    body: 'Show revenue, streaming royalties, and sync fees don’t belong to just one person. Set splits for your band, producer, manager, and session players once, and every sale pays them automatically.',
     goals: [
       'Eliminate manual payouts after every show.',
       'Build trust with your band, who can see exactly how each split works.',
