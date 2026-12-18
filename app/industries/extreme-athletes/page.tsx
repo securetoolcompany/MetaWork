@@ -72,6 +72,50 @@ const tracks: Track[] = [
   },
 ];
 
+function SponsorValue() {
+  return (
+    <section className="px-8 py-24 bg-zinc-900/20 border-b border-zinc-800/50">
+      <div className="max-w-7xl mx-auto">
+        <div className="max-w-3xl mb-12">
+          <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+            Your sponsors are already on your side.<br />
+            <span className="text-zinc-400">Give them better tools to prove it.</span>
+          </h2>
+          <p className="text-zinc-400 text-lg leading-relaxed">
+            This isn’t about replacing your sponsors or working around them. It’s about making the
+            partnership perform better for everyone at the table.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-3 gap-6">
+          {[
+            {
+              icon: Shirt,
+              title: 'Sponsor logos on products, in an afternoon.',
+              body: 'You already have the sponsorship agreement. Place sponsor logos directly onto gear, apparel, and accessories with a drag-and-drop designer. What used to take a design firm weeks can take an afternoon. Ship to fans globally with zero inventory risk.',
+            },
+            {
+              icon: Package,
+              title: 'Enough catalog that nobody steps on toes.',
+              body: 'The product catalog is broad by design. Your energy drink sponsor lives on bottles and shakers, your apparel sponsor on the jersey line, your gear sponsor on bags and cases. Each sponsor gets its own product territory, and each product becomes a revenue stream for you.',
+            },
+            {
+              icon: Fingerprint,
+              title: 'Your name, face, and footage on your terms.',
+              body: 'Your name, image, likeness, training content, and competition footage can each get a time-stamped record. Sponsors can license them with your explicit permission, and the terms are on record. Your brand is protected, and sponsors know they are working with a professional.',
+            },
+          ].map(({ icon: Icon, title, body }) => (
+            <div key={title} className="border border-zinc-800 bg-zinc-950 p-6 border-t-2 border-t-sky-500/50">
+              <Icon className="h-6 w-6 text-sky-400 mb-3" />
+              <h3 className="font-mono text-lg mb-2">{title}</h3>
+              <p className="text-sm text-zinc-400 leading-relaxed">{body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function ExtremeAthletesPage() {
   return (
     <IndustryTemplate
@@ -79,7 +123,7 @@ export default function ExtremeAthletesPage() {
       breadcrumb="EXTREME_ATHLETES"
       heroTop="Your sponsors"
       heroAccent="love you more."
-      heroBody="Place sponsor logos on gear in minutes, own your content, and give fans a closer look at your season. Win together with the people who back you."
+      heroBody="You send it off cliffs, down mountains, through barrels, and into the unknown. Your sponsors believe in you and put their logos on your back, but the tools to make those partnerships perform are often scattered, slow, and behind the times. MetaWork is your co-pilot: place sponsor logos on gear in minutes, own your content outright, and give sponsors more visibility with less friction and a deeper, more loyal fanbase."
       primaryCta={{ label: 'Set Up Your Athlete Aisle', href: '/register' }}
       secondaryCta={{ label: 'Create Trading Cards', href: '/athlete-cards' }}
       aisleLine="Your merch, sponsor products, and cards in one branded storefront, ready to share with fans and sponsors."
@@ -87,6 +131,8 @@ export default function ExtremeAthletesPage() {
         heading: 'Keep the record of every line you ride.',
         body: [
           'Competition results, first descents, and the footage behind them are easy to lose and easy to copy. A time-stamped record documents what you did, and when, and credits you for it.',
+          'Extreme sports sponsorships are partnerships built on shared risk, shared glory, and genuine belief. The problem isn’t the relationship. It’s the infrastructure. Getting logos on your gear takes weeks of back-and-forth, your content is scattered across platforms that don’t protect your name or likeness, and the products you could be selling with your sponsors’ support are still stuck in a spreadsheet.',
+          'MetaWork amplifies your existing sponsor relationships. The catalog is deep enough that each sponsor can live on a different product line with no brand conflicts, and your name, image, likeness, and content get time-stamped records, so sponsors get legitimate access on terms you control.',
         ],
         examples: [
           { icon: Mountain, title: 'Firsts & records', body: 'Document first ascents, descents, and personal bests.' },
@@ -98,6 +144,7 @@ export default function ExtremeAthletesPage() {
       tracksTitle="Athlete Pipelines"
       tracksIntro="Four ways to build your brand, amateur or pro, in any discipline and any season."
       tracks={tracks}
+      afterTracks={<SponsorValue />}
     />
   );
 }

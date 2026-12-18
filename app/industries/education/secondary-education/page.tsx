@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import {
   Terminal, ChevronRight, Target, AlertTriangle, Users, GraduationCap,
   Shirt, Coins, Lightbulb, Megaphone, Tag, TrendingUp, Store, Handshake,
-  Coffee, Utensils, CalendarDays, ShieldCheck, Package, Palette,
+  Coffee, Utensils, CalendarDays, ShieldCheck, Package, Palette, FileCheck,
   ClipboardCheck, Landmark, Building2, Rocket, Truck, Star, Camera
 } from 'lucide-react';
 import Link from 'next/link';
@@ -521,6 +521,67 @@ export default function SecondaryEducationPage() {
                 support you&apos;ve directed to your clubs, teams, and activities.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CURRICULUM, TEACHERS, AND RECORDS DETAIL */}
+      <section className="px-8 py-24 bg-zinc-950 border-b border-zinc-800/50">
+        <div className="max-w-7xl mx-auto">
+          <p className="text-zinc-400 text-lg leading-relaxed max-w-3xl mb-12">
+            Built for Career and Technical Education (CTE), business, marketing, art, and design
+            classes, plus DECA and student leadership programs. Students skip theoretical business
+            plans and launch a live product.
+          </p>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Lightbulb,
+                title: 'What students learn',
+                items: [
+                  'Pricing, margins, and basic business math.',
+                  'Marketing, sales, and customer feedback.',
+                  'Intellectual property, licensing, and original design.',
+                ],
+              },
+              {
+                icon: ClipboardCheck,
+                title: 'What teachers get',
+                items: [
+                  'Standard operating procedures for teachers.',
+                  'Teacher-approved projects with email-only student accounts.',
+                  'Administrator dashboard for district-level analytics.',
+                  'Project-based units that fit a semester.',
+                ],
+              },
+              {
+                icon: ShieldCheck,
+                title: 'What you can issue',
+                items: [
+                  'Report cards and transcripts.',
+                  'Diplomas and graduation records.',
+                  'Certificates for projects, workshops, and programs.',
+                  'School-issued, tamper-evident digital documents.',
+                  'Instant verification for anyone who receives one.',
+                  'Portable records students keep after they leave.',
+                  'Less time handling verification requests.',
+                ],
+              },
+            ].map(({ icon: Icon, title, items }) => (
+              <div key={title} className="border border-zinc-800 bg-zinc-900/40 p-6">
+                <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
+                  <Icon className="h-5 w-5 text-amber-400" /> {title}
+                </h3>
+                <ul className="space-y-2 text-sm text-zinc-400">
+                  {items.map((it) => (
+                    <li key={it} className="flex items-start">
+                      <span className="text-amber-400 mr-2">-</span>
+                      {it}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
       </section>
