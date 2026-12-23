@@ -63,11 +63,30 @@ const tracks: Track[] = [
       'Credit the filmers and photographers behind your content.',
       'Agree on shares up front.',
       'Stop chasing payments.',
+      'Pay coaches, physios, and managers their share automatically.',
+      'Settle competition payouts in seconds, not weeks.',
     ],
     deliverables: [
       'Percentage splits for any size of crew.',
       'Automatic payouts.',
       'A record of what everyone agreed to.',
+    ],
+  },
+  {
+    id: 'kits',
+    tag: 'TRACK_05: COMPETITION_KITS',
+    title: 'Competition Kits. Ready Before You Arrive.',
+    icon: Shirt,
+    body: 'Drag sponsor logos onto your jersey, add your personal logo on the back, and put your coach’s brand on the sleeve. No designer and no weeks of approval cycles. Your kit is production-ready the same day, printed and shipped to wherever you’re competing next.',
+    goals: [
+      'Fulfill sponsor logo obligations on every competition piece.',
+      'Look pro at every event, from local qualifiers to world titles.',
+      'Attract higher-tier sponsors with a polished, branded presence.',
+    ],
+    deliverables: [
+      'Visual drag-and-drop kit builder, no design skills needed.',
+      'Sponsor logo placement with a live preview.',
+      'Production-ready output, printed exactly as you designed it.',
     ],
   },
 ];
@@ -116,6 +135,19 @@ function SponsorValue() {
   );
 }
 
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Your next competition is your next revenue event.</h2>
+        <p className="text-zinc-400 leading-relaxed">
+          Set up your Athlete Aisle in minutes. Authenticate your content. Get your sponsors on products. Pay your team automatically. Every event, your brand gets stronger, and so does theirs.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function ExtremeAthletesPage() {
   return (
     <IndustryTemplate
@@ -142,9 +174,10 @@ export default function ExtremeAthletesPage() {
         ],
       }}
       tracksTitle="Athlete Pipelines"
-      tracksIntro="Four ways to build your brand, amateur or pro, in any discipline and any season."
+      tracksIntro="Five ways to build your brand, amateur or pro, in any discipline and any season."
       tracks={tracks}
       afterTracks={<SponsorValue />}
+      afterSteps={<Closing />}
     />
   );
 }

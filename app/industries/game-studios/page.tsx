@@ -27,6 +27,7 @@ const tracks: Track[] = [
     body: 'Turn character art, logos, and 3D models into apparel and products. Our rendering pipeline converts 3D assets into product mockups.',
     goals: [
       'Monetize characters, logos, and lore physically.',
+      'Turn 3D models and lore bibles into physical products.',
       'Launch merch drops with each update.',
       'Reach fans beyond the game.',
     ],

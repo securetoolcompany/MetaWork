@@ -12,6 +12,7 @@ const tracks: Track[] = [
       'Document the finished piece, the process, and the location.',
       'Prove who painted it, when, and for whom.',
       'Keep a record even if the wall is lost.',
+      'Document every mural, sculpture, and installation at its best.',
     ],
     deliverables: [
       'Secure storage of your photos, with a time-stamped record.',
@@ -24,7 +25,7 @@ const tracks: Track[] = [
     tag: 'TRACK_02: LOCAL_RETAIL',
     title: 'Sell Your Art in Local Shops',
     icon: Store,
-    body: 'Turn your mural designs into prints, apparel, and products that local shops, cafes, and restaurants can carry with nothing to stock. You get paid directly from sales.',
+    body: 'Turn your mural designs into prints, apparel, and products that local shops, cafes, and restaurants can carry with nothing to stock. No more screen-printing in your garage: we handle production and global shipping, and you just provide the art. You get paid directly from sales.',
     goals: [
       'Put your work on shelves near the wall it came from.',
       'Earn from a mural after the paint is dry.',
@@ -34,6 +35,7 @@ const tracks: Track[] = [
       'Your own Aisle, with merchandising help.',
       'Print-on-demand production and shipping.',
       'Direct payouts from each sale.',
+      'Set a flat fee or a percentage per use when others license your art.',
     ],
   },
   {
@@ -69,6 +71,7 @@ export default function MuralistsPage() {
         heading: 'Disaster can happen anytime. Keep the record.',
         body: [
           'Weather, repaints, demolition, and fire all end murals. A time-stamped record keeps the photos, details, and credit for the work, even when the wall is gone.',
+          'Murals, paintings, sculpture, installations, and illustrations can all be documented, authenticated, and shared with a public verification link. In a world of endless copies and AI imitation, a time-stamped proof of origin shows you were first.',
         ],
         examples: [
           { icon: Camera, title: 'The finished piece', body: 'High-quality photos of the mural at its best.' },

@@ -49,6 +49,8 @@ const tracks: Track[] = [
       'Pay collaborators fairly and on time.',
       'Credit everyone who helps build the brand.',
       'Keep collab drops simple to run.',
+      'Eliminate manual payouts to editors and your production team.',
+      'Settle brand deal revenue without waiting on invoices.',
     ],
     deliverables: [
       'Percentage splits for any number of collaborators.',
@@ -71,6 +73,22 @@ const tracks: Track[] = [
       'Creator Card for VIP fans.',
       'Holder-only drops and pricing.',
       'Your own branded Aisle.',
+    ],
+  },
+  {
+    id: 'drops',
+    tag: 'TRACK_05: LAUNCH_MOMENTS',
+    title: 'Drop Products. Build Moments. Own the Launch.',
+    icon: Zap,
+    body: 'Turn milestones into products. Celebrate a million subscribers, an anniversary, or a big collab with a limited run your audience can own, without coordinating any logistics.',
+    goals: [
+      'Monetize milestone moments like 1M subs, anniversaries, and collabs.',
+      'Create scarcity and urgency without managing stock.',
+      'Make every launch feel like an event.',
+    ],
+    deliverables: [
+      'Limited-run product drops with quantity caps you set.',
+      'Global fulfillment with zero inventory and no logistics overhead.',
     ],
   },
 ];
@@ -182,6 +200,19 @@ function Extras() {
   );
 }
 
+function Closing() {
+  return (
+    <section className="px-8 py-20 bg-zinc-950 border-b border-zinc-800/50">
+      <div className="max-w-4xl mx-auto text-center">
+        <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-4">Your next post is your next revenue event.</h2>
+        <p className="text-zinc-400 leading-relaxed">
+          Set up your Creator Aisle in minutes. Authenticate your content. Get your sponsors on products. Pay your team automatically. Every post, your brand gets stronger.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function InfluencersPage() {
   return (
     <IndustryTemplate
@@ -207,9 +238,10 @@ export default function InfluencersPage() {
         ],
       }}
       tracksTitle="Creator Pipelines"
-      tracksIntro="Four ways for working content creators, in any niche or platform, to earn beyond the feed."
+      tracksIntro="Five ways for working content creators, in any niche or platform, to earn beyond the feed."
       tracks={tracks}
       extra={<Extras />}
+      afterSteps={<Closing />}
     />
   );
 }
