@@ -405,11 +405,16 @@ export default function AccountManagement() {
                   disabled={isLinking}
                 >
                   {isLinking ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Approve in Pera Wallet
+                    </>
                   ) : (
-                    <Wallet className="mr-2 h-4 w-4" />
+                    <>
+                      <Wallet className="mr-2 h-4 w-4" />
+                      Link Connected Wallet
+                    </>
                   )}
-                  Link Connected Wallet
                 </Button>
               )}
 
