@@ -11,14 +11,17 @@ import { isValidAddress } from '@/lib/algorand';
 export async function POST(request) {
   try {
     const authHeader = request.headers.get('authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const bearerToken = authHeader?.startsWith('Bearer ')
+      ? authHeader.substring(7).trim()
+      : null;
+    const token = bearerToken || request.cookies?.get('auth_token')?.value;
+
+    if (!token) {
       return NextResponse.json(
         { error: 'Authorization required' },
         { status: 401 }
       );
     }
-    
-    const token = authHeader.substring(7);
     const decoded = verifyToken(token);
     
     if (!decoded || !decoded.userId) {
