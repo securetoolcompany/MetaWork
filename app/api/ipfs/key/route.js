@@ -250,6 +250,7 @@ async function handleIpUploadV2(request, ownerId) {
       },
     );
   } catch (error) {
+    console.error('IP upload V2 error:', error?.code, error?.message);
     const conflict = error?.code === 'IP_UPLOAD_OPERATION_CONFLICT';
     const invalid = error instanceof TypeError;
 
