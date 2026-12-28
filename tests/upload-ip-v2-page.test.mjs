@@ -50,7 +50,7 @@ function stagedBranch() {
     findAll(node =>
       ts.isIfStatement(node) &&
       node.expression.getText(page) ===
-        'IP_UPLOAD_V2_ENABLED || v2UploadRef.current'
+        '(isStl && IP_UPLOAD_V2_ENABLED) || v2UploadRef.current'
     ),
     'Expected one sticky V2 branch',
   );
@@ -208,7 +208,7 @@ test('STL admission requires V2 and cannot fall back to legacy upload', async ()
   const source = await readFile(new URL('../app/upload-ip/page.js', import.meta.url), 'utf8');
   const handler = source.slice(source.indexOf('const handleSubmit ='));
   const guard = 'if (!isImage && !(isStl && IP_UPLOAD_V2_ENABLED))';
-  const v2 = 'if (IP_UPLOAD_V2_ENABLED || v2UploadRef.current)';
+  const v2 = 'if ((isStl && IP_UPLOAD_V2_ENABLED) || v2UploadRef.current)';
   const noFallback = 'if (isStl && !v2TokenizationRequest)';
   const legacy = 'let ipfsHash;';
   for (const marker of [guard, v2, noFallback, legacy]) {
