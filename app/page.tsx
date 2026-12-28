@@ -390,7 +390,14 @@ const moneyCards = [
       'A youth soccer club gives every player a trading card and a store link to text to family and friends.',
       'An animal shelter sells mugs and tote bags that carry its mission into the community.',
     ],
-    bullets: ['Custom products with your logo or mission', 'Open year-round, shared with one link', 'No inventory, no upfront cost, no shipping'],
+    bullets: [
+      'Your own Aisle for your cause, open all year',
+      'Design editor to put your logo or art on 600+ products',
+      'Print-on-demand fulfillment, with no inventory to buy or ship',
+      'Shareable links and QR codes for events, programs, and posts',
+      'Sales tracking by campaign, team, or program',
+      'Automatic payouts so every sale supports the cause you choose',
+    ],
     ctas: [
       { label: 'Fund Your School', href: '/industries/education' },
       { label: 'Nonprofits', href: '/industries/non-profits' },
@@ -410,7 +417,14 @@ const moneyCards = [
       'Someone opening a pizza shop in their hometown invites neighbors to back the build-out, and backers share in the shop revenue.',
       'An indie game studio funds its next release with fans who share in its sales.',
     ],
-    bullets: ['Create a funding pool and set the split before you raise a dollar', 'Collect money from your backers', 'Send each backer their share automatically as money comes in'],
+    bullets: [
+      'Create a funding pool and set the split before you raise a dollar',
+      'Collect money from your backers in one place',
+      'Send each backer their share automatically as money comes in',
+      'A live progress tracker your backers can follow',
+      'Your own Aisle and merch to reward the people who back you',
+      'A time-stamped record of every split and agreement',
+    ],
     ctas: [
       { label: 'Set Up Revenue Sharing', href: '/revenue-tokenization' },
       { label: 'See Projects Seeking Backers', href: '/tokenized-funds' },
@@ -437,9 +451,7 @@ const moneyCards = [
       'IP library to store, authenticate, and manage your work',
       'Print-on-demand fulfillment, with no inventory to buy or ship',
       'Authentication and tokenization for proof of origin and revenue sharing',
-      'Automatic splits and payouts for your team and collaborators',
-      'Promotions, sales, and earnings dashboards',
-      'Revenue Products and funding pools to put your money to work',
+      'Splits, payouts, and earnings dashboards, plus Revenue Products to put your money to work',
     ],
     ctas: [
       { label: 'Get Your Own Aisle', href: '/login' },
