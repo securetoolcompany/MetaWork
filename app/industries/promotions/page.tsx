@@ -79,11 +79,11 @@ const tracks: Track[] = [
   {
     id: 'keeps-earning',
     tag: 'TRACK_05: EVENTS_THAT_KEEP_EARNING',
-    title: 'The Event Keeps Earning After It’s Over',
+    title: 'The Event Keeps Earning After Itâ€™s Over',
     icon: DollarSign,
-    body: 'Most promotions earn until the final bell. With MetaWork, the events you’ve already produced can keep paying. License highlight clips, and see what each past event is still earning in one place.',
+    body: 'Most promotions earn until the final bell. With MetaWork, the events youâ€™ve already produced can keep paying. License highlight clips, and see what each past event is still earning in one place.',
     goals: [
-      'Generate income from events you’ve already produced, with no extra work.',
+      'Generate income from events youâ€™ve already produced, with no extra work.',
       'Build a revenue catalog that grows with every event you run.',
       'Turn your archive of past events into ongoing income.',
     ],

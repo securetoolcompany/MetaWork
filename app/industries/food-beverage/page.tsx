@@ -41,7 +41,7 @@ const tracks: Track[] = [
     tag: 'TRACK_03: INDEPENDENT_CAFE',
     title: 'Community-Backed Growth',
     icon: Coffee,
-    body: 'Ready for location #2? Don’t give up 40% of your business to an angel investor. Your regulars already believe in you, and they’re your neighbors, so they’ll buy their coffee from you instead of a chain. Explore optional community support for your next build-out, set up with clear terms. Funding structures involve legal and regulatory requirements, so weâ€™ll work through them with you.',
+    body: 'Ready for location #2? Donâ€™t give up 40% of your business to an angel investor. Your regulars already believe in you, and theyâ€™re your neighbors, so theyâ€™ll buy their coffee from you instead of a chain. Explore optional community support for your next build-out, set up with clear terms. Funding structures involve legal and regulatory requirements, so weâ€™ll work through them with you.',
     goals: [
       'Raise capital for equipment and leases without predatory terms.',
       'Retain operational control.',
