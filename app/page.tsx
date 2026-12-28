@@ -428,7 +428,7 @@ const moneyCards = [
     ],
     ctas: [
       { label: 'Set Up Revenue Sharing', href: '/revenue-tokenization' },
-      { label: 'See Projects Seeking Backers', href: '/tokenized-funds' },
+      { label: 'Ask About Funding', href: 'mailto:scott.holbrook@metawork.tools?subject=Funding%20Tools%20Inquiry' },
     ],
     color: 'text-emerald-400',
     background: 'bg-emerald-500/10',
