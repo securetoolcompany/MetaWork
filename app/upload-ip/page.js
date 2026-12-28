@@ -610,7 +610,7 @@ function UploadIPInner() {
     try {
       let v2TokenizationRequest = null;
 
-      if (IP_UPLOAD_V2_ENABLED || v2UploadRef.current) {
+      if ((isStl && IP_UPLOAD_V2_ENABLED) || v2UploadRef.current) {
         let operation = v2UploadRef.current;
 
         if (
