@@ -424,15 +424,23 @@ const moneyCards = [
     id: 'business-toolkit',
     icon: Briefcase,
     eyebrow: 'Business Toolkit',
-    title: 'Everything an entrepreneur needs to sell, in one place.',
-    body: 'Find the products and the art, open your online store, and let us handle the production and shipping. Then manage and grow what you earn.',
-    groups: [
-      { label: 'Make money', text: 'Source from 600+ products and original art, open your own Aisle, and we make and ship every order.' },
-      { label: 'Manage money', text: 'Track sales, earnings, and splits, and send automatic payouts to your team.' },
-      { label: 'Invest money', text: 'Back other people\u2019s projects or put earnings into Revenue Products, and track your share of what they earn.' },
+    title: 'Everything you need to start selling today.',
+    body: 'Find the products and the art, open your own online store, and let us handle production and shipping. Then track, split, and grow what you earn, all from one dashboard.',
+    examples: [
+      'A tattoo artist uploads her flash designs to her IP library, puts them on hoodies and prints in the design editor, and opens her own Aisle the same night.',
+      'A local coffee roaster picks mugs and tees from 600+ products, adds her logo, and sells them online and at the register while we print and ship every order.',
+      'A two-person band authenticates its album art, splits every sale between members automatically, and watches earnings come in on one dashboard.',
     ],
-    soon: 'Coming soon: AI prospecting, an email writer, and a simple CRM.',
-    bullets: [],
+    bullets: [
+      'Your own Aisle: a branded online store with one link to share',
+      'Design editor to put your art on 600+ products',
+      'IP library to store, authenticate, and manage your work',
+      'Print-on-demand fulfillment, with no inventory to buy or ship',
+      'Authentication and tokenization for proof of origin and revenue sharing',
+      'Automatic splits and payouts for your team and collaborators',
+      'Promotions, sales, and earnings dashboards',
+      'Revenue Products and funding pools to put your money to work',
+    ],
     ctas: [
       { label: 'Get Your Own Aisle', href: '/login' },
       { label: 'Browse the Catalog', href: '/catalog' },
@@ -472,9 +480,7 @@ function MoneyEngines() {
           {moneyCards.map((card) => {
             const Icon = card.icon;
             const examples = 'examples' in card ? card.examples : [];
-            const groups = 'groups' in card ? card.groups : [];
             const note = 'note' in card ? card.note : undefined;
-            const soon = 'soon' in card ? card.soon : undefined;
 
             return (
               <div
@@ -508,20 +514,6 @@ function MoneyEngines() {
                   </div>
                 )}
 
-                {groups.length > 0 && (
-                  <div className="mt-5 space-y-3">
-                    {groups.map((g) => (
-                      <div
-                        key={g.label}
-                        className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4"
-                      >
-                        <p className={`text-sm font-semibold ${card.color}`}>{g.label}</p>
-                        <p className="mt-1 text-sm leading-6 text-zinc-300">{g.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
                 {card.bullets.length > 0 && (
                   <ul className="mt-5 space-y-2">
                     {card.bullets.map((b) => (
@@ -531,12 +523,6 @@ function MoneyEngines() {
                       </li>
                     ))}
                   </ul>
-                )}
-
-                {soon && (
-                  <p className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-xs leading-5 text-amber-300">
-                    {soon}
-                  </p>
                 )}
 
                 <div className="mt-6 flex flex-1 flex-col justify-end gap-3">
