@@ -429,7 +429,6 @@ const moneyCards = [
       { label: 'Set Up Revenue Sharing', href: '/revenue-tokenization' },
       { label: 'See Projects Seeking Backers', href: '/tokenized-funds' },
     ],
-    note: 'Backing involves risk. Returns are not guaranteed, and some opportunities may not be available in every location.',
     color: 'text-emerald-400',
     background: 'bg-emerald-500/10',
     border: 'hover:border-emerald-400/60',
@@ -492,7 +491,6 @@ function MoneyEngines() {
           {moneyCards.map((card) => {
             const Icon = card.icon;
             const examples = 'examples' in card ? card.examples : [];
-            const note = 'note' in card ? card.note : undefined;
 
             return (
               <div
@@ -553,8 +551,6 @@ function MoneyEngines() {
                     </Link>
                   ))}
                 </div>
-
-                {note && <p className="mt-4 text-xs leading-5 text-zinc-500">{note}</p>}
               </div>
             );
           })}
