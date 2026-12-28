@@ -45,6 +45,12 @@ import {
   Landmark,
   ClipboardList,
   Upload,
+  Trophy,
+  Camera,
+  Gamepad2,
+  Paintbrush,
+  Users,
+  Megaphone,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -179,24 +185,63 @@ const industriesMenuItem = {
   href: '/industries',
   subItems: [
     {
-      icon: Swords,
-      label: 'Fighters',
-      href: '/industries/fighters',
+      icon: Palette,
+      label: 'Creators & Artists',
+      href: '/industries/creators',
+      subItems: [
+        {
+          icon: Landmark,
+          label: 'Muralists',
+          href: '/industries/muralists',
+        },
+        {
+          icon: Music,
+          label: 'Musicians',
+          href: '/industries/musicians',
+        },
+        {
+          icon: Paintbrush,
+          label: 'Illustrators',
+          href: '/industries/illustrators',
+        },
+        {
+          icon: Camera,
+          label: 'Photographers',
+          href: '/industries/photographers',
+        },
+        {
+          icon: Gamepad2,
+          label: 'Game Studios',
+          href: '/industries/game-studios',
+        },
+      ],
     },
     {
-      icon: Zap,
-      label: 'Extreme Athletes',
-      href: '/industries/extreme-athletes',
-    },
-    {
-      icon: Dumbbell,
-      label: 'Gyms & Fitness',
-      href: '/industries/gyms-fitness',
-    },
-    {
-      icon: Music,
-      label: 'Musicians',
-      href: '/industries/musicians',
+      icon: Trophy,
+      label: 'Athletes',
+      href: '/industries/athletes',
+      subItems: [
+        {
+          icon: Swords,
+          label: 'Fighters',
+          href: '/industries/fighters',
+        },
+        {
+          icon: Zap,
+          label: 'Extreme Athletes',
+          href: '/industries/extreme-athletes',
+        },
+        {
+          icon: GraduationCap,
+          label: 'Student Athletes',
+          href: '/industries/student-athletes',
+        },
+        {
+          icon: Megaphone,
+          label: 'Event Promoters',
+          href: '/industries/promotions',
+        },
+      ],
     },
     {
       icon: Star,
@@ -204,39 +249,58 @@ const industriesMenuItem = {
       href: '/industries/influencers',
     },
     {
-      icon: Palette,
-      label: 'Creators & IP',
-      href: '/industries/creators',
+      icon: Store,
+      label: 'Local Businesses',
+      href: '/industries/local-businesses',
+      subItems: [
+        {
+          icon: Dumbbell,
+          label: 'Gyms & Martial Arts',
+          href: '/industries/gyms-fitness',
+        },
+        {
+          icon: ShoppingCart,
+          label: 'Retailers & Game Stores',
+          href: '/industries/retailers',
+        },
+        {
+          icon: Coffee,
+          label: 'Food & Beverage',
+          href: '/industries/food-beverage',
+        },
+        {
+          icon: Sparkles,
+          label: 'Beauty & Personal Care',
+          href: '/industries/beauty-personal-care',
+        },
+        {
+          icon: Gift,
+          label: 'Gifts & Promo (B2B)',
+          href: '/industries/gifts-promo',
+        },
+      ],
     },
     {
       icon: GraduationCap,
-      label: 'Education',
+      label: 'Schools & Clubs',
       href: '/industries/education',
+      subItems: [
+        {
+          icon: GraduationCap,
+          label: 'Secondary Education',
+          href: '/industries/education/secondary-education',
+        },
+        {
+          icon: Users,
+          label: 'Clubs & Teams',
+          href: '/industries/education/clubs-teams',
+        },
+      ],
     },
     {
       icon: HeartHandshake,
       label: 'Non-Profits',
       href: '/industries/non-profits',
-    },
-    {
-      icon: Coffee,
-      label: 'Food & Beverage',
-      href: '/industries/food-beverage',
-    },
-    {
-      icon: Sparkles,
-      label: 'Beauty & Personal Care',
-      href: '/industries/beauty-personal-care',
-    },
-    {
-      icon: ShoppingCart,
-      label: 'Retailers & LGS',
-      href: '/industries/retailers',
-    },
-    {
-      icon: Gift,
-      label: 'B2B & Promo',
-      href: '/industries/gifts-promo',
     },
   ],
 };
@@ -351,6 +415,104 @@ function matchesHref(href, pathname, searchParams) {
   });
 }
 
+function SubGroup({ sub, pathname, searchParams, onNavigate }) {
+  const isExact = matchesHref(sub.href, pathname, searchParams);
+  const isChildActive = Boolean(
+    sub.subItems?.some((child) =>
+      matchesHref(child.href, pathname, searchParams)
+    )
+  );
+  const isActive = isExact || isChildActive;
+  const [isOpen, setIsOpen] = useState(isActive);
+  const SubIcon = sub.icon;
+
+  useEffect(() => {
+    if (isActive) {
+      setIsOpen(true);
+    }
+  }, [isActive, pathname]);
+
+  return (
+    <div className="space-y-1">
+      <div
+        className={cn(
+          'flex w-full items-center justify-between rounded-lg border pr-1 text-xs font-semibold transition-colors',
+          isActive
+            ? 'border-blue-500/20 bg-blue-500/5 text-slate-200'
+            : 'border-transparent text-slate-400 hover:bg-white/5 hover:text-slate-200'
+        )}
+      >
+        <Link
+          href={sub.href}
+          onClick={() => {
+            setIsOpen(true);
+            onNavigate?.();
+          }}
+          aria-current={isExact ? 'page' : undefined}
+          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
+        >
+          {SubIcon && (
+            <SubIcon
+              className={cn(
+                'h-3.5 w-3.5 shrink-0',
+                isActive ? 'text-blue-400' : 'text-slate-500'
+              )}
+              aria-hidden="true"
+            />
+          )}
+
+          <span className={isExact ? 'font-bold' : ''}>{sub.label}</span>
+        </Link>
+
+        <button
+          type="button"
+          aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${sub.label}`}
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((open) => !open)}
+          className="rounded-md p-1.5 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        >
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 text-slate-500 transition-transform',
+              isOpen && 'rotate-180'
+            )}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+
+      {isOpen && (
+        <div className="ml-4 space-y-0.5 border-l border-zinc-800 pl-3">
+          {sub.subItems.map((child) => {
+            const isChildPage = matchesHref(
+              child.href,
+              pathname,
+              searchParams
+            );
+
+            return (
+              <Link
+                key={child.href}
+                href={child.href}
+                onClick={() => onNavigate?.()}
+                aria-current={isChildPage ? 'page' : undefined}
+                className={cn(
+                  'block rounded-md border px-2.5 py-1.5 text-[11px] transition-colors',
+                  isChildPage
+                    ? 'border-blue-500/20 bg-blue-500/10 font-semibold text-blue-400'
+                    : 'border-transparent font-normal text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                )}
+              >
+                {child.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NavItem({
   item,
   pathname,
@@ -364,8 +526,12 @@ function NavItem({
   );
 
   const isChildActive = Boolean(
-    item.subItems?.some((sub) =>
-      matchesHref(sub.href, pathname, searchParams)
+    item.subItems?.some(
+      (sub) =>
+        matchesHref(sub.href, pathname, searchParams) ||
+        sub.subItems?.some((child) =>
+          matchesHref(child.href, pathname, searchParams)
+        )
     )
   );
 
@@ -431,6 +597,18 @@ function NavItem({
         {isOpen && (
           <div className="ml-5 mt-1 space-y-1 border-l border-zinc-800 pl-4 pr-1">
             {item.subItems.map((sub) => {
+              if (sub.subItems?.length) {
+                return (
+                  <SubGroup
+                    key={sub.href}
+                    sub={sub}
+                    pathname={pathname}
+                    searchParams={searchParams}
+                    onNavigate={onNavigate}
+                  />
+                );
+              }
+
               const isSubActive = matchesHref(
                 sub.href,
                 pathname,

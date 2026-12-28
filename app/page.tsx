@@ -32,7 +32,9 @@ import {
   Dumbbell,
   Lock,
   EyeOff,
-  BadgeCheck
+  BadgeCheck,
+  Users,
+  Briefcase,
 } from 'lucide-react';
 
 const paths = [
@@ -376,6 +378,191 @@ function PathSection({
   );
 }
 
+const moneyCards = [
+  {
+    id: 'fundraising',
+    icon: Heart,
+    eyebrow: 'Fundraising Tools',
+    title: 'Raise money without a garage full of unsold shirts.',
+    body: 'Turn school spirit and community causes into custom merchandise with no upfront cost and nothing to stock. Share one link, and every order is printed and shipped straight to the buyer.',
+    examples: [
+      'A high school band designs a spirit tee, shares one link with parents, and earns on every order, with no boxes in the band room.',
+      'A youth soccer club sells team hoodies all season, and each family orders its own size and gets it shipped home.',
+      'A neighborhood cleanup group puts its logo on tote bags for a one-week campaign and ends with a clear total raised.',
+    ],
+    bullets: [
+      'Launch a campaign page with one shareable link',
+      'Zero upfront cost and no inventory to store or ship',
+      'Design editor for logos, mascots, and student artwork',
+      'Shirts, hoodies, hats, and totes printed and shipped to each buyer',
+      'Choose the markup that goes to your cause',
+      'Split proceeds between the school, club, and organizers',
+      'Track orders and money raised in real time',
+    ],
+    ctas: [
+      { label: 'Fund Your School', href: '/industries/education' },
+      { label: 'Nonprofits', href: '/industries/non-profits' },
+    ],
+    color: 'text-rose-400',
+    background: 'bg-rose-500/10',
+    border: 'hover:border-rose-400/60',
+  },
+  {
+    id: 'community-funding',
+    icon: HandCoins,
+    eyebrow: 'Funding Tools',
+    title: 'Tools to raise money from backers, and share the winnings.',
+    body: 'Need a bankroll or startup money? Set up a funding pool, collect money from people who believe in you, and share what you earn with them on the terms you set up front.',
+    examples: [
+      'An advantage poker player opens a bankroll pool. Backers put money in, and when the player wins, the winnings are shared with backers by the agreed split.',
+      'Someone opening a pizza shop in their hometown invites neighbors to back the build-out, and backers share in the shop revenue.',
+      'An indie game studio funds its next release with fans who share in its sales.',
+    ],
+    bullets: [
+      'Create a funding pool and set the split before you raise a dollar',
+      'Collect money from your backers in one place',
+      'Send each backer their share automatically as money comes in',
+      'A live progress tracker your backers can follow',
+      'Your own Aisle and merch to reward the people who back you',
+      'A time-stamped record of every split and agreement',
+    ],
+    ctas: [
+      { label: 'Set Up Revenue Sharing', href: '/revenue-tokenization' },
+      { label: 'Ask About Funding', href: 'mailto:scott.holbrook@metawork.tools?subject=Funding%20Tools%20Inquiry' },
+    ],
+    color: 'text-emerald-400',
+    background: 'bg-emerald-500/10',
+    border: 'hover:border-emerald-400/60',
+  },
+  {
+    id: 'business-toolkit',
+    icon: Briefcase,
+    eyebrow: 'Business Toolkit',
+    title: 'Everything you need to start selling today.',
+    body: 'Find the products and the art, open your own online store, and let us handle production and shipping. Then track, split, and grow what you earn, all from one dashboard.',
+    examples: [
+      'A tattoo artist uploads her flash designs to her IP library, puts them on hoodies and prints in the design editor, and opens her own Aisle the same night.',
+      'A local coffee roaster picks mugs and tees from 600+ products, adds her logo, and sells them online and at the register while we print and ship every order.',
+      'A two-person band authenticates its album art, splits every sale between members automatically, and watches earnings come in on one dashboard.',
+    ],
+    bullets: [
+      'Your own Aisle: a branded online store with one link to share',
+      'Design editor to put your art on 600+ products',
+      'IP library to store, authenticate, and manage your work',
+      'Print-on-demand fulfillment, with no inventory to buy or ship',
+      'Promotions and marketing tools to bring in customers',
+      'Sales and earnings dashboards in one place',
+      'Revenue Products to put your money to work',
+      'Authentication and tokenization to protect and prove ownership',
+    ],
+    ctas: [
+      { label: 'Get Your Own Aisle', href: '/login' },
+      { label: 'Browse the Catalog', href: '/catalog' },
+    ],
+    color: 'text-blue-400',
+    background: 'bg-blue-500/10',
+    border: 'hover:border-blue-400/60',
+  },
+] as const;
+
+function MoneyEngines() {
+  return (
+    <section
+      id="ways-to-earn"
+      aria-labelledby="ways-heading"
+      className="scroll-mt-6 border-b border-zinc-800/70 bg-zinc-900/20"
+    >
+      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+        <div className="mb-10 max-w-3xl">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">
+            What you can do
+          </p>
+          <h2
+            id="ways-heading"
+            className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl"
+          >
+            Three toolsets for the way you make money.
+          </h2>
+          <p className="mt-4 leading-7 text-zinc-400">
+            Tools to raise money for a cause, tools to fund your next big thing
+            with backers who share the upside, and tools to run your whole
+            business from one place.
+          </p>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {moneyCards.map((card) => {
+            const Icon = card.icon;
+            const examples = 'examples' in card ? card.examples : [];
+
+            return (
+              <div
+                key={card.id}
+                id={card.id}
+                className={`flex h-full scroll-mt-6 flex-col rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors ${card.border}`}
+              >
+                <div className="mb-5 flex items-center gap-3">
+                  <span className={`rounded-xl p-3 ${card.background} ${card.color}`}>
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                  <span className={`text-sm font-semibold uppercase tracking-[0.2em] ${card.color}`}>
+                    {card.eyebrow}
+                  </span>
+                </div>
+
+                <h3 className="text-2xl font-bold leading-tight tracking-tight">{card.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-zinc-400">{card.body}</p>
+
+                {examples.length > 0 && (
+                  <div className="mt-5 space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Picture this</p>
+                    {examples.map((e) => (
+                      <p
+                        key={e}
+                        className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4 text-sm leading-6 text-zinc-300"
+                      >
+                        {e}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {card.bullets.length > 0 && (
+                  <ul className="mt-5 space-y-2">
+                    {card.bullets.map((b) => (
+                      <li key={b} className="flex items-start gap-3 text-sm leading-6 text-zinc-300">
+                        <Check className={`mt-1 h-4 w-4 shrink-0 ${card.color}`} aria-hidden="true" />
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="mt-6 flex flex-1 flex-col justify-end gap-3">
+                  {card.ctas.map((cta, i) => (
+                    <Link
+                      key={cta.href}
+                      href={cta.href}
+                      className={
+                        i === 0
+                          ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400'
+                          : 'inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400'
+                      }
+                    >
+                      {cta.label}
+                      {i === 0 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function WelcomePage() {
   const [activePath, setActivePath] = useState<PathId>('create');
 
@@ -464,6 +651,8 @@ export default function WelcomePage() {
           </div>
         </div>
       </section>
+
+      <MoneyEngines />
 
       {/* 1. CREATE & SELL */}
       <PathSection
