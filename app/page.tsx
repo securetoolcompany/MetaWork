@@ -32,7 +32,9 @@ import {
   Dumbbell,
   Lock,
   EyeOff,
-  BadgeCheck
+  BadgeCheck,
+  Users,
+  Briefcase,
 } from 'lucide-react';
 
 const paths = [
@@ -376,6 +378,194 @@ function PathSection({
   );
 }
 
+const moneyCards = [
+  {
+    id: 'fundraising',
+    icon: Heart,
+    eyebrow: 'Fundraising Tools',
+    title: 'Raise money without a garage full of unsold shirts.',
+    body: 'Schools, teams, clubs, and causes design custom products, open an always-on store, and keep the money. We make and ship every order, so there is no inventory and no upfront cost.',
+    examples: [
+      'A middle school band sells hoodies designed by its own students all year, not just during one fundraiser week.',
+      'A youth soccer club gives every player a trading card and a store link to text to family and friends.',
+      'An animal shelter sells mugs and tote bags that carry its mission into the community.',
+    ],
+    bullets: ['Custom products with your logo or mission', 'Open year-round, shared with one link', 'No inventory, no upfront cost, no shipping'],
+    ctas: [
+      { label: 'Fund Your School', href: '/industries/education' },
+      { label: 'Nonprofits', href: '/industries/non-profits' },
+    ],
+    color: 'text-rose-400',
+    background: 'bg-rose-500/10',
+    border: 'hover:border-rose-400/60',
+  },
+  {
+    id: 'community-funding',
+    icon: HandCoins,
+    eyebrow: 'Funding Tools',
+    title: 'Tools to raise money from backers, and share the winnings.',
+    body: 'Need a bankroll or startup money? Set up a funding pool, collect money from people who believe in you, and share what you earn with them on the terms you set up front.',
+    examples: [
+      'An advantage poker player opens a bankroll pool. Backers put money in, and when the player wins, the winnings are shared with backers by the agreed split.',
+      'Someone opening a pizza shop in their hometown invites neighbors to back the build-out, and backers share in the shop revenue.',
+      'An indie game studio funds its next release with fans who share in its sales.',
+    ],
+    bullets: ['Create a funding pool and set the split before you raise a dollar', 'Collect money from your backers', 'Send each backer their share automatically as money comes in'],
+    ctas: [
+      { label: 'Set Up Revenue Sharing', href: '/revenue-tokenization' },
+      { label: 'See Projects Seeking Backers', href: '/tokenized-funds' },
+    ],
+    note: 'Backing involves risk. Returns are not guaranteed, and some opportunities may not be available in every location.',
+    color: 'text-emerald-400',
+    background: 'bg-emerald-500/10',
+    border: 'hover:border-emerald-400/60',
+  },
+  {
+    id: 'business-toolkit',
+    icon: Briefcase,
+    eyebrow: 'Business Toolkit',
+    title: 'Everything an entrepreneur needs to sell, in one place.',
+    body: 'Find the products and the art, open your online store, and let us handle the production and shipping. Then manage and grow what you earn.',
+    groups: [
+      { label: 'Make money', text: 'Source from 600+ products and original art, open your own Aisle, and we make and ship every order.' },
+      { label: 'Manage money', text: 'Track sales, earnings, and splits, and send automatic payouts to your team.' },
+      { label: 'Invest money', text: 'Back other people\u2019s projects or put earnings into Revenue Products, and track your share of what they earn.' },
+    ],
+    soon: 'Coming soon: AI prospecting, an email writer, and a simple CRM.',
+    bullets: [],
+    ctas: [
+      { label: 'Get Your Own Aisle', href: '/login' },
+      { label: 'Browse the Catalog', href: '/catalog' },
+    ],
+    color: 'text-blue-400',
+    background: 'bg-blue-500/10',
+    border: 'hover:border-blue-400/60',
+  },
+] as const;
+
+function MoneyEngines() {
+  return (
+    <section
+      id="ways-to-earn"
+      aria-labelledby="ways-heading"
+      className="scroll-mt-6 border-b border-zinc-800/70 bg-zinc-900/20"
+    >
+      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+        <div className="mb-10 max-w-3xl">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">
+            What you can do
+          </p>
+          <h2
+            id="ways-heading"
+            className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl"
+          >
+            Three toolsets for the way you make money.
+          </h2>
+          <p className="mt-4 leading-7 text-zinc-400">
+            Tools to raise money for a cause, tools to fund your next big thing
+            with backers who share the upside, and tools to run your whole
+            business from one place.
+          </p>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {moneyCards.map((card) => {
+            const Icon = card.icon;
+            const examples = 'examples' in card ? card.examples : [];
+            const groups = 'groups' in card ? card.groups : [];
+            const note = 'note' in card ? card.note : undefined;
+            const soon = 'soon' in card ? card.soon : undefined;
+
+            return (
+              <div
+                key={card.id}
+                id={card.id}
+                className={`flex h-full scroll-mt-6 flex-col rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 transition-colors ${card.border}`}
+              >
+                <div className="mb-5 flex items-center gap-3">
+                  <span className={`rounded-xl p-3 ${card.background} ${card.color}`}>
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                  <span className={`text-sm font-semibold uppercase tracking-[0.2em] ${card.color}`}>
+                    {card.eyebrow}
+                  </span>
+                </div>
+
+                <h3 className="text-2xl font-bold leading-tight tracking-tight">{card.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-zinc-400">{card.body}</p>
+
+                {examples.length > 0 && (
+                  <div className="mt-5 space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Picture this</p>
+                    {examples.map((e) => (
+                      <p
+                        key={e}
+                        className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4 text-sm leading-6 text-zinc-300"
+                      >
+                        {e}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {groups.length > 0 && (
+                  <div className="mt-5 space-y-3">
+                    {groups.map((g) => (
+                      <div
+                        key={g.label}
+                        className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4"
+                      >
+                        <p className={`text-sm font-semibold ${card.color}`}>{g.label}</p>
+                        <p className="mt-1 text-sm leading-6 text-zinc-300">{g.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {card.bullets.length > 0 && (
+                  <ul className="mt-5 space-y-2">
+                    {card.bullets.map((b) => (
+                      <li key={b} className="flex items-start gap-3 text-sm leading-6 text-zinc-300">
+                        <Check className={`mt-1 h-4 w-4 shrink-0 ${card.color}`} aria-hidden="true" />
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {soon && (
+                  <p className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-xs leading-5 text-amber-300">
+                    {soon}
+                  </p>
+                )}
+
+                <div className="mt-6 flex flex-1 flex-col justify-end gap-3">
+                  {card.ctas.map((cta, i) => (
+                    <Link
+                      key={cta.href}
+                      href={cta.href}
+                      className={
+                        i === 0
+                          ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400'
+                          : 'inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400'
+                      }
+                    >
+                      {cta.label}
+                      {i === 0 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                    </Link>
+                  ))}
+                </div>
+
+                {note && <p className="mt-4 text-xs leading-5 text-zinc-500">{note}</p>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function WelcomePage() {
   const [activePath, setActivePath] = useState<PathId>('create');
 
@@ -464,6 +654,8 @@ export default function WelcomePage() {
           </div>
         </div>
       </section>
+
+      <MoneyEngines />
 
       {/* 1. CREATE & SELL */}
       <PathSection
