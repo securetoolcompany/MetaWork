@@ -454,6 +454,23 @@ export default function ProductDetailDialog({
             </div>
           )}
 
+          {productDescription && (
+
+            <div data-testid="product-description" className="space-y-2">
+
+              <h3 className="font-bold text-lg">Description</h3>
+
+              <p className="text-gray-300 leading-relaxed whitespace-pre-line">
+
+                {productDescription}
+
+              </p>
+
+            </div>
+
+          )}
+
+
           <ShareButton
             url={`${typeof window !== 'undefined' ? window.location.origin : ''}/products/${product?.id}`}
             title={`Buy ${productName}`}

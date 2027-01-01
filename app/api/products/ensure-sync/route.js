@@ -160,7 +160,21 @@ export async function POST(request) {
       syncResult?.mockupUrl ||
       null;
 
-    const variantMappings = syncResult?.variantMappings || [];
+    const canonicalVariantIds = new Set(
+      (leasedProductDoc.variants || []).map((variant) =>
+        String(
+          variant?.catalogVariantId ??
+            variant?.printful_id ??
+            variant?.variantId ??
+            variant?.variant_id ??
+            variant?.id
+        )
+      )
+    );
+
+    const variantMappings = (syncResult?.variantMappings || []).filter(
+      (mapping) => canonicalVariantIds.has(String(mapping.variant_id))
+    );
 
     const allowedCatalogVariantIds = new Set(
       variantMappings.map((mapping) => String(mapping.variant_id))

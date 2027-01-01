@@ -23,6 +23,9 @@ const mockReviews = [
   { id: 4, author: 'Alex K.', rating: 5, date: '2024-01-08', comment: 'Fast shipping and excellent customer service. Love the design!', verified: false },
 ];
 
+const pickVariants = (p) =>
+  p?.variants?.length ? p.variants : p?.variations?.length ? p.variations : [];
+
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -52,12 +55,7 @@ export default function ProductDetailPage() {
           fetch(`/api/products/${productId}`, { method: 'POST' }).catch(() => {});  // Fire-and-forget: increment viewCount in DB
           setProduct(data.product);
 
-          const loadedVariants =
-            data.product?.variations?.length
-              ? data.product.variations
-              : data.product?.variants?.length
-                ? data.product.variants
-                : data.product?.baseProduct?.variants || [];
+          const loadedVariants = pickVariants(data.product);
 
           const firstVariant = loadedVariants[0];
 
@@ -133,12 +131,7 @@ export default function ProductDetailPage() {
     }
   };
 
-  const productVariants =
-  product?.variations?.length
-    ? product.variations
-    : product?.variants?.length
-      ? product.variants
-      : product?.baseProduct?.variants || [];
+  const productVariants = pickVariants(product);
 
 const getVariantSize = (variant) =>
   variant?.attributes?.pa_size ?? variant?.size ?? null;
