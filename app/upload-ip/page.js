@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { Upload, Info, Globe, Lock, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast, Toaster } from 'sonner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useWallet } from '@/lib/WalletContext';
 import { useAuth } from '@/lib/AuthContext';
@@ -52,6 +52,7 @@ export default function UploadIPPage() {
   return (
     <Suspense fallback={null}>
       <UploadIPInner />
+      <Toaster position="top-center" richColors />
     </Suspense>
   );
 }
