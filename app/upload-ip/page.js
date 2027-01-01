@@ -932,6 +932,13 @@ function UploadIPInner() {
         }),
       });
       const mbrJson = await mbrRes.json();
+      if (mbrJson?.code === 'INSUFFICIENT_ALGO_BALANCE') {
+        // Rejected before claim or broadcast: nothing was paid, so the saved pointer is safe to clear.
+        localStorage.removeItem(resumeKey);
+        toast.dismiss(toastId);
+        showInsufficientAlgoToast(mbrJson);
+        return;
+      }
       if (!mbrRes.ok || mbrJson.status !== 'confirmed') {
         throw new Error('Funding is unresolved. Submit again to check status without signing.');
       }
