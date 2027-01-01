@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import algosdk from 'algosdk';
 import nacl from 'tweetnacl';
+import { MIN_TXN_FEE, readAlgoBalance, insufficientAlgoBody } from '../lib/algo-balance.js';
 
 const routeSource = readFileSync(
   new URL('../app/api/ip/pool-funding/route.js', import.meta.url),
@@ -43,7 +44,7 @@ function corruptSignature(signedBytes) {
   return bytes;
 }
 
-function setup(expected, { authAddr } = {}) {
+function setup(expected, { authAddr, account } = {}) {
   const calls = { claims: 0, broadcasts: 0, lookups: 0 };
   let sent = false;
   const attempt = {
@@ -86,7 +87,7 @@ function setup(expected, { authAddr } = {}) {
         accountInformation: address => ({
           do: async () => {
             assert.equal(address, sender.addr.toString());
-            return authAddr ? { authAddr } : {};
+            return account ?? (authAddr ? { authAddr } : {});
           },
         }),
         sendRawTransaction: bytes => ({
@@ -100,6 +101,7 @@ function setup(expected, { authAddr } = {}) {
     },
     // Spies at the side-effect boundary. The existing Mongo test covers
     // the real atomic claim; this test checks what can reach that boundary.
+    MIN_TXN_FEE, readAlgoBalance, insufficientAlgoBody,
     claimIpFunding: async ({ txid, broadcast }) => {
       calls.claims++;
       assert.equal(txid, expected.txID());
@@ -116,6 +118,7 @@ function setup(expected, { authAddr } = {}) {
 
   return {
     calls,
+    attempt,
     submit: bytes => POST(new Request('http://localhost/api/ip/pool-funding', {
       method: 'POST',
       headers: { Authorization: 'Bearer offline-fixture' },
@@ -264,4 +267,26 @@ test('GET recovers the original receipt without broadcasting', async () => {
   }
 
   assert.deepEqual(calls, { lookups: 1, writes: 1, claims: 0, broadcasts: 0 });
+});
+
+test('insufficient spendable ALGO returns the shared code and never claims or broadcasts', async () => {
+  const expected = payment(); // 250000 + 1000 fee + 300000 min balance = 551000
+  const { submit, calls, attempt } = setup(expected, { account: { amount: 379_814, 'min-balance': 300_000 } });
+  const response = await submit(expected.signTxn(sender.sk));
+  assert.equal(response.status, 409);
+  assert.equal(response.body.code, 'INSUFFICIENT_ALGO_BALANCE');
+  assert.equal(response.body.requiredMicroAlgos, 551_000);
+  assert.equal(response.body.shortfallMicroAlgos, 171_186);
+  assert.match(response.body.error, /Add at least 0\.172 ALGO/);
+  assert.equal(attempt.status, 'awaiting_signature');
+  assert.deepEqual(calls, { claims: 0, broadcasts: 0, lookups: 0 });
+});
+
+test('sufficient spendable ALGO behaves exactly as before', async () => {
+  const expected = payment();
+  const { submit, calls } = setup(expected, { account: { amount: 1_000_000, minBalance: 100_000 } });
+  const response = await submit(expected.signTxn(sender.sk));
+  assert.equal(response.status, 200);
+  assert.equal(response.body.mbrPaymentTxId, expected.txID());
+  assert.deepEqual(calls, { claims: 1, broadcasts: 1, lookups: 1 });
 });

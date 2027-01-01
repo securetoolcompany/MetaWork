@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { MIN_TXN_FEE, NEW_ASSET_MBR, readAlgoBalance, insufficientAlgoBody } from '../lib/algo-balance.js';
 
 const routeSource = readFileSync(
   new URL('../app/api/ip/revenue-tokenization/route.js', import.meta.url),
@@ -75,6 +76,15 @@ function harness(options = {}) {
       };
     },
     getUsdcAssetId: () => 1,
+    MIN_TXN_FEE, NEW_ASSET_MBR, readAlgoBalance, insufficientAlgoBody,
+    getAlgodClient: () => ({
+      accountInformation: () => ({
+        do: async () => {
+          if (options.algodError) throw options.algodError;
+          return options.account ?? { amount: 10_000_000, minBalance: 100_000 };
+        },
+      }),
+    }),
     algosdk: {
       isValidAddress: value => ['fixture-wallet', 'fixture-treasury'].includes(value),
       makePaymentTxnWithSuggestedParamsFromObject({ suggestedParams }) {
@@ -110,7 +120,7 @@ function harness(options = {}) {
     safeJson: value => value,
     crypto,
     CREDIT_COSTS: { MINT_IP: 25 },
-    console: { error() {} },
+    console: { error() {}, warn() {} },
     process: { env: {
       PINATA_GATEWAY: 'https://fixture.invalid/ipfs',
       NEXT_PUBLIC_TREASURY_ADDRESS: 'fixture-treasury',
@@ -454,7 +464,7 @@ for (const valid of [true, false]) {
           METAWORK_IP_UPLOAD_V2_ENABLED: 'true',
           GLOBAL_POOL_APP_ID: '1234',
         } },
-        console: { error() {}, log() {} },
+        console: { error() {}, warn() {}, log() {} },
         ...reservationDependencies,
         prepareValidatedIpTokenization,
         async uploadIpPreparationMetadata() {
@@ -682,3 +692,47 @@ for (const valid of [true, false]) {
     }
   });
 }
+
+// ---- ALGO balance check before reservation, credits, or upload ----
+// Required = payment 306600 (24-byte id, 1 stakeholder) + 2 fees 2000 + minBalance + 100000 new-asset MBR.
+function countingAcquire(state) {
+  const counter = { acquired: 0 };
+  return { counter, reservationDependencies: {
+    acquireIpTokenizationPreparation: async () => {
+      counter.acquired++;
+      return { state: 'acquired', reservation: { ipAssetId: 'a'.repeat(24) } };
+    },
+  } };
+}
+
+test('prepare rejects an underfunded wallet with the exact shortfall before any side effect', async () => {
+  const { counter, reservationDependencies } = countingAcquire();
+  const state = harness({ account: { amount: 379_814, 'min-balance': 300_000 }, reservationDependencies });
+  const result = await state.invoke();
+  assert.equal(result.status, 409);
+  assert.equal(result.body.code, 'INSUFFICIENT_ALGO_BALANCE');
+  assert.equal(result.body.paymentMicroAlgos, 306_600);
+  assert.equal(result.body.requiredMicroAlgos, 708_600);
+  assert.equal(result.body.shortfallMicroAlgos, 328_786);
+  assert.match(result.body.error, /Add at least 0\.329 ALGO/);
+  assert.equal(counter.acquired, 0);
+  assert.deepEqual(state.calls.uploads, []);
+  assert.deepEqual(state.calls.transactions, []);
+  assert.deepEqual(state.calls.inserts, []);
+});
+
+test('prepare allows exactly the required balance and rejects one microAlgo less', async () => {
+  const enough = harness({ account: { amount: 708_600, 'min-balance': 300_000 } });
+  const ok = await enough.invoke();
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.step, 'mint_nft');
+  const short = harness({ account: { amount: 708_599, minBalance: 300_000 } });
+  assert.equal((await short.invoke()).status, 409);
+});
+
+test('prepare proceeds when the balance lookup fails', async () => {
+  const state = harness({ algodError: new Error('algod unavailable') });
+  const result = await state.invoke();
+  assert.equal(result.status, 200);
+  assert.equal(result.body.step, 'mint_nft');
+});

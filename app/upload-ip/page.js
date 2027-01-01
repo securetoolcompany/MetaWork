@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { readIpFundingStatus } from '@/lib/ip-source/funding-client';
+import { showInsufficientAlgoToast } from '@/components/wallet/InsufficientAlgoToast';
 import ModelViewer from '@/components/model-viewer/ModelViewer';
 import { checkStlSize, parseStl } from '@/lib/model-viewer/parse-stl';
 
@@ -878,7 +879,14 @@ function UploadIPInner() {
         body: JSON.stringify(mintPayload),
       });
       const step1 = await res1.json();
-      if (!res1.ok) throw new Error(step1.error || 'Deployment failed');
+      if (!res1.ok) {
+        if (step1?.code === 'INSUFFICIENT_ALGO_BALANCE') {
+          toast.dismiss(toastId);
+          showInsufficientAlgoToast(step1);
+          return;
+        }
+        throw new Error(step1.error || 'Deployment failed');
+      }
 
       if (step1.step === 'complete') {
         toast.success('IP is already tokenized.', { id: toastId });

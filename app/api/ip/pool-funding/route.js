@@ -7,6 +7,7 @@ import { verifyToken } from "@/lib/auth";
 import nacl from 'tweetnacl';
 import { claimIpFunding, reconcileIpFunding } from '@/lib/ip-source/pool-funding';
 import { getIndexerClient } from '@/lib/algorand';
+import { MIN_TXN_FEE, readAlgoBalance, insufficientAlgoBody } from '@/lib/algo-balance';
 
 async function funding(request, submit) {
   const reply = (body, status = 200) => NextResponse.json(body, {
@@ -55,6 +56,17 @@ async function funding(request, submit) {
       const authorizedSigner = authAddress ? authAddress.toString() : senderAddress;
       if (signerAddress !== authorizedSigner) {
         return reply({ error: 'Signer is not authorized for the prepared funding sender.' }, 400);
+      }
+      // Reject before claiming: the attempt stays awaiting_signature so the user can top up and resubmit.
+      const bal = readAlgoBalance(senderAccount);
+      if (bal) {
+        const body = insufficientAlgoBody({
+          feeMicroAlgos: Number(attempt.fee ?? MIN_TXN_FEE),
+          paymentMicroAlgos: Number(attempt.amount),
+          mbrMicroAlgos: bal.minBalanceMicroAlgos,
+          balanceMicroAlgos: bal.balanceMicroAlgos,
+        });
+        if (body) return reply(body, 409);
       }
       const { lastRound } = await algod.status().do();
       if (Number(lastRound) >= attempt.lastValid) return reply({ status: 'review_required', code: 'IP_FUNDING_REVIEW_REQUIRED' }, 409);

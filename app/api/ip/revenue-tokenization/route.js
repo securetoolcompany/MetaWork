@@ -27,6 +27,7 @@ import {
 } from '@/lib/ip-source/tokenization-metadata';
 import { loadIpUploadOperation } from '@/lib/ip-upload-operations';
 import { provisionStlProducts } from '@/lib/ip-source/provision-stl-products';
+import { MIN_TXN_FEE, NEW_ASSET_MBR, readAlgoBalance, insufficientAlgoBody } from '@/lib/algo-balance';
 
 
 // V10 server-side revenue-pool configuration.
@@ -70,6 +71,11 @@ function poolMbr(ipId, shCount) {
 
 function roundMbr(ipId, shCount) {
   return 2500 + 400 * (12 + Buffer.byteLength(ipId) + 18 + shCount * 41);
+}
+
+function computeIpMbr(ipId, shCount) {
+  return poolMbr(ipId, shCount) + roundMbr(ipId, shCount) +
+    100_000 + 100_000 + 10_000; // usdc opt-in, revenue ASA, buffer
 }
 
 function parseUsdToCents(value, fieldName) {
@@ -360,6 +366,23 @@ export async function POST(request) {
       );
     }
 
+    // Fail before any reservation, credit charge or upload if the wallet cannot fund the mint.
+    try {
+      const info = await getAlgodClient('mainnet').accountInformation(senderWallet).do();
+      const bal = readAlgoBalance(info);
+      if (bal) {
+        const body = insufficientAlgoBody({
+          feeMicroAlgos: MIN_TXN_FEE * 2, // funding payment + NFT create
+          paymentMicroAlgos: computeIpMbr(ipAssetId, stakeholdersForContract.length),
+          mbrMicroAlgos: bal.minBalanceMicroAlgos + NEW_ASSET_MBR,
+          balanceMicroAlgos: bal.balanceMicroAlgos,
+        });
+        if (body) return NextResponse.json(body, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+      }
+    } catch (balanceError) {
+      console.warn('[ip/revenue-tokenization] balance check skipped:', balanceError?.message);
+    }
+
     let v2Preparation = null;
     if (uploadVersion === '2') {
       v2Preparation = await acquireIpTokenizationPreparation({
@@ -526,12 +549,7 @@ export async function POST(request) {
     const revenueAssetMbr = 100_000; // App account creates/holds revenue ASA
     const poolFundingBuffer = 10_000; // 0.01 ALGO safety margin
 
-    const mbrMicroAlgos =
-      poolMbrAmount +
-      roundMbrAmount +
-      usdcAssetMbr +
-      revenueAssetMbr +
-      poolFundingBuffer;
+    const mbrMicroAlgos = computeIpMbr(ipAssetId, shCount);
 
     const treasury = process.env.NEXT_PUBLIC_TREASURY_ADDRESS?.trim();
     if (!treasury || !algosdk.isValidAddress(treasury)) {
